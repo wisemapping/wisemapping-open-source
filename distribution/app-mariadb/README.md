@@ -33,4 +33,4 @@ Docker Compose configuration for deploying WiseMapping with a MariaDB 11.4 datab
 | `MARIADB_USER` | Database user for WiseMapping | `wisemapping` |
 | `MARIADB_PASSWORD` | Password for the database user | `password` |
 | `WISEMAPPING_PORT` | Port to expose the application | `80` |
-| `MARIADB_PORT` | Port to expose MariaDB | `3306` |
+| `MARIADB_PORT` | Port to expose MariaDB on the host's loopback (`127.0.0.1`) | `3306` |

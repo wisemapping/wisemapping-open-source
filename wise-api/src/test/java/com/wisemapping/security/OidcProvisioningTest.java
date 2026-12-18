@@ -39,6 +39,7 @@ import org.springframework.security.oauth2.core.oidc.OidcIdToken;
 import org.springframework.security.oauth2.core.oidc.user.DefaultOidcUser;
 import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.context.WebApplicationContext;
@@ -51,6 +52,7 @@ import java.util.Locale;
 import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -217,6 +219,65 @@ class OidcProvisioningTest {
                 "unexpected redirect: " + response.getRedirectedUrl());
     }
 
+    @Test
+    @DisplayName("An unverified email cannot sign in to an existing local account (account takeover)")
+    void unverifiedEmailCannotTakeOverLocalAccount() throws Exception {
+        final String email = "oidc-victim-" + System.nanoTime() + "@example.org";
+        createLocalAccount(email);
+
+        final MockHttpServletResponse response = login(Map.of("sub", "sub-attacker", "email", email,
+                "email_verified", false, "iss", "https://sso.example.com"));
+
+        assertTrue(response.getRedirectedUrl().contains("/c/login?error=oauth_failed"),
+                "unexpected redirect: " + response.getRedirectedUrl());
+        assertFalse(response.getRedirectedUrl().contains("jwtToken="), "no session may be issued");
+        final Account victim = userService.getUserBy(email);
+        assertNull(victim.getSyncCode(), "the victim's account must not be offered for linking");
+        assertEquals(AuthenticationType.DATABASE, victim.getAuthenticationType());
+    }
+
+    @Test
+    @DisplayName("A provider that omits email_verified is treated as unverified")
+    void missingEmailVerifiedClaimIsRejected() throws Exception {
+        final String email = "oidc-noclaim-" + System.nanoTime() + "@example.org";
+
+        final MockHttpServletResponse response = login(Map.of("sub", "sub-noclaim", "email", email,
+                "iss", "https://sso.example.com"));
+
+        assertTrue(response.getRedirectedUrl().contains("/c/login?error=oauth_failed"),
+                "unexpected redirect: " + response.getRedirectedUrl());
+        assertNull(userService.getUserBy(email), "no account must be provisioned");
+    }
+
+    @Test
+    @DisplayName("email_verified sent as the string \"true\" is accepted")
+    void stringEmailVerifiedClaimIsAccepted() throws Exception {
+        final String email = "oidc-string-" + System.nanoTime() + "@example.org";
+
+        final MockHttpServletResponse response = login(Map.of("sub", "sub-string", "email", email, "given_name", "Jane", "family_name", "Doe",
+                "email_verified", "true", "iss", "https://sso.example.com"));
+
+        assertTrue(response.getRedirectedUrl().contains("/c/oauth-callback"),
+                "unexpected redirect: " + response.getRedirectedUrl());
+        assertNotNull(userService.getUserBy(email));
+    }
+
+    @Test
+    @DisplayName("Operators can opt out of the verified-email requirement")
+    void verifiedEmailRequirementCanBeDisabled() throws Exception {
+        final String email = "oidc-optout-" + System.nanoTime() + "@example.org";
+        ReflectionTestUtils.setField(successHandler, "requireVerifiedEmail", false);
+        try {
+            final MockHttpServletResponse response = login(Map.of("sub", "sub-optout", "email", email, "given_name", "Jane", "family_name", "Doe",
+                    "iss", "https://sso.example.com"));
+
+            assertTrue(response.getRedirectedUrl().contains("/c/oauth-callback"),
+                    "unexpected redirect: " + response.getRedirectedUrl());
+        } finally {
+            ReflectionTestUtils.setField(successHandler, "requireVerifiedEmail", true);
+        }
+    }
+
     private void createLocalAccount(String email) throws Exception {
         final Account local = new Account();
         local.setEmail(email);
@@ -247,8 +308,18 @@ class OidcProvisioningTest {
     }
 
     private static OAuth2AuthenticationToken token(String email, String subject) {
-        return token(Map.of("sub", subject, "email", email, "given_name", "Jane", "family_name", "Doe",
-                "iss", "https://sso.example.com"));
+        return token(Map.of("sub", subject, "email", email, "email_verified", true,
+                "given_name", "Jane", "family_name", "Doe", "iss", "https://sso.example.com"));
+    }
+
+    private MockHttpServletResponse login(Map<String, Object> claims) throws Exception {
+        final OAuth2AuthenticationToken authentication = token(claims);
+        authenticate(authentication);
+
+        final MockHttpServletRequest request = new MockHttpServletRequest("GET", "/login/oauth2/code/oidc");
+        final MockHttpServletResponse response = new MockHttpServletResponse();
+        successHandler.onAuthenticationSuccess(request, response, authentication);
+        return response;
     }
 
     private static OAuth2AuthenticationToken token(Map<String, Object> claims) {

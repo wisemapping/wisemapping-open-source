@@ -114,6 +114,13 @@ public class AppConfig implements WebMvcConfigurer {
                 .securityMatcher("/api/**")
                 .cors(Customizer.withDefaults())
                 .csrf(AbstractHttpConfigurer::disable)
+                // API responses are data read by scripts, never pages. Map documents carry user
+                // XML, and a browser opening one directly would run any XHTML <script> in it on
+                // the app's origin (where the session cookie lives); a sandbox with no sources
+                // keeps such a document inert. fetch()/XHR callers are unaffected.
+                .headers(headers -> headers
+                        .contentSecurityPolicy(csp -> csp
+                                .policyDirectives("default-src 'none'; frame-ancestors 'none'; sandbox")))
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authenticationProvider(dbAuthenticationProvider)
                 .addFilterAfter(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class)

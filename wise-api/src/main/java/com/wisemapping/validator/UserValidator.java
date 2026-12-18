@@ -48,7 +48,9 @@ public class UserValidator
             final String email = user.getEmail();
             boolean isValid = Utils.isValidateEmailAddress(email);
             if (isValid) {
-                if (userService.getUserBy(email) != null) {
+                // Email addresses are case-insensitive in practice, so "Admin@x.org" is the same
+                // mailbox as "admin@x.org": refuse a second account that differs only in case.
+                if (!userService.getUsersByEmailIgnoreCase(email.trim()).isEmpty()) {
                     errors.rejectValue("email", Messages.EMAIL_ALREADY_EXIST);
                 }
                 

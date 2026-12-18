@@ -177,6 +177,17 @@ docker run -d --name wisemapping -p 80:80 \
   wisemapping/wisemapping:latest
 ```
 
+Set the secret that signs login sessions. Without it a random one is generated at each start, so
+users are signed out whenever the container restarts:
+
+```bash
+docker run -d --name wisemapping -p 80:80 \
+  -e APP_JWT_SECRET="$(openssl rand -base64 64 | tr -d '\n')" \
+  wisemapping/wisemapping:latest
+```
+
+Generate the value once and keep it: every container of the same installation must use the same one.
+
 ### Container Paths
 
 - **Configuration**: `/app/config/application.yml` (mount your config file here)
@@ -291,6 +302,7 @@ docker run --rm \
 4. **Use HTTPS** with reverse proxy
 5. **Set up monitoring**
 6. **Change default admin credentials**
+7. **Set `APP_JWT_SECRET`** to a fixed random value (see [Environment Variables](#environment-variables))
 
 ## Support & Documentation
 

@@ -4,6 +4,10 @@ LABEL maintainer="Paulo Gustavo Veiga <pveiga@wisemapping.com>"
 # Build argument to optionally download New Relic
 ARG ENABLE_NEWRELIC=false
 
+# The eclipse-temurin base is rebuilt only every few weeks, so its Alpine packages
+# (OpenSSL, busybox, zlib, expat...) lag behind security fixes.
+RUN apk upgrade --no-cache
+
 # Create non-root user for security
 RUN addgroup -g 1001 -S wisemapping && \
     adduser -S -u 1001 -G wisemapping wisemapping

@@ -24,6 +24,7 @@ import com.wisemapping.mindmap.parser.MindmapParser;
 import com.wisemapping.mindmap.utils.MindmapUtils;
 import com.wisemapping.mindmap.utils.MindmapUtils.NoteValidationResult;
 import com.wisemapping.model.Mindmap;
+import org.jetbrains.annotations.Nullable;
 import org.slf4j.LoggerFactory;
 import org.slf4j.Logger;
 import org.springframework.beans.factory.annotation.Value;
@@ -35,6 +36,7 @@ import java.io.BufferedReader;
 import java.io.IOException;
 import java.io.InputStreamReader;
 import java.util.List;
+import java.util.Locale;
 import java.util.stream.Collectors;
 import java.util.regex.Pattern;
 
@@ -75,18 +77,69 @@ public class SpamContentExtractor {
             Pattern.compile("style\\s*=\\s*[\"']position\\s*:\\s*absolute[^\"']*left\\s*:\\s*-[0-9]+px[\"']",
                     Pattern.CASE_INSENSITIVE),
 
+            // These run on whole map documents (up to the request size), so every unbounded scan
+            // must stop at a character that also starts the next candidate match: otherwise each
+            // occurrence rescans to the end of the input and a crafted map costs minutes of CPU.
+
             // Suspicious color schemes (white text on white background)
-            Pattern.compile("color\\s*:\\s*white[^;]*background\\s*:\\s*white", Pattern.CASE_INSENSITIVE),
-            Pattern.compile("color\\s*:\\s*#fff[^;]*background\\s*:#fff", Pattern.CASE_INSENSITIVE),
+            Pattern.compile("color\\s*:\\s*white[^;]{0,200}background\\s*:\\s*white", Pattern.CASE_INSENSITIVE),
+            Pattern.compile("color\\s*:\\s*#fff[^;]{0,200}background\\s*:#fff", Pattern.CASE_INSENSITIVE),
 
             // Hidden input fields (potential form spam)
-            Pattern.compile("<input[^>]*type\\s*=\\s*[\"']hidden[\"'][^>]*>", Pattern.CASE_INSENSITIVE),
+            Pattern.compile("<input[^<>]*type\\s*=\\s*[\"']hidden[\"'][^<>]*>", Pattern.CASE_INSENSITIVE),
 
             // Meta refresh redirects (common in spam)
-            Pattern.compile("<meta[^>]*http-equiv\\s*=\\s*[\"']refresh[\"'][^>]*>", Pattern.CASE_INSENSITIVE),
+            Pattern.compile("<meta[^<>]*http-equiv\\s*=\\s*[\"']refresh[\"'][^<>]*>", Pattern.CASE_INSENSITIVE));
 
-            // Excessive links (more than 10 links in a single note)
-            Pattern.compile("(<a[^>]*href[^>]*>.*?</a>.*?){10,}", Pattern.CASE_INSENSITIVE | Pattern.DOTALL));
+    /** A note with this many links is treated as spam (see {@link #hasExcessiveLinks(String)}). */
+    public static final int EXCESSIVE_LINKS_THRESHOLD = 10;
+
+    /**
+     * Whether the content holds at least {@link #EXCESSIVE_LINKS_THRESHOLD} links: an opening
+     * {@code <a ...>} tag with {@code href}, each followed by a {@code </a>}. Same rule as the
+     * former {@code (<a[^>]*href[^>]*>.*?</a>.*?){10,}} pattern, whose nested lazy groups made a
+     * few hundred crafted bytes take minutes to reject; this scan reads each character once.
+     */
+    public static boolean hasExcessiveLinks(@Nullable String content) {
+        if (content == null) {
+            return false;
+        }
+        final String lower = content.toLowerCase(Locale.ROOT);
+        int links = 0;
+        int pos = 0;
+        // Next "href" at or after the current tag, looked up again only once the scan passes it:
+        // searching afresh per tag would rescan to the end when the content has no href at all.
+        int href = -1;
+        while (links < EXCESSIVE_LINKS_THRESHOLD) {
+            final int open = lower.indexOf("<a", pos);
+            if (open < 0) {
+                break;
+            }
+            final int end = lower.indexOf('>', open + 2);
+            if (end < 0) {
+                break;
+            }
+            // Every "<a" before this '>' ends its tag at the same '>', so when the first one has
+            // no href none of them does, and the scan can resume after the '>'.
+            if (href != Integer.MAX_VALUE && href < open + 2) {
+                href = lower.indexOf("href", open + 2);
+                if (href < 0) {
+                    href = Integer.MAX_VALUE;
+                }
+            }
+            if (href > end) {
+                pos = end + 1;
+                continue;
+            }
+            final int close = lower.indexOf("</a>", end + 1);
+            if (close < 0) {
+                break;
+            }
+            links++;
+            pos = close + 4;
+        }
+        return links >= EXCESSIVE_LINKS_THRESHOLD;
+    }
 
     @PostConstruct
     public void loadSpamKeywords() {

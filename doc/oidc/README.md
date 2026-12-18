@@ -19,9 +19,16 @@ The provider is configured with standard Spring Security properties under the re
      then becomes `OIDC` and its local password is cleared;
    - **an account bound to another provider** (Google, Facebook, LDAP) → refused.
 
-> **Security** — because accounts are matched by e-mail, the provider must only issue
-> **verified** e-mail addresses. If its users can sign up or change their e-mail without
-> verifying it, they can sign in as any WiseMapping user with that address, the admin included.
+> **Security** — because accounts are matched by e-mail, a login is refused unless the provider
+> marks the e-mail as verified (`email_verified: true` in the ID token or userinfo). Otherwise
+> anyone able to sign up or change their e-mail at the provider without verifying it could sign in
+> as the WiseMapping user with that address, the admin included.
+>
+> Some providers send no `email_verified` claim (Microsoft Entra ID, for instance). If, and only
+> if, your administrators control every e-mail the provider issues (a single-tenant directory whose
+> users cannot edit their own e-mail), you can accept those logins with
+> `app.oauth.require-verified-email: false` (`APP_OAUTH_REQUIREVERIFIEDEMAIL=false`). The setting
+> also applies to Google login.
 
 ## Local login is disabled
 
@@ -123,5 +130,8 @@ fill the account's first and last name.
 - **Login fails and the log says `the provider returned no email claim`** — request the `email`
   scope and make sure the provider releases the claim (Microsoft Entra ID, for instance, only
   sends it when the optional `email` claim is configured on the app registration).
+- **Login fails and the log says `the provider did not mark the email as verified`** — the
+  provider sent `email_verified: false` or no such claim. Verify the user's e-mail at the provider
+  (Keycloak: *Email verified* on the user), or see the **Security** note above.
 - **Issuer mismatch** — `issuer-uri` must equal the `issuer` field of the discovery document,
   character for character.

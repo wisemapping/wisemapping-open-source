@@ -32,8 +32,10 @@ services:
       MARIADB_ROOT_PASSWORD: ${MARIADB_ROOT_PASSWORD:?MARIADB_ROOT_PASSWORD is required}
     volumes:
       - ${WISEMAPPING_DATA_DIR:?WISEMAPPING_DATA_DIR is required - please set the storage path}/db:/var/lib/mysql
+    # Published on the host's loopback only: the app reaches the database over the compose
+    # network, and Docker-published ports bypass host firewalls such as ufw.
     ports:
-      - "${MARIADB_PORT:-3306}:3306"
+      - "127.0.0.1:${MARIADB_PORT:-3306}:3306"
     healthcheck:
       test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
       timeout: 20s
@@ -51,6 +53,8 @@ services:
       - ${WISEMAPPING_DATA_DIR:?WISEMAPPING_DATA_DIR is required - please set the storage path}/logs:/var/log/wisemapping:rw
     environment:
       - JAVA_OPTS=${JAVA_OPTS:--Xmx2048m -Xms1024m}
+      # Signs login sessions; empty means a random one per start (users signed out on restart).
+      - APP_JWT_SECRET=${APP_JWT_SECRET:-}
     depends_on:
       mariadb:
         condition: service_healthy

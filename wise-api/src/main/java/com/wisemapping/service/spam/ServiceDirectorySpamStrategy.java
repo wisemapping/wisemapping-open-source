@@ -94,9 +94,10 @@ public class ServiceDirectorySpamStrategy implements SpamDetectionStrategy {
                                                                                                                     // format
 
             // Address patterns (street addresses, postal codes, city/state/country
-            // combinations)
+            // combinations). Repetitions are bounded: unbounded, overlapping ones made each
+            // candidate rescan the rest of the text, so a long crafted topic took minutes.
             Pattern.compile(
-                    "\\d+\\s+[a-zA-Z0-9\\s,.-]+\\s+(?:street|st|avenue|ave|road|rd|boulevard|blvd|lane|ln|drive|dr|court|ct|place|pl|way|blvd)\\b",
+                    "\\d{1,10}\\s{1,10}[a-zA-Z0-9\\s,.-]{1,80}?\\s+(?:street|st|avenue|ave|road|rd|boulevard|blvd|lane|ln|drive|dr|court|ct|place|pl|way|blvd)\\b",
                     Pattern.CASE_INSENSITIVE),
             Pattern.compile("\\d{5}(?:-\\d{4})?", Pattern.CASE_INSENSITIVE), // US ZIP codes
             Pattern.compile("[a-zA-Z]\\d[a-zA-Z]\\s?\\d[a-zA-Z]\\d", Pattern.CASE_INSENSITIVE), // Canadian postal codes
@@ -108,7 +109,7 @@ public class ServiceDirectorySpamStrategy implements SpamDetectionStrategy {
             Pattern.compile("\\b[a-zA-Z]+\\s+(?:road|rd|street|st|avenue|ave|boulevard|blvd|lane|ln|drive|dr)\\b",
                     Pattern.CASE_INSENSITIVE), // Road names without numbers (e.g., "Spintex Road")
             Pattern.compile(
-                    "\\b(?:[A-Z][a-z]+\\s+){1,3}(?:[A-Z][a-z]+\\s+)*(?:Canada|USA|United States|Ghana|UK|United Kingdom|Australia|New Zealand|South Africa|India|Brazil|Mexico|Germany|France|Italy|Spain|Netherlands|Belgium|Switzerland|Schweiz|Suisse|Svizzera|Austria|Sweden|Norway|Denmark|Finland|Poland|Portugal|Greece|Ireland|Japan|China|South Korea|Singapore|Malaysia|Thailand|Philippines|Indonesia|Vietnam|Taiwan|Hong Kong|UAE|Saudi Arabia|Israel|Turkey|Egypt|Kenya|Nigeria|Argentina|Chile|Colombia|Peru|Venezuela|Ecuador|Uruguay|Paraguay|Bolivia)\\b",
+                    "\\b(?:[A-Z][a-z]+\\s+){1,6}(?:Canada|USA|United States|Ghana|UK|United Kingdom|Australia|New Zealand|South Africa|India|Brazil|Mexico|Germany|France|Italy|Spain|Netherlands|Belgium|Switzerland|Schweiz|Suisse|Svizzera|Austria|Sweden|Norway|Denmark|Finland|Poland|Portugal|Greece|Ireland|Japan|China|South Korea|Singapore|Malaysia|Thailand|Philippines|Indonesia|Vietnam|Taiwan|Hong Kong|UAE|Saudi Arabia|Israel|Turkey|Egypt|Kenya|Nigeria|Argentina|Chile|Colombia|Peru|Venezuela|Ecuador|Uruguay|Paraguay|Bolivia)\\b",
                     Pattern.CASE_INSENSITIVE), // City/State/Country combinations (e.g., "Winnipeg Manitoba Canada",
                                                // "Accra Greater Accra Region Ghana", "Zürich Schweiz")
             Pattern.compile(

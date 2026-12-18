@@ -35,11 +35,12 @@ public class KeywordPatternStrategy implements SpamDetectionStrategy {
     @Value("${app.batch.spam-detection.min-nodes-exemption:15}")
     private int minNodesExemption;
 
+    // ".*" is bounded: unbounded, two of them in one pattern made a crafted topic take minutes.
     private static final List<Pattern> SPAM_PATTERNS = Arrays.asList(
         // Money and financial patterns
         Pattern.compile("\\$\\d+", Pattern.CASE_INSENSITIVE),
-        Pattern.compile("\\d+%.*profit", Pattern.CASE_INSENSITIVE),
-        Pattern.compile("\\d+k.*month", Pattern.CASE_INSENSITIVE),
+        Pattern.compile("\\d+%.{0,100}profit", Pattern.CASE_INSENSITIVE),
+        Pattern.compile("\\d+k.{0,100}month", Pattern.CASE_INSENSITIVE),
         Pattern.compile("€\\d+|£\\d+|¥\\d+", Pattern.CASE_INSENSITIVE),
         
         // URL patterns (common spam domains)
@@ -48,31 +49,31 @@ public class KeywordPatternStrategy implements SpamDetectionStrategy {
         Pattern.compile("bit\\.ly/|tinyurl\\.com/|t\\.co/", Pattern.CASE_INSENSITIVE),
         
         // Contact patterns
-        Pattern.compile("whatsapp.*\\+\\d+", Pattern.CASE_INSENSITIVE),
-        Pattern.compile("telegram.*@\\w+", Pattern.CASE_INSENSITIVE),
-        Pattern.compile("email.*@[a-zA-Z0-9.-]+\\.[a-z]{2,}", Pattern.CASE_INSENSITIVE),
-        Pattern.compile("call.*\\+?\\d{10,}", Pattern.CASE_INSENSITIVE),
+        Pattern.compile("whatsapp.{0,100}\\+\\d+", Pattern.CASE_INSENSITIVE),
+        Pattern.compile("telegram.{0,100}@\\w+", Pattern.CASE_INSENSITIVE),
+        Pattern.compile("email.{0,100}@[a-zA-Z0-9.-]+\\.[a-z]{2,}", Pattern.CASE_INSENSITIVE),
+        Pattern.compile("call.{0,100}\\+?\\d{10,}", Pattern.CASE_INSENSITIVE),
         
         // Crypto patterns
         Pattern.compile("bitcoin|btc|ethereum|eth|crypto", Pattern.CASE_INSENSITIVE),
-        Pattern.compile("wallet.*address", Pattern.CASE_INSENSITIVE),
-        Pattern.compile("mining.*pool", Pattern.CASE_INSENSITIVE),
+        Pattern.compile("wallet.{0,100}address", Pattern.CASE_INSENSITIVE),
+        Pattern.compile("mining.{0,100}pool", Pattern.CASE_INSENSITIVE),
         
         // MLM/Business patterns
-        Pattern.compile("join.*team", Pattern.CASE_INSENSITIVE),
-        Pattern.compile("\\d+.*spots.*left", Pattern.CASE_INSENSITIVE),
-        Pattern.compile("level.*\\d+", Pattern.CASE_INSENSITIVE),
+        Pattern.compile("join.{0,100}team", Pattern.CASE_INSENSITIVE),
+        Pattern.compile("\\d+.{0,100}spots.{0,100}left", Pattern.CASE_INSENSITIVE),
+        Pattern.compile("level.{0,100}\\d+", Pattern.CASE_INSENSITIVE),
         Pattern.compile("downline|upline", Pattern.CASE_INSENSITIVE),
         
         // Urgency patterns
-        Pattern.compile("(limited|only).*\\d+.*(days?|hours?|minutes?)", Pattern.CASE_INSENSITIVE),
-        Pattern.compile("expires?.*\\d+", Pattern.CASE_INSENSITIVE),
-        Pattern.compile("act.*now|hurry.*up", Pattern.CASE_INSENSITIVE),
+        Pattern.compile("(limited|only).{0,100}\\d+.{0,100}(days?|hours?|minutes?)", Pattern.CASE_INSENSITIVE),
+        Pattern.compile("expires?.{0,100}\\d+", Pattern.CASE_INSENSITIVE),
+        Pattern.compile("act.{0,100}now|hurry.{0,100}up", Pattern.CASE_INSENSITIVE),
         
         // Guarantee patterns
-        Pattern.compile("\\d+%.*guaranteed", Pattern.CASE_INSENSITIVE),
-        Pattern.compile("no.*risk", Pattern.CASE_INSENSITIVE),
-        Pattern.compile("money.*back", Pattern.CASE_INSENSITIVE)
+        Pattern.compile("\\d+%.{0,100}guaranteed", Pattern.CASE_INSENSITIVE),
+        Pattern.compile("no.{0,100}risk", Pattern.CASE_INSENSITIVE),
+        Pattern.compile("money.{0,100}back", Pattern.CASE_INSENSITIVE)
     );
 
     public KeywordPatternStrategy(SpamContentExtractor contentExtractor) {

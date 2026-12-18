@@ -75,4 +75,42 @@ class HtmlContentValidatorTest {
         // When & Then
         assertDoesNotThrow(() -> validator.validateNoteContent(null));
     }
+
+    // --- Security blacklist: bypasses found in the security review ---
+
+    @org.junit.jupiter.params.ParameterizedTest(name = "blocks {0}")
+    @org.junit.jupiter.params.provider.CsvSource(delimiter = '|', value = {
+            "upper-case script tag | <topic central='true' text='a'><note contentType='html'><![CDATA[<SCRIPT>x()</SCRIPT>]]></note></topic>",
+            "namespaced script outside a note | <topic central='true' text='a'/><h:script xmlns:h='http://www.w3.org/1999/xhtml'>x()</h:script>",
+            "XHTML namespace declaration | <topic central='true' text='a'/><h:body xmlns:h='http://www.w3.org/1999/xhtml' onload='x()'/>",
+            "SVG namespace declaration | <topic central='true' text='a'/><s:svg xmlns:s='http://www.w3.org/2000/svg'/>",
+            "event handler in note HTML | <topic central='true' text='a'><note contentType='html'><![CDATA[<a href='#' onclick='x()'>a</a>]]></note></topic>",
+            "event handler after a slash | <topic central='true' text='a'><note contentType='html'><![CDATA[<svg/onload=x()>]]></note></topic>",
+            "entity-encoded javascript URL | <topic central='true' text='a' url='java&#115;cript:x()'/>",
+            "double-encoded javascript URL in note | <topic central='true' text='a'><note contentType='html'><![CDATA[<a href='java&amp;#x73;cript:x()'>a</a>]]></note></topic>",
+            "javascript URL split by a tab | <topic central='true' text='a' url='java&#9;script:x()'/>"
+    })
+    void blocksScriptBypasses(String name, String body) throws Exception {
+        final Mindmap map = new Mindmap();
+        map.setXmlStr("<map name='m' version='tango'>" + body + "</map>");
+
+        final HtmlContentValidationException exception = assertThrows(HtmlContentValidationException.class,
+                () -> validator.validateHtmlContent(map), name);
+        assertEquals("SECURITY", exception.getValidationType());
+    }
+
+    @org.junit.jupiter.params.ParameterizedTest(name = "allows {0}")
+    @org.junit.jupiter.params.provider.CsvSource(delimiter = '|', value = {
+            "a topic about JavaScript | <topic central='true' text='Learn Java Script: basics'/>",
+            "a topic that discusses an img tag | <topic central='true' text='The &lt;img&gt; tag'/>",
+            "text that looks like a handler outside a tag | <topic central='true' text='set online=true'/>",
+            "a regular link in a note | <topic central='true' text='a'><note contentType='html'><![CDATA[<p>Read <a href='https://example.org' target='_blank'>online</a></p>]]></note></topic>",
+            "a format element name | <topic central='true' text='a'><note contentType='html'><![CDATA[<p><formatted>x</formatted></p>]]></note></topic>"
+    })
+    void allowsLegitimateContent(String name, String body) throws Exception {
+        final Mindmap map = new Mindmap();
+        map.setXmlStr("<map name='m' version='tango'>" + body + "</map>");
+
+        assertDoesNotThrow(() -> validator.validateHtmlContent(map), name);
+    }
 }

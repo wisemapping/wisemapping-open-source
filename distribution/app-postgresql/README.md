@@ -151,7 +151,7 @@ When you run `docker-compose up`, the following resources are created:
 
 ### Ports Exposed
 - `${WISEMAPPING_PORT}` (default: 80) - WiseMapping application (HTTP)
-- `${POSTGRES_PORT}` (default: 5432) - PostgreSQL database (for external access/backups)
+- `${POSTGRES_PORT}` (default: 5432) - PostgreSQL database, on the host's loopback (`127.0.0.1`) only, for backups and local tools
 
 ## 📋 Configuration
 
@@ -166,7 +166,7 @@ When you run `docker-compose up`, the following resources are created:
 | `POSTGRES_DB` | No | `wisemapping` | Database name |
 | `POSTGRES_USER` | No | `wisemapping` | Database username |
 | `WISEMAPPING_PORT` | No | `80` | Application HTTP port |
-| `POSTGRES_PORT` | No | `5432` | PostgreSQL port |
+| `POSTGRES_PORT` | No | `5432` | PostgreSQL port, published on `127.0.0.1` only |
 | `JAVA_OPTS` | No | `-Xmx2048m -Xms1024m` | JVM options |
 
 ### Database Configuration

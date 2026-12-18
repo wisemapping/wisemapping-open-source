@@ -29,6 +29,9 @@ final public class Utils {
     //Set the email emailPattern string
 
     static private final Pattern emailPattern = Pattern.compile(".+@.+\\.[a-z]+");
+    // RFC 5321 caps an address at 254 characters; checking it first also keeps the pattern's
+    // backtracking cheap on oversized input from the unauthenticated registration form.
+    static private final int MAX_EMAIL_LENGTH = 254;
 
     private Utils() {
 
@@ -47,7 +50,7 @@ final public class Utils {
 
     static boolean isValidateEmailAddress(@Nullable final String email) {
         boolean result = false;
-        if (email != null) {
+        if (email != null && email.length() <= MAX_EMAIL_LENGTH) {
             //Match the given string with the emailPattern
             final Matcher m = emailPattern.matcher(email);
 

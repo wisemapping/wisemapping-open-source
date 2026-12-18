@@ -31,8 +31,10 @@ services:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required}
     volumes:
       - ${WISEMAPPING_DATA_DIR:?WISEMAPPING_DATA_DIR is required - please set the storage path}/db:/var/lib/postgresql/data
+    # Published on the host's loopback only: the app reaches the database over the compose
+    # network, and Docker-published ports bypass host firewalls such as ufw.
     ports:
-      - "${POSTGRES_PORT:-5432}:5432"
+      - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
     healthcheck:
       test: [ "CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-wisemapping} -d ${POSTGRES_DB:-wisemapping}" ]
       interval: 10s
@@ -51,6 +53,8 @@ services:
       - ${WISEMAPPING_DATA_DIR:?WISEMAPPING_DATA_DIR is required - please set the storage path}/logs:/var/log/supervisor:rw
     environment:
       - JAVA_OPTS=${JAVA_OPTS:--Xmx2048m -Xms1024m}
+      # Signs login sessions; empty means a random one per start (users signed out on restart).
+      - APP_JWT_SECRET=${APP_JWT_SECRET:-}
     depends_on:
       postgresql:
         condition: service_healthy

@@ -106,24 +106,17 @@ public class JwtAuthController {
             Authentication auth = authenticationManager.authenticate(
                     new UsernamePasswordAuthenticationToken(username, password));
 
-            // Check if this is an LDAP user - they need special email handling
-            Object principal = auth.getPrincipal();
-            if (principal instanceof com.wisemapping.security.UserDetails) {
-                com.wisemapping.security.UserDetails userDetails = (com.wisemapping.security.UserDetails) principal;
-                com.wisemapping.model.Account account = userDetails.getUser();
-
-                // For LDAP users, use the email from the authenticated user details
-                // (e.g., input "jdoe" becomes "jdoe@company.com" from LDAP attributes)
-                if (account.getAuthenticationType() == com.wisemapping.model.AuthenticationType.LDAP) {
-                    return userDetails.getUsername().toLowerCase();
-                }
+            // The token must name the account whose credentials were just checked, exactly as it is
+            // stored. Deriving it from the typed username (e.g. lowercasing it) let anyone who
+            // registered "ADMIN@wisemapping.org" log in with their own password and receive a token
+            // for "admin@wisemapping.org". For LDAP the stored email also replaces a bare login
+            // name ("jdoe" becomes "jdoe@company.com").
+            final Object principal = auth.getPrincipal();
+            if (!(principal instanceof com.wisemapping.security.UserDetails userDetails)
+                    || userDetails.getUser() == null) {
+                throw new BadCredentialsException("Authenticated principal is not a WiseMapping account");
             }
-
-            // For all other authentication types (DATABASE, GOOGLE_OAUTH2,
-            // FACEBOOK_OAUTH2),
-            // use the original input (which should already be an email), normalized to
-            // lowercase
-            return username.toLowerCase();
+            return userDetails.getUser().getEmail();
         } catch (AccountSuspendedInactivityException e) {
             throw UserCouldNotBeAuthException.accountSuspendedInactivity(e);
         } catch (AccountSuspendedException e) {

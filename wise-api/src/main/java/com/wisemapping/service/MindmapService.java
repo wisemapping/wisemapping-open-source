@@ -49,6 +49,12 @@ public interface MindmapService {
 
     void removeMindmap(@NotNull final Mindmap mindmap, @NotNull final Account user) throws WiseMappingException;
 
+    /**
+     * Deletes a map and its history whoever created it. Admin only: unlike
+     * {@link #removeMindmap(Mindmap, Account)} it does not act on behalf of a collaborator.
+     */
+    void removeMindmapAsAdmin(@NotNull final Mindmap mindmap);
+
     List<MindMapHistory> findMindmapHistory(int mindmapId);
 
     boolean hasPermissions(@Nullable Account user, Mindmap map, CollaborationRole allowedRole);

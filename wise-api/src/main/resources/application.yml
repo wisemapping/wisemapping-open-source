@@ -228,9 +228,13 @@ app:
   # Enable API basic authentication.
   api:
     http-basic-enabled: false
-  # JSON Web Token configuration options. Secret must be configured.
+  # JSON Web Token configuration options.
   jwt:
-    secret: dlqxKAg685SaKhsQXIMeM=JWCw3bkl3Ei3Tb7LMlnd19oMd66burPNlJ0Po1qguyjgpakQTk2CN3
+    # Signs every session token: whoever knows it can sign in as any user, the admin included.
+    # Set it with APP_JWT_SECRET (Base64, at least 32 bytes once decoded), for example the output of
+    # `openssl rand -base64 64`. Left empty, a random secret is generated at each startup: safe, but
+    # users are signed out on every restart and several API instances reject each other's tokens.
+    secret: ""
     expirationMin: 10080 # One week
   # OAuth provider-ID encryption. Set a strong random secret (≥ 32 chars) to encrypt
   # OAuth provider user IDs at rest. Leave empty to keep storing them as plaintext
@@ -241,6 +245,13 @@ app:
     # (spring.security.oauth2.client.registration.oidc). Ignored when it is not configured.
     oidc:
       label: Single Sign-On
+    # Google and OpenID Connect logins are matched to accounts by email, so they are refused unless
+    # the provider marks the email as verified (email_verified claim). Turning this off lets anyone
+    # who can set an unverified email at the provider sign in as the WiseMapping user with that
+    # address, the admin included. Only disable it for a provider whose emails are managed by your
+    # administrators and that sends no email_verified claim (e.g. single-tenant Microsoft Entra ID).
+    # See doc/oidc/README.md. Facebook only releases confirmed emails and is not affected.
+    require-verified-email: true
     token:
       secret: dlqxKAg685SaKhsQXIMeM$JWCw3bkl3Ei3Tb7LMlnd19oMd66xxxPNlJ0Po1qguyjgpakQTk2CN3
   # Admin account with super admin permissions on the API.
