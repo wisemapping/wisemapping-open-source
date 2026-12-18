@@ -342,6 +342,33 @@ public class AdminControllerTest {
     }
 
     @Test
+    public void testDeleteMap_AdminDeletesAnotherUsersMap() throws Exception {
+        // Regression: the admin delete used to act as user id 1, so a map created by anyone else
+        // was left in place while the endpoint still answered 204.
+        final String password = "ownerPassword123";
+        final RestUser owner = RestHelper.createTestUser(restTemplate, password);
+        final TestRestTemplate ownerTemplate = restTemplate.withBasicAuth(owner.getEmail(), password);
+        final HttpHeaders xmlHeaders = new HttpHeaders();
+        xmlHeaders.setContentType(MediaType.APPLICATION_XML);
+        final ResponseEntity<String> created = ownerTemplate.exchange(
+                "/api/restful/maps?title=AdminDelete" + System.nanoTime(), HttpMethod.POST,
+                new HttpEntity<>(null, xmlHeaders), String.class);
+        assertTrue(created.getStatusCode().is2xxSuccessful(), "Could not create map: " + created.getBody());
+        final String location = created.getHeaders().getLocation().getPath();
+        final String mapId = location.substring(location.lastIndexOf('/') + 1);
+
+        final ResponseEntity<String> deleted = restTemplate.withBasicAuth(ADMIN_USER, ADMIN_PASSWORD)
+                .exchange("/api/restful/admin/maps/" + mapId, HttpMethod.DELETE,
+                        new HttpEntity<>(new HttpHeaders()), String.class);
+        assertEquals(HttpStatus.NO_CONTENT, deleted.getStatusCode(), "Body: " + deleted.getBody());
+
+        final ResponseEntity<String> afterDelete = ownerTemplate.getForEntity(
+                "/api/restful/maps/" + mapId + "/metadata", String.class);
+        assertFalse(afterDelete.getStatusCode().is2xxSuccessful(),
+                "The map must be gone after the admin deleted it, got " + afterDelete.getStatusCode());
+    }
+
+    @Test
     public void testDeleteMap_RegularUserAccess_Forbidden() {
         // Test that regular user cannot delete maps
         ResponseEntity<String> response = restTemplate.withBasicAuth(REGULAR_USER, REGULAR_PASSWORD)

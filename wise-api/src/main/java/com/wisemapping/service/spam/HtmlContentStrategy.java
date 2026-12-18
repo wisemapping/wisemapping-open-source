@@ -134,7 +134,8 @@ public class HtmlContentStrategy implements SpamDetectionStrategy {
                     }
                     return count;
                 })
-                .sum();
+                .sum()
+                + (SpamContentExtractor.hasExcessiveLinks(htmlContent) ? 1 : 0);
 
         if (suspiciousPatterns > 0) {
             return new SpamDetectionResult(true,

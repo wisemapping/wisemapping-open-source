@@ -191,6 +191,13 @@ public class MindmapServiceImpl
     }
 
     @Override
+    @PreAuthorize("hasRole('ADMIN')")
+    public void removeMindmapAsAdmin(@NotNull Mindmap mindmap) {
+        mindmapManager.removeHistoryByMindmapId(mindmap.getId());
+        mindmapManager.removeMindmap(mindmap);
+    }
+
+    @Override
     @PreAuthorize("hasPermission(#mindmap, 'WRITE')")
     public void addMindmap(@NotNull Mindmap mindmap, @NotNull Account user) {
         final String title = mindmap.getTitle();

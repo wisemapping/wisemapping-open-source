@@ -44,7 +44,7 @@ This configuration addresses common issues reported when using MySQL/MariaDB wit
 | `MYSQL_USER` | Database user for WiseMapping | `wisemapping` |
 | `MYSQL_PASSWORD` | Password for the database user | `password` |
 | `WISEMAPPING_PORT` | Port to expose the application | `80` |
-| `MYSQL_PORT` | Port to expose MySQL | `3306` |
+| `MYSQL_PORT` | Port to expose MySQL on the host's loopback (`127.0.0.1`) | `3306` |
 
 ## Troubleshooting
 

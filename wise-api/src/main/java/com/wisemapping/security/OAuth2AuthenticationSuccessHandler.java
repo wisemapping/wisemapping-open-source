@@ -72,6 +72,11 @@ public class OAuth2AuthenticationSuccessHandler implements AuthenticationSuccess
     
     @Value("${app.chatgpt.ai-base-url:https://ai.wisemapping.com}")
     private String chatgptAiBaseUrl;
+
+    // Accounts are matched by email, so an email the provider has not verified would let its
+    // owner sign in as whoever registered that address here, the admin included.
+    @Value("${app.oauth.require-verified-email:true}")
+    private boolean requireVerifiedEmail;
     
     private final ObjectMapper objectMapper = new ObjectMapper();
     
@@ -100,6 +105,13 @@ public class OAuth2AuthenticationSuccessHandler implements AuthenticationSuccess
             return;
         }
         email = email.trim();
+
+        if (requireVerifiedEmail && !isEmailVerified(oauth2User, provider)) {
+            logger.warn("OAuth2 login via {} rejected: the provider did not mark the email as verified "
+                    + "(email_verified claim missing or false). See doc/oidc/README.md.", provider);
+            response.sendRedirect(uiBaseUrl + "/c/login?error=oauth_failed");
+            return;
+        }
 
         try {
             // Find or create WiseMapping account
@@ -199,6 +211,23 @@ public class OAuth2AuthenticationSuccessHandler implements AuthenticationSuccess
         return (String) oauth2User.getAttributes().get("email");
     }
     
+    /**
+     * Whether the provider vouches that the user controls the email address. OpenID Connect
+     * providers and Google say so in the {@code email_verified} claim, which some providers send
+     * as the string "true". Facebook has no such claim: its Graph API only releases an email the
+     * user has confirmed.
+     */
+    static boolean isEmailVerified(OAuth2User oauth2User, String provider) {
+        if ("facebook".equalsIgnoreCase(provider)) {
+            return true;
+        }
+        if (oauth2User instanceof OidcUser oidcUser) {
+            return Boolean.TRUE.equals(oidcUser.getEmailVerified());
+        }
+        final Object claim = oauth2User.getAttributes().get("email_verified");
+        return Boolean.TRUE.equals(claim) || (claim instanceof String value && "true".equalsIgnoreCase(value));
+    }
+
     private String extractFirstName(OAuth2User oauth2User) {
         Map<String, Object> attributes = oauth2User.getAttributes();
         // Try OIDC claim first

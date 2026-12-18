@@ -30,6 +30,11 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
+import java.util.List;
+import java.util.Locale;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
 /**
  * Validates HTML content in mindmap notes for security and length constraints.
  */
@@ -119,15 +124,30 @@ public class HtmlContentValidator {
             return null;
         }
 
-        // Check for forbidden tags defined in SpamContentExtractor
-        for (String tagName : SpamContentExtractor.FORBIDDEN_TAGS) {
-            // Check for opening tag
-            if (xml.contains("<" + tagName)) {
-                return tagName + " tags (<" + tagName + ">) - these are not allowed";
+        final String lowerXml = xml.toLowerCase(Locale.ROOT);
+
+        // Forbidden tags, in any case and with or without a namespace prefix: <SCRIPT> and
+        // <h:script xmlns:h="http://www.w3.org/1999/xhtml"> are scripts as much as <script>.
+        final Matcher forbiddenTag = FORBIDDEN_TAG_PATTERN.matcher(lowerXml);
+        if (forbiddenTag.find()) {
+            final String tagName = forbiddenTag.group(1);
+            return tagName + " tags (<" + tagName + ">) - these are not allowed";
+        }
+
+        // A map document never needs the XHTML or SVG vocabularies; declaring them is how markup
+        // outside a note is made executable when the document is rendered.
+        for (String namespace : ACTIVE_CONTENT_NAMESPACES) {
+            if (lowerXml.contains(namespace)) {
+                return "XHTML/SVG namespace (" + namespace + ") - these are not allowed";
             }
-            // Check for closing tag (just in case, though opening should catch it)
-            if (xml.contains("</" + tagName + ">")) {
-                return tagName + " tags (</" + tagName + ">) - these are not allowed";
+        }
+
+        // Event handler attributes (onclick, onerror...) on the HTML inside notes.
+        final Matcher cdata = CDATA_PATTERN.matcher(lowerXml);
+        while (cdata.find()) {
+            final Matcher handler = EVENT_HANDLER_PATTERN.matcher(cdata.group(1));
+            if (handler.find()) {
+                return "event handler attributes (" + handler.group(1) + ") - these are not allowed";
             }
         }
 
@@ -137,16 +157,68 @@ public class HtmlContentValidator {
                 return "Spam pattern detected: " + pattern.toString();
             }
         }
+        if (SpamContentExtractor.hasExcessiveLinks(xml)) {
+            return "Spam pattern detected: " + SpamContentExtractor.EXCESSIVE_LINKS_THRESHOLD + " or more links";
+        }
 
-        // Check for javascript: URLs (dangerous)
-        if (xml.toLowerCase().contains("javascript:")) {
-            return "javascript: URLs - these can execute malicious code";
+        // Script URLs, also when hidden behind character references or whitespace that the
+        // XML and HTML parsers remove: java&#115;cript:, java&amp;#x73;cript:, java\tscript:
+        final String url = normalizeForUrlCheck(lowerXml);
+        for (String scheme : SCRIPT_URL_SCHEMES) {
+            if (url.contains(scheme)) {
+                return scheme + " URLs - these can execute malicious code";
+            }
         }
 
         // Note: Regular URLs (http://, https://, etc.) are allowed
         // as mindmaps can legitimately contain links on nodes
 
         return null;
+    }
+
+    private static final Pattern FORBIDDEN_TAG_PATTERN = Pattern.compile(
+            "<\\s*/?\\s*(?:[a-z0-9_.-]{1,64}:)?(" + String.join("|", SpamContentExtractor.FORBIDDEN_TAGS) + ")(?![a-z0-9_.-])");
+    private static final List<String> ACTIVE_CONTENT_NAMESPACES = List.of(
+            "http://www.w3.org/1999/xhtml", "http://www.w3.org/2000/svg");
+    // Each CDATA section is scanned once: the lazy group stops at its own "]]>".
+    private static final Pattern CDATA_PATTERN = Pattern.compile("<!\\[cdata\\[(.*?)]]>", Pattern.DOTALL);
+    // Inside a tag (after "<", before ">"): whitespace or "/", then on<event>=.
+    private static final Pattern EVENT_HANDLER_PATTERN = Pattern.compile("<[^<>]*[\\s/\"'](on[a-z]{2,40})\\s*=");
+    private static final List<String> SCRIPT_URL_SCHEMES = List.of("javascript:", "vbscript:", "data:text/html");
+    private static final Pattern NUMERIC_REFERENCE = Pattern.compile("&#(x[0-9a-f]{1,6}|[0-9]{1,7});?");
+
+    /**
+     * Decodes the character references the XML parser and then the HTML parser would resolve
+     * (twice, for a note's HTML escaped inside the XML) and drops the tabs and line breaks that
+     * browsers remove from a URL. Spaces are kept: "Java Script: basics" is not a script URL.
+     */
+    static String normalizeForUrlCheck(String lowerXml) {
+        String result = lowerXml;
+        for (int pass = 0; pass < 2 && result.indexOf('&') >= 0; pass++) {
+            result = result.replace("&amp;", "&").replace("&colon;", ":")
+                    .replace("&tab;", "\t").replace("&newline;", "\n");
+            result = NUMERIC_REFERENCE.matcher(result).replaceAll(match -> {
+                final String ref = match.group(1);
+                try {
+                    final int codePoint = ref.charAt(0) == 'x'
+                            ? Integer.parseInt(ref.substring(1), 16)
+                            : Integer.parseInt(ref);
+                    return Matcher.quoteReplacement(Character.isValidCodePoint(codePoint)
+                            ? new String(Character.toChars(codePoint)).toLowerCase(Locale.ROOT)
+                            : "");
+                } catch (NumberFormatException e) {
+                    return "";
+                }
+            });
+        }
+        final StringBuilder compact = new StringBuilder(result.length());
+        for (int i = 0; i < result.length(); i++) {
+            final char c = result.charAt(i);
+            if (c != '\t' && c != '\n' && c != '\r') {
+                compact.append(c);
+            }
+        }
+        return compact.toString();
     }
 
     /**

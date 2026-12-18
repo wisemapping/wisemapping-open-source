@@ -338,7 +338,7 @@ public class AdminController {
 
         // User already exists ?
         final String email = user.getEmail();
-        if (userService.getUserBy(email) != null) {
+        if (email != null && !userService.getUsersByEmailIgnoreCase(email.trim()).isEmpty()) {
             throw new IllegalArgumentException("User already exists with this email.");
         }
 
@@ -401,8 +401,10 @@ public class AdminController {
         }
         if (delegated.getEmail() != null && !delegated.getEmail().equals(existingUser.getEmail())) {
             // Check if email is already taken by another user
-            final Account userWithEmail = userService.getUserBy(delegated.getEmail());
-            if (userWithEmail != null && !userWithEmail.equals(existingUser)) {
+            // Case-insensitive: a case variant of another user's email is the same mailbox.
+            final boolean takenByAnother = userService.getUsersByEmailIgnoreCase(delegated.getEmail().trim())
+                    .stream().anyMatch(other -> other.getId() != existingUser.getId());
+            if (takenByAnother) {
                 throw new IllegalArgumentException("Email already exists");
             }
             existingUser.setEmail(delegated.getEmail());
@@ -714,18 +716,19 @@ public class AdminController {
             throw new IllegalArgumentException("Map '" + id + "' could not be found");
         }
 
-        // Get the admin user to perform the deletion
-        final Account adminUser = userService.getUserBy(1); // Assuming admin user ID is 1
-        mindmapService.removeMindmap(mindmap, adminUser);
+        // Deleted as the admin: removeMindmap(mindmap, user) acts on behalf of a user, so it only
+        // deletes maps that user created and otherwise just drops that user's collaboration.
+        mindmapService.removeMindmapAsAdmin(mindmap);
     }
 
     @RequestMapping(method = RequestMethod.GET, value = "/maps/{id}/xml", produces = {"application/xml"})
     @ResponseBody
-    public String getMapXml(@PathVariable int id) {
+    public String getMapXml(@PathVariable int id, HttpServletResponse response) {
         final Mindmap mindmap = mindmapService.findMindmapById(id);
         if (mindmap == null) {
             throw new IllegalArgumentException("Map could not be found");
         }
+        MindmapController.setDownloadOnly(response);
         
         try {
             // Return the XML content of the mindmap

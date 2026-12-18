@@ -39,6 +39,7 @@ import org.jetbrains.annotations.Nullable;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -312,7 +313,16 @@ public class MindmapController {
         }
 
         String xmlStr = getMapXmlString(mindmap);
+        setDownloadOnly(response);
         return xmlStr.getBytes(StandardCharsets.UTF_8);
+    }
+
+    /**
+     * Map documents hold user-supplied XML: a browser that opens one must download it, not
+     * render it on the app's origin. The editor reads them with fetch(), which ignores this.
+     */
+    static void setDownloadOnly(@NotNull HttpServletResponse response) {
+        response.setHeader(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"mindmap.xml\"");
     }
 
     /**
@@ -353,6 +363,7 @@ public class MindmapController {
     public byte[] retrieveDocument(@PathVariable int id, @PathVariable int hid, @NotNull HttpServletResponse response)
             throws WiseMappingException, IOException {
         final MindMapHistory mindmapHistory = mindmapService.findMindmapHistory(id, hid);
+        setDownloadOnly(response);
         return mindmapHistory.getUnzipXml();
     }
 
@@ -377,6 +388,8 @@ public class MindmapController {
         final String xml = restMindmap.getXml();
         if (xml != null && !xml.isEmpty()) {
             mindmap.setXmlStr(xml);
+            // Same checks as the document endpoints: this one also accepts the map XML.
+            htmlContentValidator.validateHtmlContent(mindmap);
         }
 
         // Update title ...
