@@ -23,6 +23,9 @@ import org.hibernate.stat.Statistics;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.client.TestRestTemplate;
@@ -308,6 +311,41 @@ public class RestMindmapControllerTest {
         // The global exception handler now returns 400 instead of 500 for validation errors
         assertTrue(response.getStatusCode().is4xxClientError(), "Expected 4xx status, got: " + response.getStatusCode());
         assertTrue(Objects.requireNonNull(response.getBody()).contains("You have already a map with the same name"));
+    }
+
+    @ParameterizedTest
+    @CsvSource({"mindmap, mindmap", "tree, tree", "list, list", "'', mindmap"})
+    public void createMapWithLayout(final String layout, final String expected) throws IOException {
+        final HttpHeaders requestHeaders = createHeaders(MediaType.APPLICATION_JSON);
+        final TestRestTemplate restTemplate = this.restTemplate.withBasicAuth(user.getEmail(), user.getPassword());
+
+        final ResponseEntity<String> response = createMapWithLayout(restTemplate, "Map with layout", layout);
+        assertTrue(response.getStatusCode().is2xxSuccessful(), response.toString());
+
+        final String xml = findMap(requestHeaders, restTemplate, response.getHeaders().getLocation()).getXml();
+        assertTrue(xml.contains(" layout=\"" + expected + "\">"), xml);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"radial", "tree\"", "tree\"><topic text=\"injected\"/><topic a=\""})
+    public void createMapWithUnknownLayoutIsRejected(final String layout) {
+        final TestRestTemplate restTemplate = this.restTemplate.withBasicAuth(user.getEmail(), user.getPassword());
+
+        final ResponseEntity<String> response = createMapWithLayout(restTemplate, "Map with unknown layout", layout);
+        assertEquals(HttpStatus.BAD_REQUEST, response.getStatusCode(), response.toString());
+        assertTrue(Objects.requireNonNull(response.getBody())
+                .contains("The value supplied for the request parameter layout is not valid."), response.getBody());
+
+        // Nothing was created ...
+        final RestMindmapList maps = fetchMaps(createHeaders(MediaType.APPLICATION_JSON), restTemplate);
+        assertTrue(maps.getMindmapsInfo().stream().noneMatch(m -> m.getTitle().equals("Map with unknown layout")));
+    }
+
+    private ResponseEntity<String> createMapWithLayout(@NotNull TestRestTemplate template, @NotNull String title, @NotNull String layout) {
+        final HttpHeaders requestHeaders = createHeaders(MediaType.APPLICATION_JSON);
+        requestHeaders.set(HttpHeaders.ACCEPT_LANGUAGE, "en");
+        return template.exchange("/api/restful/maps?title={title}&layout={layout}", HttpMethod.POST,
+                new HttpEntity<String>(null, requestHeaders), String.class, title, layout);
     }
 
 

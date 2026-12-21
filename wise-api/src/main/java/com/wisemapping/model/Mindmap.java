@@ -427,11 +427,11 @@ public class Mindmap implements Serializable {
     }
 
     public static String getDefaultMindmapXml(@NotNull final String title) {
-        return getDefaultMindmapXml(title, "mindmap");
+        return getDefaultMindmapXml(title, MapLayout.MINDMAP);
     }
 
-    public static String getDefaultMindmapXml(@NotNull final String title, @NotNull final String layout) {
-        return "<map version=\"tango\" theme=\"prism\" layout=\"" + layout + "\">" +
+    public static String getDefaultMindmapXml(@NotNull final String title, @NotNull final MapLayout layout) {
+        return "<map version=\"tango\" theme=\"prism\" layout=\"" + layout.getXmlValue() + "\">" +
                 "<topic central=\"true\" text=\"" +
                 escapeXmlAttribute(title) +
                 "\"/></map>";
