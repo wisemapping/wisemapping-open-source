@@ -19,6 +19,8 @@
 package com.wisemapping.model;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -36,5 +38,20 @@ class MindmapTest {
         final String xml = Mindmap.getDefaultMindmapXml("A&B <C> \"D\"");
 
         assertTrue(xml.contains("text=\"A&amp;B &lt;C&gt; &quot;D&quot;\""), xml);
+    }
+
+    @Test
+    void defaultMindmapXmlIsAMindmap() {
+        final String xml = Mindmap.getDefaultMindmapXml("Washington");
+
+        assertTrue(xml.contains("layout=\"mindmap\""), xml);
+    }
+
+    @ParameterizedTest
+    @CsvSource({"MINDMAP, mindmap", "TREE, tree", "LIST, list"})
+    void defaultMindmapXmlHasTheLayout(MapLayout layout, String expected) {
+        final String xml = Mindmap.getDefaultMindmapXml("Washington", layout);
+
+        assertTrue(xml.contains("layout=\"" + expected + "\""), xml);
     }
 }

@@ -835,7 +835,7 @@ public class MindmapController {
     @RateLimiter(name = "mindmapCreateLimiter")
     public void createMap(@RequestBody(required = false) String mapXml, @NotNull HttpServletResponse response,
             @RequestParam(required = false) String title, @RequestParam(required = false) String description,
-            @RequestParam(required = false) String layout)
+            @RequestParam(required = false) MapLayout layout)
             throws WiseMappingException {
 
         // Check if user is suspended - suspended users cannot create maps
@@ -864,9 +864,7 @@ public class MindmapController {
 
         // If the user has not specified the xml content, add one ...
         if (mapXml == null || mapXml.isEmpty()) {
-            // Use provided layout or default to 'mindmap'
-            String layoutType = (layout != null && !layout.isEmpty()) ? layout : "mindmap";
-            mapXml = Mindmap.getDefaultMindmapXml(mindmap.getTitle(), layoutType);
+            mapXml = Mindmap.getDefaultMindmapXml(mindmap.getTitle(), layout != null ? layout : MapLayout.MINDMAP);
         }
         mindmap.setXmlStr(mapXml);
 
