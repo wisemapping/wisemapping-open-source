@@ -158,6 +158,7 @@
     <xs:restriction base="xs:string">
       <xs:enumeration value="mindmap"/>
       <xs:enumeration value="tree"/>
+      <xs:enumeration value="list"/>
     </xs:restriction>
   </xs:simpleType>
 
