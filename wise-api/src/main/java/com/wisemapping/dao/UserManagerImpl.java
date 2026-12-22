@@ -187,6 +187,30 @@ public class UserManagerImpl
     @Override
     @Transactional
     public void removeUser(@NotNull final Account user) {
+        // Maps archived by the inactive-user migration still point at the account through
+        // creator_id / last_editor_id. Deployments whose table carries foreign keys on those
+        // columns (ON DELETE RESTRICT) refuse to delete the account while those rows exist.
+        // The archived maps belong to the deleted user, so they go with the account.
+        // Entities rather than bulk JPQL, so rows already in the persistence context stay consistent.
+        final List<InactiveMindmap> referencing = entityManager
+                .createQuery("SELECT im FROM InactiveMindmap im WHERE im.creator.id = :userId OR im.lastEditor.id = :userId",
+                        InactiveMindmap.class)
+                .setParameter("userId", user.getId())
+                .getResultList();
+        int archivedRemoved = 0;
+        for (InactiveMindmap archived : referencing) {
+            if (archived.getCreator() != null && archived.getCreator().getId() == user.getId()) {
+                entityManager.remove(archived);
+                archivedRemoved++;
+            } else {
+                archived.setLastEditor(null);
+            }
+        }
+        if (archivedRemoved > 0) {
+            logger.info("Removed {} archived mindmaps of user id {}", archivedRemoved, user.getId());
+        }
+        entityManager.flush();
+
         entityManager.remove(user);
     }
 

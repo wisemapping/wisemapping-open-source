@@ -23,6 +23,7 @@ import com.wisemapping.config.AppConfig;
 import com.wisemapping.model.Account;
 import com.wisemapping.model.AuthenticationType;
 import com.wisemapping.model.Collaborator;
+import com.wisemapping.model.InactiveMindmap;
 import com.wisemapping.model.InactiveUserResult;
 import com.wisemapping.model.SuspensionReason;
 import jakarta.persistence.EntityManager;
@@ -40,6 +41,7 @@ import java.util.Set;
 
 import static com.wisemapping.dao.DaoTestSupport.daysAgo;
 import static com.wisemapping.dao.DaoTestSupport.persistAccount;
+import static com.wisemapping.dao.DaoTestSupport.persistInactiveMindmap;
 import static com.wisemapping.dao.DaoTestSupport.persistLogin;
 import static com.wisemapping.dao.DaoTestSupport.persistMindmap;
 import static com.wisemapping.dao.DaoTestSupport.uniqueEmail;
@@ -408,5 +410,37 @@ class UserManagerIntegrationTest {
         assertNotNull(reloaded, "the collaboration should survive the migration");
         assertEquals(looked.getId(), reloaded.getCollaborator().getId(),
                 "the collaboration should have been re-pointed at the new account");
+    }
+
+    // ---------------------------------------------------------------- removal
+
+    @Test
+    @DisplayName("removeUser() deletes the user's archived maps and clears last-editor references")
+    void removeUserCleansUpArchivedMindmaps() {
+        final Account removed = persistAccount(entityManager, "remove-archived");
+        final Account other = persistAccount(entityManager, "remove-archived-other");
+
+        final InactiveMindmap owned = persistInactiveMindmap(entityManager, removed, "Archived, owned", 400, 10);
+        final InactiveMindmap editedByRemoved =
+                persistInactiveMindmap(entityManager, other, "Archived, edited by removed", 400, 10);
+        editedByRemoved.setLastEditor(removed);
+        entityManager.flush();
+
+        final int removedId = removed.getId();
+        final int ownedId = owned.getId();
+        final int editedId = editedByRemoved.getId();
+
+        userManager.removeUser(removed);
+        entityManager.flush();
+        entityManager.clear();
+
+        assertNull(entityManager.find(Account.class, removedId), "the account should be gone");
+        assertNull(entityManager.find(InactiveMindmap.class, ownedId),
+                "archived maps created by the removed user must be deleted with the account");
+
+        final InactiveMindmap survivor = entityManager.find(InactiveMindmap.class, editedId);
+        assertNotNull(survivor, "another creator's archived map must survive");
+        assertEquals(other.getId(), survivor.getCreator().getId());
+        assertNull(survivor.getLastEditor(), "the last-editor reference to the removed user must be cleared");
     }
 }
