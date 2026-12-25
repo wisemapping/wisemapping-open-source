@@ -17,6 +17,11 @@ The provider is configured with standard Spring Security properties under the re
    - **an `OIDC` account** → signed in;
    - **a local (`DATABASE`) account** → the user is asked to confirm the link once; the account
      then becomes `OIDC` and its local password is cleared;
+   - **a local account never activated** (its e-mail confirmation still pending) → it becomes
+     `OIDC` at once, activated and without its password: the provider's verified e-mail proves
+     what the activation link would have, and the password may have been set by someone who
+     registered an e-mail they do not own. Not with an unverified e-mail
+     (`app.oauth.require-verified-email: false`): that one is asked to confirm, as above;
    - **an account bound to another provider** (Google, Facebook, LDAP) → refused.
 
 > **Security** — because accounts are matched by e-mail, a login is refused unless the provider
