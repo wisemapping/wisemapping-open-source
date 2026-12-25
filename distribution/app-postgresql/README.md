@@ -241,14 +241,28 @@ app:
 
 Add to `app.yml`:
 ```yaml
-app:
+spring:
   security:
     oauth2:
-      google:
-        enabled: true
-        clientId: YOUR_CLIENT_ID
-        clientSecret: YOUR_CLIENT_SECRET
+      client:
+        registration:
+          google:
+            client-id: YOUR_CLIENT_ID
+            client-secret: YOUR_CLIENT_SECRET
+            scope: openid,profile,email
+            redirect-uri: "${app.site.api-base-url}/login/oauth2/code/{registrationId}"
+app:
+  site:
+    ui-base-url: https://your-domain.com
+    api-base-url: https://your-domain.com
 ```
+
+If `app.yml` already has a `spring:` or `app:` section, merge these keys into it: a YAML file cannot
+repeat a top-level key.
+
+In the Google Cloud console, add `https://your-domain.com/login/oauth2/code/google` as an authorized
+redirect URI. Behind an HTTPS reverse proxy, see
+[SSL/HTTPS with Reverse Proxy](../app/README.md#sslhttps-with-reverse-proxy).
 
 ## 📊 Database Management
 
