@@ -34,6 +34,7 @@ import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.oauth2.client.authentication.OAuth2AuthenticationToken;
 import org.springframework.security.oauth2.core.oidc.OidcIdToken;
 import org.springframework.security.oauth2.core.oidc.user.DefaultOidcUser;
@@ -97,6 +98,9 @@ class OidcProvisioningTest {
 
     @Autowired
     private WebApplicationContext webApplicationContext;
+
+    @Autowired
+    private PasswordEncoder passwordEncoder;
 
     private MockMvc mockMvc;
 
@@ -172,6 +176,50 @@ class OidcProvisioningTest {
 
         assertEquals(AuthenticationType.OIDC, linked.getAuthenticationType());
         assertNull(linked.getSyncCode());
+    }
+
+    @Test
+    @DisplayName("A local account never activated becomes the provider's account at sign-in, without its password")
+    void neverActivatedLocalAccountBecomesProviderAccount() throws Exception {
+        // Someone may have registered an email they do not own, with a password of their choosing.
+        final String email = "oidc-inactive-" + System.nanoTime() + "@example.org";
+        createInactiveLocalAccount(email);
+
+        final MockHttpServletResponse response = login(email, "sub-inactive");
+
+        final Account account = userService.getUserBy(email);
+        assertTrue(account.isActive(), "the provider verified the email, as the activation link would have");
+        assertEquals(AuthenticationType.OIDC, account.getAuthenticationType());
+        // Password sign-in refuses an account of a provider before it reads the password; and the
+        // password is gone anyway (an empty one is stored hashed, as on a confirmed link).
+        assertFalse(passwordEncoder.matches("LocalPassword123", account.getPassword()),
+                "the password chosen at registration must not work");
+        assertTrue(account.getOauthSync());
+        assertNull(account.getSyncCode(), "nothing is left to confirm");
+        assertTrue(response.getRedirectedUrl().contains("oauthSync=true"),
+                "the frontend signs in directly: " + response.getRedirectedUrl());
+        assertFalse(response.getRedirectedUrl().contains("syncCode="));
+        assertTrue(userDetailsService.loadUserByUsername(email).isEnabled(),
+                "the session issued for it must be accepted");
+    }
+
+    @Test
+    @DisplayName("With the verified-email requirement off, an unverified email does not activate a local account")
+    void unverifiedEmailDoesNotActivateLocalAccount() throws Exception {
+        final String email = "oidc-inactive-unverified-" + System.nanoTime() + "@example.org";
+        createInactiveLocalAccount(email);
+        ReflectionTestUtils.setField(successHandler, "requireVerifiedEmail", false);
+        try {
+            login(Map.of("sub", "sub-unverified", "email", email, "email_verified", false,
+                    "iss", "https://sso.example.com"));
+        } finally {
+            ReflectionTestUtils.setField(successHandler, "requireVerifiedEmail", true);
+        }
+
+        final Account account = userService.getUserBy(email);
+        assertFalse(account.isActive());
+        assertEquals(AuthenticationType.DATABASE, account.getAuthenticationType());
+        assertFalse(account.getPassword().isEmpty(), "the account keeps its password");
     }
 
     @Test
@@ -287,6 +335,13 @@ class OidcProvisioningTest {
         local.setAuthenticationType(AuthenticationType.DATABASE);
         authenticate(token(email, "sub-local"));
         userService.createUser(local, false, false);
+    }
+
+    private void createInactiveLocalAccount(String email) throws Exception {
+        createLocalAccount(email);
+        final Account account = userService.getUserBy(email);
+        account.setActivationDate(null);
+        userService.updateUser(account);
     }
 
     private MockHttpServletResponse login(String email, String subject) throws Exception {

@@ -40,6 +40,7 @@ import java.io.UnsupportedEncodingException;
 import java.net.URLEncoder;
 import java.security.SecureRandom;
 import java.util.Base64;
+import java.util.Calendar;
 import java.util.List;
 import java.util.Map;
 
@@ -106,7 +107,8 @@ public class OAuth2AuthenticationSuccessHandler implements AuthenticationSuccess
         }
         email = email.trim();
 
-        if (requireVerifiedEmail && !isEmailVerified(oauth2User, provider)) {
+        final boolean emailVerified = isEmailVerified(oauth2User, provider);
+        if (requireVerifiedEmail && !emailVerified) {
             logger.warn("OAuth2 login via {} rejected: the provider did not mark the email as verified "
                     + "(email_verified claim missing or false). See doc/oidc/README.md.", provider);
             response.sendRedirect(uiBaseUrl + "/c/login?error=oauth_failed");
@@ -115,7 +117,7 @@ public class OAuth2AuthenticationSuccessHandler implements AuthenticationSuccess
 
         try {
             // Find or create WiseMapping account
-            Account account = findOrCreateOAuthUser(email, firstName, lastName, provider, providerId);
+            Account account = findOrCreateOAuthUser(email, firstName, lastName, provider, providerId, emailVerified);
             
             // Generate JWT token using UserDetails
             String jwt = jwtTokenUtil.generateJwtToken(userDetailsService.loadUserByUsername(account.getEmail()));
@@ -272,7 +274,8 @@ public class OAuth2AuthenticationSuccessHandler implements AuthenticationSuccess
         return "unknown";
     }
     
-    private Account findOrCreateOAuthUser(String email, String firstName, String lastName, String provider, String providerId) throws Exception {
+    private Account findOrCreateOAuthUser(String email, String firstName, String lastName, String provider, String providerId,
+                                          boolean emailVerified) throws Exception {
         AuthenticationType authType = mapProviderToAuthType(provider);
 
         // Check if user exists
@@ -283,7 +286,7 @@ public class OAuth2AuthenticationSuccessHandler implements AuthenticationSuccess
             return createNewOAuthUser(email, firstName, lastName, authType, providerId);
         } else {
             // Handle existing user — also refresh stored provider ID
-            return handleExistingUser(existingUser, authType, providerId);
+            return handleExistingUser(existingUser, authType, providerId, emailVerified);
         }
     }
 
@@ -317,7 +320,8 @@ public class OAuth2AuthenticationSuccessHandler implements AuthenticationSuccess
         return userService.createUser(newUser, false, true);
     }
 
-    private Account handleExistingUser(Account existingUser, AuthenticationType authType, String providerId) throws Exception {
+    private Account handleExistingUser(Account existingUser, AuthenticationType authType, String providerId,
+                                       boolean emailVerified) throws Exception {
         AuthenticationType existingAuthType = existingUser.getAuthenticationType();
         
         if (existingAuthType != AuthenticationType.DATABASE && existingAuthType != authType) {
@@ -347,6 +351,9 @@ public class OAuth2AuthenticationSuccessHandler implements AuthenticationSuccess
         
         // Handle linking for DATABASE accounts
         if (existingUser.getAuthenticationType() == AuthenticationType.DATABASE) {
+            if (!existingUser.isActive() && emailVerified) {
+                return activateAsProviderAccount(existingUser, authType, providerId);
+            }
             if (existingUser.getOauthSync() == null || !existingUser.getOauthSync()) {
                 existingUser.setOauthSync(false);
                 existingUser.setSyncCode(generateSyncCode());
@@ -357,6 +364,32 @@ public class OAuth2AuthenticationSuccessHandler implements AuthenticationSuccess
         return existingUser;
     }
     
+    /**
+     * A password account whose email was never confirmed becomes an account of the provider that
+     * has just verified that email, in one step: activated, linked, and with no password.
+     *
+     * <p>Nobody has shown they own the email of such an account, and nobody can sign in to it
+     * (AuthenticationProvider refuses an account that is not active), so it has no owner to ask.
+     * The provider's verified email proves what the activation link would have proved. Linking it
+     * on confirmation instead, as an active account is, can not work: the frontend confirms with
+     * the session, and an account that is not active gets none. And activating it here while
+     * waiting for that confirmation would make its password usable in between, a password that
+     * may have been chosen by someone who registered an email they do not own.
+     */
+    private Account activateAsProviderAccount(Account existingUser, AuthenticationType authType, String providerId) {
+        existingUser.setActivationDate(Calendar.getInstance());
+        existingUser.setAuthenticationType(authType);
+        existingUser.setPassword("");
+        existingUser.setOauthSync(true);
+        existingUser.setSyncCode(null);
+        existingUser.setOauthToken(oauthTokenEncryptionService.encrypt(providerId));
+        userService.updateUser(existingUser);
+        metricsService.trackUserActivation(existingUser);
+        logger.info("Account never activated (userId={}) activated and linked to {} on sign-in, its password removed",
+                existingUser.getId(), authType);
+        return existingUser;
+    }
+
     private static String generateSyncCode() {
         final byte[] bytes = new byte[32];
         SECURE_RANDOM.nextBytes(bytes);
