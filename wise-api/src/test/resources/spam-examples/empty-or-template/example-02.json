@@ -1,0 +1,5 @@
+{
+  "title": "XD",
+  "description": "XDXDXDXD",
+  "xml": "<map name=\"example\" theme=\"retro\" layout=\"mindmap\" backgroundColor=\"#741b47\" backgroundPattern=\"solid\" backgroundGridSize=\"50\" backgroundGridColor=\"#ebe9e7\" version=\"tango\"><topic central=\"true\" text=\"XD\" id=\"1\"><topic position=\"129,0\" order=\"0\" id=\"5\"/><topic position=\"-128,29\" order=\"3\" id=\"6\"/><topic position=\"-128,-28\" order=\"1\" id=\"7\"/></topic><topic position=\"171,-65\" order=\"0\" id=\"2\"/><topic position=\"116,105\" order=\"0\" id=\"3\"><topic position=\"267,102\" order=\"0\" id=\"4\"/></topic><relationship srcTopicId=\"3\" destTopicId=\"1\" lineType=\"0\" endArrow=\"true\" startArrow=\"false\" strokeStyle=\"dashed\"/></map>"
+}

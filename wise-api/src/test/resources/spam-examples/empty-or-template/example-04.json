@@ -1,0 +1,5 @@
+{
+  "title": "Mapa de prueba",
+  "description": "",
+  "xml": "<map name=\"example\" theme=\"prism\" layout=\"mindmap\" version=\"tango\"><topic central=\"true\" text=\"Mapa de prueba\" id=\"1\"><topic position=\"-172,-93\" order=\"1\" id=\"3\"/><topic position=\"173,0\" order=\"0\" id=\"5\"/><topic position=\"-172,93\" order=\"5\" id=\"4\"/><topic position=\"-184,0\" order=\"3\" text=\"Tema de prueba \" id=\"2\"><eicon id=\"😀\"/><topic position=\"-362,-46\" order=\"0\" id=\"6\"/><topic position=\"-362,0\" order=\"1\" id=\"7\"/><topic position=\"-362,46\" order=\"2\" id=\"8\"/></topic></topic></map>"
+}

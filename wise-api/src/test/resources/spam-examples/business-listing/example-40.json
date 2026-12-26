@@ -1,0 +1,5 @@
+{
+  "title": "Adventure Yogi",
+  "description": "",
+  "xml": "<map name=\"example\" theme=\"dark-prism\" version=\"tango\"><topic central=\"true\" text=\"Adventure Yogi\" id=\"1\"><topic position=\"359,-74\" order=\"0\" id=\"2\"><text><![CDATA[100 Example Street\n55501 001 234\nhttps://adventureyogi.com/\n\nThe origins of AdventureYogi began in 2007 amongst the snow capped French Alps.\nThree friends, mutual aficionados of outdoor adventures and holistic therapies, \ntook a leap of faith in order create holidays that would restore and transform their \nguests. With a background in massage therapy, acupuncture, ayurvedic healing \nand yoga, the trio were well equipped to merge their skills and create adventures \nunique to the travel and wellbeing industries.\nOver a decade on, Michelle King has taken the reigns and shaped the offering, \nensuring yoga is the beating heart of each adventure, complemented by healthy \nfood, experiential travel and the nurturing sense of community within a group of \nlike minded people.\n]]></text></topic></topic></map>"
+}

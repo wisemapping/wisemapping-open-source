@@ -1,0 +1,5 @@
+{
+  "title": "DoughGirl",
+  "description": "",
+  "xml": "<map name=\"example\" theme=\"prism\" version=\"tango\"><topic central=\"true\" text=\"DoughGirl\" id=\"1\"><topic position=\"281,0\" order=\"0\" id=\"2\"><text><![CDATA[100 Example Street\n\nUnited Kingdom\n\n55501 001234\n\nhttps://doughgirl.co.uk/]]></text></topic><topic position=\"-304,0\" order=\"1\" id=\"3\"><text><![CDATA[At DoughGirl, we believe that cookies should be more than just a treat –\nthey should be an experience! Founded with a passion for handcrafted,\ngourmet cookies, our bakery is dedicated to creating thick, gooey, and\nutterly irresistible sweet treats.\n\nWhether you're indulging in our signature cookie pies, classic chewy\ncookies, or trying our latest limited-edition flavours, every bite is\nmade with premium ingredients and a whole lot of love.]]></text></topic></topic></map>"
+}

@@ -1,0 +1,5 @@
+{
+  "title": "Face Skin & Body Bar",
+  "description": "",
+  "xml": "<map name=\"example\" theme=\"prism\" version=\"tango\"><topic central=\"true\" text=\"Face Skin &amp; Body Bar\" id=\"1\"><topic position=\"384,-68\" order=\"0\" id=\"2\"><text><![CDATA[Commercial, 100 Example Street Unit 126 Anytown AB 00000 Canada\n(555) 010-0123\nhttps://www.faceskinandbody.ca/\ninfo@faceskinandbody.ca\n\nExperience the difference at Face Skin & Body Bar, Calgary's premier skincare clinic. \nWe offer a comprehensive range of targeted facial treatments and non-surgical \naesthetic procedures designed to help you achieve your desired results. Our \nspecialties include skin tightening, acne scar revision, and the correction of \ndiscoloration (redness and pigmentation). From complimentary consultations to \nthoughtfully curated treatment packages and programs, our team of highly skilled \nClinical Estheticians and Registered Nurse Injectors will guide you every step of the \nway. We're committed to helping you look and feel your best.\n]]></text></topic></topic></map>"
+}

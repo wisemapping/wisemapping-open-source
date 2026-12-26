@@ -22,3 +22,6 @@ wise-webapp/src/main/webapp/react/*
 coverage/
 test-output/
 *.class
+
+# Python bytecode
+__pycache__/

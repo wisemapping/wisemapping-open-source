@@ -1,0 +1,5 @@
+{
+  "title": "Doctors Implants",
+  "description": "",
+  "xml": "<map name=\"example\" theme=\"prism\" version=\"tango\"><topic central=\"true\" text=\"Doctors Implants\" id=\"1\"><topic position=\"267,-16\" order=\"0\" id=\"2\"><text><![CDATA[100 Example Street\nDallas\nTX\n00000\nUnited States\n\n555-010-0123\n\nhttps://doctorsimplants.com/locations/texas/dallas]]></text></topic><topic position=\"2117,68\" order=\"2\" id=\"3\"><text><![CDATA[Doctor’s Implants in Dallas is a leading dental implant center specializing in full-mouth restorations and same-day dental implant solutions. With a focus on personalized care, cutting-edge technology, and top-tier clinical expertise, our Dallas location provides patients with a streamlined, all-in-one approach to dental implant treatment. From your initial consultation to final smile transformation, our experienced team ensures comfort, confidence, and outstanding results every step of the way. Whether you're looking to restore function, improve your smile, or regain confidence, Doctor’s Implants Dallas is your trusted partner in life-changing dental care.\n\r]]></text></topic></topic></map>"
+}

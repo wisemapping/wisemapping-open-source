@@ -1,0 +1,5 @@
+{
+  "title": "Welcome Alex",
+  "description": "",
+  "xml": "<map name=\"example\" version=\"tango\"><topic central=\"true\" text=\"Nation West Insurance\" id=\"1\" fontStyle=\";;#eeeeee;;;\" bgColor=\"#0a0a08\"><topic position=\"434,-88\" order=\"0\" shape=\"rectangle\" id=\"75\"><text><![CDATA[100 Example Street Winnipeg MB R3T 0A0 Canada\n\n555-010-0123\n\nhttps://www.nationwest.ca/pembina/\n\ninfo@nationwest.ca\n\nWhether you’re seeking personal insurance, condo insurance, auto insurance, home insurance, or \nanother type of coverage, Nation West Inc. will help you find the right protection at the best price.\nWith decades of experience, our team understands the importance of providing innovative tools to \nimprove the client journey. We strive to support clients on a national level from our home office in \nWinnipeg, Manitoba.\nNation West believes in giving back and looks forward to becoming actively involved in the Fort \nGarry community near our new Pembina location. Currently, we donate a percentage of all \npremiums to western-based Humane Societies and support Inclusion Winnipeg.]]></text></topic></topic></map>"
+}

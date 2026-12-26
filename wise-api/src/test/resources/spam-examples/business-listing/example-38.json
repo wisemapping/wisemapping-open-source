@@ -1,0 +1,5 @@
+{
+  "title": "Heartland Plastic & Hand Surgery",
+  "description": "",
+  "xml": "<map name=\"example\" theme=\"prism\" version=\"tango\"><topic central=\"true\" text=\"Heartland Plastic &amp; Hand Surgery\" id=\"1\"><topic position=\"410,-48\" order=\"0\" id=\"2\"><text><![CDATA[100 Example Street Anytown MO 00000 United States\n\n(555) 010-0123\n\nhttps://www.heartlandplastic.com/\n\ninfo@heartlandplastic.com\n]]></text></topic><topic position=\"342,54\" order=\"2\" id=\"3\"><text><![CDATA[Dr. Alex Morgan and Dr. Jamie Lee are dedicated to helping \nyou look and feel your finest by providing services \nas skilled plastic surgeons. Both surgeons are \naccredited by the American Board of Plastic Surgery \nand have many years of experience in performing both \nsurgical and nonsurgical cosmetic procedures.]]></text></topic></topic></map>"
+}

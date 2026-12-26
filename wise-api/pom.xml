@@ -199,6 +199,13 @@
             <version>1.24.1</version>
         </dependency>
 
+        <!-- Spam classifier: document categorizer trained by SpamModelTrainer -->
+        <dependency>
+            <groupId>org.apache.opennlp</groupId>
+            <artifactId>opennlp-runtime</artifactId>
+            <version>3.0.1</version>
+        </dependency>
+
         <!-- JWT dependencies -->
         <dependency>
             <groupId>io.jsonwebtoken</groupId>
