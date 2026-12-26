@@ -884,35 +884,42 @@ public class MindmapManagerImpl
         return query.getSingleResult();
     }
 
+    // Maps the spam batch must (re)scan: created since the cutoff, not scanned at the current version, and either
+    // public or marked as spam by an automatic check. Maps an administrator marked by hand (UNKNOWN) keep their mark.
+    private static final String NEEDS_SPAM_DETECTION =
+            "m.creationTime >= :cutoffDate " +
+                    "  AND (s.spamDetectionVersion < :currentVersion OR s.spamDetectionVersion IS NULL) " +
+                    "  AND (m.isPublic = true " +
+                    "       OR (s.spamDetected = true AND (s.spamTypeCode IS NULL OR s.spamTypeCode <> :manual)))";
+
     @Override
-    public List<Mindmap> findPublicMindmapsNeedingSpamDetection(Calendar cutoffDate, int currentVersion, int offset,
+    public List<Mindmap> findMindmapsNeedingSpamDetection(Calendar cutoffDate, int currentVersion, int afterId,
             int limit) {
         final TypedQuery<Mindmap> query = entityManager.createQuery(
                 "SELECT m FROM com.wisemapping.model.Mindmap m " +
                         "LEFT JOIN m.spamInfo s " +
-                        "WHERE m.isPublic = true " +
-                        "  AND m.creationTime >= :cutoffDate " +
-                        "  AND (s.spamDetectionVersion < :currentVersion OR s.spamDetectionVersion IS NULL) " +
-                        "ORDER BY m.creationTime ASC",
+                        "WHERE " + NEEDS_SPAM_DETECTION +
+                        "  AND m.id > :afterId " +
+                        "ORDER BY m.id ASC",
                 Mindmap.class);
         query.setParameter("cutoffDate", cutoffDate);
         query.setParameter("currentVersion", currentVersion);
-        query.setFirstResult(offset);
+        query.setParameter("manual", SpamStrategyType.UNKNOWN);
+        query.setParameter("afterId", afterId);
         query.setMaxResults(limit);
         return query.getResultList();
     }
 
     @Override
-    public long countPublicMindmapsNeedingSpamDetection(Calendar cutoffDate, int currentVersion) {
+    public long countMindmapsNeedingSpamDetection(Calendar cutoffDate, int currentVersion) {
         final TypedQuery<Long> query = entityManager.createQuery(
                 "SELECT COUNT(m) FROM com.wisemapping.model.Mindmap m " +
                         "LEFT JOIN m.spamInfo s " +
-                        "WHERE m.isPublic = true " +
-                        "  AND m.creationTime >= :cutoffDate " +
-                        "  AND (s.spamDetectionVersion < :currentVersion OR s.spamDetectionVersion IS NULL)",
+                        "WHERE " + NEEDS_SPAM_DETECTION,
                 Long.class);
         query.setParameter("cutoffDate", cutoffDate);
         query.setParameter("currentVersion", currentVersion);
+        query.setParameter("manual", SpamStrategyType.UNKNOWN);
         return query.getSingleResult();
     }
 
