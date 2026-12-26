@@ -20,6 +20,9 @@
         <!-- Spring Boot's parent compiles with release=${java.version} (default 17), which
              overrides maven.compiler.source/target: set the version here. -->
         <java.version>27</java.version>
+        <!-- The jar's and spring-boot:run's main class: SpamModelTrainer also has a main method.
+             Run the trainer with -Dspring-boot.run.main-class=com.wisemapping.service.spam.SpamModelTrainer. -->
+        <start-class>com.wisemapping.Application</start-class>
         <maven.build.timestamp.format>yyyy-MM-dd HH:mm:ss</maven.build.timestamp.format>
         <build.number>dev</build.number>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>

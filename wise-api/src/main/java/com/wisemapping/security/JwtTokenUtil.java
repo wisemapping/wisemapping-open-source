@@ -40,6 +40,11 @@ public class JwtTokenUtil implements Serializable {
 
     private SecretKey signingKey;
 
+    // Accepts only tokens signed with the key above. Compression is disabled: WiseMapping never compresses its
+    // tokens, and JJWT through 0.13.0 inflates compressed tokens without a size limit (CVE-2026-142242), so a
+    // small crafted token could exhaust the heap. Built once: JJWT parsers are immutable and thread-safe.
+    private transient JwtParser parser;
+
     @PostConstruct
     public void initSigningKey() {
         if (jwtSecret == null || jwtSecret.isBlank() || FORMER_DEFAULT_JWT_SECRET.equals(jwtSecret.trim())) {
@@ -64,6 +69,7 @@ public class JwtTokenUtil implements Serializable {
             throw new IllegalStateException("app.jwt.secret must be Base64 and decode to at least 32 bytes "
                     + "(generate one with: openssl rand -base64 64): " + e.getMessage(), e);
         }
+        parser = Jwts.parser().verifyWith(signingKey).zip().clear().and().build();
     }
 
     @Value("${app.jwt.expirationMin}")
@@ -96,14 +102,13 @@ public class JwtTokenUtil implements Serializable {
 
     @Nullable
     public String extractFromJwtToken(String token) {
-        return Jwts.parser().verifyWith(key()).build()
-                .parseSignedClaims(token).getPayload().getSubject();
+        return parser.parseSignedClaims(token).getPayload().getSubject();
     }
 
     public boolean validateJwtToken(@NotNull String authToken) {
         boolean result = false;
         try {
-            Jwts.parser().verifyWith(key()).build().parse(authToken);
+            parser.parseSignedClaims(authToken);
             result = true;
         } catch (MalformedJwtException e) {
             logger.error("Invalid JWT token: {}", e.getMessage());

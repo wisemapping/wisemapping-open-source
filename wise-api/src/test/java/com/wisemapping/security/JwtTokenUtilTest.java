@@ -29,6 +29,7 @@ import org.springframework.security.core.userdetails.User;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.test.util.ReflectionTestUtils;
 
+import java.security.KeyPair;
 import java.util.Date;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -77,6 +78,36 @@ class JwtTokenUtilTest {
         assertThatThrownBy(() -> util("c2hvcnQ=")) // "short"
                 .isInstanceOf(IllegalStateException.class)
                 .hasMessageContaining("app.jwt.secret");
+    }
+
+    @Test
+    @DisplayName("A compressed token is rejected even with a valid signature: compression is never inflated")
+    void compressedTokenIsRejected() {
+        final JwtTokenUtil util = util(CONFIGURED);
+        final String compressed = Jwts.builder()
+                .subject(USER.getUsername())
+                .expiration(new Date(System.currentTimeMillis() + 60_000))
+                .compressWith(Jwts.ZIP.DEF)
+                .signWith(Keys.hmacShaKeyFor(Decoders.BASE64.decode(CONFIGURED)))
+                .compact();
+
+        assertThat(accepts(util, compressed)).isFalse();
+        assertThatThrownBy(() -> util.extractFromJwtToken(compressed)).isInstanceOf(JwtException.class);
+    }
+
+    @Test
+    @DisplayName("An encrypted token (JWE) is rejected, as in the decompression attack of CVE-2026-142242")
+    void encryptedTokenIsRejected() {
+        final JwtTokenUtil util = util(CONFIGURED);
+        final KeyPair recipient = Jwts.SIG.RS256.keyPair().build();
+        final String jwe = Jwts.builder()
+                .subject(USER.getUsername())
+                .compressWith(Jwts.ZIP.DEF)
+                .encryptWith(recipient.getPublic(), Jwts.KEY.RSA_OAEP_256, Jwts.ENC.A256GCM)
+                .compact();
+
+        assertThat(accepts(util, jwe)).isFalse();
+        assertThatThrownBy(() -> util.extractFromJwtToken(jwe)).isInstanceOf(JwtException.class);
     }
 
     private static JwtTokenUtil util(@Nullable String secret) {
