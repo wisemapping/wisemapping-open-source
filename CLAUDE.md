@@ -53,7 +53,7 @@ Key namespaces (read `application.yml` before changing behavior):
 Layered Spring Boot app. Entry point: `com.wisemapping.Application`.
 
 - **`rest/`** — `@RestController` HTTP surface. One controller per top-level resource: `AccountController`, `MindmapController`, `LabelController`, `AdminController`, `UserController`, `JwtAuthController`, `OAuth2Controller`, `AppController` (the last serves the runtime config blob the frontend consumes at `/api/restful/app/config` — including `analyticsAccount`, OAuth URLs, recaptcha, registration flag). DTOs live in `rest/model/`.
-- **`service/`** — Business logic. `MindmapService` (CRUD + history + collaboration), `UserService`, `LabelService`, `MailerService`, `RecaptchaService`, `NotificationService`. The spam pipeline is a separate cluster: `SpamDetectionService`, `SpamDetectionBatchService`, `SpamUserSuspensionService`, plus strategies under `service/spam/`. History retention is implemented as a chain-of-responsibility: `HistoryCleanupHandler` → `Phase1HistoryCleanupHandler` → `Phase2HistoryCleanupHandler`, driven by `HistoryPurgeService`.
+- **`service/`** — Business logic. `MindmapService` (CRUD + history + collaboration), `UserService`, `LabelService`, `MailerService`, `RecaptchaService`, `NotificationService`. The spam pipeline is a separate cluster: `SpamDetectionService`, `SpamDetectionBatchService`, `SpamUserSuspensionService`, plus strategies under `service/spam/` (`NlpSpamStrategy`, the trained content classifier; `HtmlContentStrategy`; `UserBehaviorStrategy`). History retention is implemented as a chain-of-responsibility: `HistoryCleanupHandler` → `Phase1HistoryCleanupHandler` → `Phase2HistoryCleanupHandler`, driven by `HistoryPurgeService`.
 - **`security/`** — Spring Security wiring. `AuthenticationProvider` (DB) and `AuthenticationProviderLDAP` plug in based on config. JWT is the session mechanism (`JwtTokenUtil`); OAuth2 success funnels through `OAuth2AuthenticationSuccessHandler`. **Map-level authorization** is AOP-based: `MapPermissionsSecurityAdvice` + `ReadSecurityAdvise` / `UpdateSecurityAdvise` intercept service methods and enforce `MapAccessPermission` against `Collaboration`/`CollaborationRole` records. Don't bypass these by calling DAOs directly from controllers.
 - **`model/`** — JPA entities (`Mindmap`, `Account`, `Collaboration`, `MindmapLabel`, `MindMapHistory`, etc.) plus enums like `CollaborationRole`, `SpamStrategyType`, `SuspensionReason`.
 - **`dao/`** — Repositories.
@@ -66,8 +66,47 @@ Layered Spring Boot app. Entry point: `com.wisemapping.Application`.
 Cross-cutting things to know:
 - **Caching**: Hibernate L2 cache via EHCache (`ehcache.xml`). Adding a `@Cacheable` entity/region requires an entry there.
 - **i18n**: User-facing strings live in `messages_*.properties` (resolved by Spring `MessageSource`). Email templates use Velocity (`mail/`).
-- **Spam**: Detection runs both on write (`SpamDetectionService` invoked from `MindmapServiceImpl`) and as a scheduled batch. Keyword/domain lists ship in `resources/spam/` and `disposable-email-domains.txt`.
+- **Spam**: Detection runs both on write (`SpamDetectionService` invoked from `MindmapController`) and as a scheduled batch. Map content is judged by an Apache OpenNLP model shipped in `resources/spam/spam-model.bin` (see "Training the spam classifier" below); `disposable-email-domains.txt` is used at registration.
 - **Resilience4j**: Used to circuit-break external calls (recaptcha, mail). Configured under `resilience4j.*` in `application.yml`.
+
+## Reviewing maps for SEO spam
+
+Labels maps as spam or legitimate, to find what the automatic detector misses or marks by mistake and to build a training set. The review is **read-only**: never mark, unmark, delete or suspend in WiseMapping without explicit approval of the exact list.
+
+Two independent scripts (Python 3.9+, standard library only):
+
+| Step | Script | Input | Output in `spam-review/maps/` |
+| :--- | :--- | :--- | :--- |
+| 1. Download | `scripts/spam_download.py --months 1` | WiseMapping admin API | `map-<id>.xml`, `.md` (compact outline, about 85% smaller) and `.json` (metadata, detector result) |
+| 2. Evaluate | `scripts/spam_evaluate.py run` | The local `.md` and `.json` files | `map-<id>.label.json` and `spam-review/index.csv` |
+
+**Download.** Fetches public maps and the maps hidden by a spam mark as one pool: the existing mark is not trusted and is only stored as metadata. Other private maps are never downloaded. It skips welcome maps that the user never changed. The admin runs it in their own terminal and types the credentials there, or pastes a JWT (accounts that sign in with Google have no password). The token stays in memory. Agents must not ask for the password or the JWT, read them from the browser, or print them. Keep the default of 4 parallel requests: this is production.
+
+**Evaluate.** Sends each outline to an LLM through the Claude API (`ANTHROPIC_API_KEY`). It labels only maps without a label. The detector result is not sent, so it cannot influence the label. Try `--limit 20` first and check the reasons. To use labels made elsewhere, such as by an agent reading the `.md` files, write them to a JSON file and use `import`.
+
+**Labels.** `scripts/spam_prompt.md` is the only definition of the labels and the rules to choose them; change it there. The verdict follows from the subtype:
+- Spam: `business-listing`, `promo-pitch`, `disguised-backlink`, `brand-gambling`, `person-promo`, `adult-or-drugs`.
+- Legitimate: `education`, `personal`, `business-work`, `resource-list`, `empty-or-template`.
+
+Train on the verdict first; the subtypes show where a model fails and can be merged later, but not split without labeling again. Check labels with `confidence: low` by hand before training on them. The last four legitimate subtypes matter most: they are the easiest to flag by mistake.
+
+**Files.** Nothing is deleted: an XML that changed is renamed and a replaced label is kept under `previous`. `spam-review/` ignores itself in git because it holds user content, including private data. Never commit it. A map copied into the test examples must be anonymized and renamed first, as `wise-api/src/test/resources/spam-examples/README.md` explains.
+
+**Admin API** (`AdminController`): `GET /api/restful/admin/maps` takes `filterPublic`, `filterSpam`, `dateFilter` (months or `all`), `page` and `pageSize` (200 at most); `search` ignores `dateFilter`. `GET /admin/maps/{id}/xml` returns the content. `PUT /admin/maps/{id}/spam` with `{"isSpam": true}` marks a map; the scripts never call it.
+
+**Training the spam classifier.** `SpamModelTrainer` (in `wise-api`) reads `spam-review/maps/` (XML, metadata and labels), splits by author 70/15/15, picks the best maxent variant and threshold on validation, reports the test set next to the previous detector's marks, then trains on every label and writes `src/main/resources/spam/spam-model.bin` and `spam-model.properties`. Commit both; the report (ids only) stays in `spam-review/training/`.
+```sh
+cd wise-api && mvn compile spring-boot:run \
+  -Dspring-boot.run.main-class=com.wisemapping.service.spam.SpamModelTrainer \
+  -Dspring-boot.run.arguments="--data=../spam-review"
+```
+`SpamTextFeatures` turns a map into tokens for both training and detection: change it and the model must be trained again. Bump `app.batch.spam-detection.version` after shipping a new model so the batch job rescans public maps. `SpamDetectionExamplesTest` runs the shipped model on the anonymized examples in `src/test/resources/spam-examples/<subtype>/`: every legitimate one must pass and nearly all spam must be caught. The trainer skips the maps listed in `spam-review/test-examples.json`, so the examples are never used for training.
+
+**Known detector problems**
+- The batch job only scans public maps.
+- Every map with a single topic and no links scores just over the threshold, whatever its title, so publishing a newly created map is blocked until it has a few topics. About half of the spam the model catches is caught this way, not by recognizing the brand name.
+- One-topic maps with only a brand-like name and no gambling word are labeled inconsistently (`brand-gambling`, `promo-pitch` or `empty-or-template`, mostly with low confidence), so the model learns them from the email-domain pattern more than from their text.
+- Few labeled examples of `resource-list`, `person-promo` and `adult-or-drugs`: test results for them are not reliable yet.
 
 ## Distribution / deployment
 
@@ -124,8 +163,6 @@ To ensure cross-platform consistency and resolve encoding/case-sensitivity issue
 | **Standard String** | `VARCHAR(255)` | `VARCHAR(255)` | `VARCHAR(255)` | Titles, emails, names, and identifiers |
 
 *Note: `MEDIUMTEXT`/`MEDIUMBLOB` (16MB) is preferred over `TEXT`/`BLOB` (64KB) for MySQL to prevent truncation of large mindmaps or user settings.*
-
-**Spam allowlist** — trusted source domains live in `resources/spam/popular-domain-whitelist.yml`. Bare entries match the exact host; use `"*.example.com"` for subdomain wildcards (existing pattern). Group additions under a comment header by region/category.
 
 **Tests** — JUnit 5 (`junit-vintage-engine` is excluded; don't import JUnit 4). Spring Boot test slices preferred over full-context tests when possible. Test class naming mirrors the SUT: `FooService` → `FooServiceTest`.
 

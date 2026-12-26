@@ -137,8 +137,10 @@ public class RestMindmapFilterTest {
     void publicFilterReturnsOnlyPublishedMaps() throws URISyntaxException {
         final TestRestTemplate ownerTemplate = authenticated(user);
 
+        // A published map goes through spam detection, which blocks maps with a single topic:
+        // give it real content so the test exercises the filter, not the classifier.
         final String publicTitle = "Filter public map " + System.nanoTime();
-        final URI publicUri = addNewMap(ownerTemplate, publicTitle);
+        final URI publicUri = addNewMap(ownerTemplate, publicTitle, studyMapXml(publicTitle));
 
         final String privateTitle = "Filter private map " + System.nanoTime();
         addNewMap(ownerTemplate, privateTitle);
@@ -286,13 +288,31 @@ public class RestMindmapFilterTest {
 
     @NotNull
     private URI addNewMap(@NotNull TestRestTemplate template, @NotNull String title) throws URISyntaxException {
+        return addNewMap(template, title, null);
+    }
+
+    private URI addNewMap(@NotNull TestRestTemplate template, @NotNull String title, @Nullable String xml)
+            throws URISyntaxException {
         final HttpHeaders xmlHeaders = createHeaders(MediaType.APPLICATION_XML);
         final ResponseEntity<String> response = template.exchange("/api/restful/maps?title=" + title,
-                HttpMethod.POST, new HttpEntity<String>(null, xmlHeaders), String.class);
+                HttpMethod.POST, new HttpEntity<>(xml, xmlHeaders), String.class);
         assertTrue(response.getStatusCode().is2xxSuccessful(), "Map creation should succeed: " + response);
 
         final List<String> locations = response.getHeaders().get(HttpHeaders.LOCATION);
         assertNotNull(locations, "Map creation must return a Location header");
         return new URI(locations.get(0));
+    }
+
+    @NotNull
+    private static String studyMapXml(@NotNull String title) {
+        return "<map version=\"tango\" theme=\"prism\"><topic central=\"true\" text=\"" + title + "\">"
+                + "<topic position=\"200,-100\" text=\"Photosynthesis\">"
+                + "<topic position=\"400,-150\" text=\"Light reactions\"/>"
+                + "<topic position=\"400,-50\" text=\"Calvin cycle\"/></topic>"
+                + "<topic position=\"-200,-100\" text=\"Cell respiration\">"
+                + "<topic position=\"-400,-150\" text=\"Glycolysis\"/>"
+                + "<topic position=\"-400,-50\" text=\"Krebs cycle\"/></topic>"
+                + "<topic position=\"200,100\" text=\"Exam review questions\"/>"
+                + "</topic></map>";
     }
 }

@@ -1,0 +1,5 @@
+{
+  "title": "Wissenschaftliche Integrität",
+  "description": "Wie sichere ich Wissenschaftliche Integrität im Doktorat?",
+  "xml": "<map name=\"example\" theme=\"prism\" layout=\"mindmap\" version=\"tango\"><topic central=\"true\" text=\"Wissenschaftliche Integrität\" id=\"1\"><topic position=\"232,0\" order=\"0\" text=\"Gewissenhaftigkeit\" id=\"2\"><topic position=\"438,-22\" order=\"0\" text=\"Forschungstagebuch führen\" id=\"4\"/><topic position=\"452,23\" order=\"1\" text=\"Studienprotokoll veröffentlichen\" id=\"5\"/></topic><topic position=\"-227,0\" order=\"1\" text=\"Korrektes Zitieren\" id=\"3\"/></topic></map>"
+}

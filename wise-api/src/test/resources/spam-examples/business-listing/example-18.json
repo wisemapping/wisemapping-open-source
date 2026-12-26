@@ -1,0 +1,5 @@
+{
+  "title": "Welcome Alex",
+  "description": "",
+  "xml": "<map name=\"example\" version=\"tango\"><topic central=\"true\" text=\"Morgan's Plumbing\" id=\"1\" fontStyle=\";;#eeeeee;;;\" bgColor=\"#0a0a08\"><topic position=\"408,-75\" order=\"0\" shape=\"rectangle\" id=\"75\"><text><![CDATA[100 Example Street Anytown Texas 00000 United States\n\n\n(555) 010-0123\n\nhttps://morgansplumbing.com/\n\ninfo@morgansplumbing.com\n\nWelcome to Morgan's Plumbing! We're your friendly area professionals in plumbing, drain cleaning, \nwater pipe repair service, and drain repair service. Our dedicated team is here to guarantee your \npipes are streaming smoothly and your home is comfortable. At Morgan's Plumbing, we treat every \ncustomer like family and tackle every work with utmost treatment and professionalism and trust. \nAllow us take care of your plumbing demands and experience the cozy, trusted solution you \ndeserve.]]></text></topic></topic></map>"
+}

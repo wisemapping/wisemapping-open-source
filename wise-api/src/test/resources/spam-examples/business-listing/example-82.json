@@ -1,0 +1,5 @@
+{
+  "title": "The Morris Estate",
+  "description": "",
+  "xml": "<map name=\"example\" theme=\"prism\" version=\"tango\"><topic central=\"true\" text=\"The Morris Estate\" id=\"1\"/><topic position=\"-43,127\" order=\"0\" id=\"2\"><text><![CDATA[100 Example Street\n5550100123\nhttps://www.themorrisestate.com/\ninfo@themorrisestate.com\n\nThe Morris Estate is a wedding venue and bed & morning meal in Niles, MI, since 2010.\nWe specialize in weddings and enchanting weekend break getaways. We provide wedding planners\nand coordinators, retreats, lodging, and more. We're looking forward to partnering with Niles and\nthe surrounding area customers to proceed offering terrific hospitality and customer service with a personal touch.\nWe 'd such as to personally invite you to join us for a relaxing weekend break getaway or the wedding of your desires, today!]]></text></topic></map>"
+}

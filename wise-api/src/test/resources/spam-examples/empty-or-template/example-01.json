@@ -1,0 +1,5 @@
+{
+  "title": "4.1 || SK 2",
+  "description": "Tutorial Blok 4.1 Kegawatdaruratan dengan skenario berjudul \"....\"",
+  "xml": "<map name=\"example\" theme=\"aurora\" layout=\"mindmap\" version=\"tango\"><topic central=\"true\" text=\"4.1 || SK 2\" id=\"1\"><note contentType=\"html\"><![CDATA[ ]]></note><topic position=\"146,0\" order=\"0\" text=\"Topik 1\" shape=\"line\" id=\"2\"><topic position=\"257,-72\" order=\"0\" text=\"Sub topik 1\" shape=\"line\" id=\"3\"/><topic position=\"255,-24\" order=\"1\" shape=\"line\" id=\"4\"/><topic position=\"255,25\" order=\"2\" shape=\"line\" id=\"5\"/><topic position=\"255,73\" order=\"3\" shape=\"line\" id=\"6\"/></topic><topic position=\"-146,0\" order=\"1\" text=\"Topik 2\" shape=\"line\" id=\"7\"/></topic></map>"
+}

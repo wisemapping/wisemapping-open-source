@@ -1,0 +1,5 @@
+{
+  "title": "FollowHire",
+  "description": "Verified Jobs Across India - Remote, Internships, Every Industry",
+  "xml": "<map name=\"example\" theme=\"prism\" layout=\"mindmap\" version=\"tango\"><topic central=\"true\" text=\"FollowHire\" id=\"1\"><topic position=\"177,-24\" order=\"0\" text=\"ATS friendly resume\" id=\"2\"><link url=\"https://followhire.in/resume\" urlType=\"url\"/></topic><topic position=\"-169,0\" order=\"1\" text=\"Job portal in India\" id=\"3\"><link url=\"https://www.followhire.in/\" urlType=\"url\"/></topic><topic position=\"179,25\" order=\"2\" text=\"verified jobs in India\" id=\"4\"><link url=\"https://www.followhire.in/\" urlType=\"url\"/></topic></topic></map>"
+}

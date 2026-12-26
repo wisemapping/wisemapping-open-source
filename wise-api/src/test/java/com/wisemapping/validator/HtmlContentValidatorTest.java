@@ -99,6 +99,26 @@ class HtmlContentValidatorTest {
         assertEquals("SECURITY", exception.getValidationType());
     }
 
+    static java.util.stream.Stream<org.junit.jupiter.params.provider.Arguments> hiddenSpamContent() {
+        final String note = "<topic central='true' text='a'><note contentType='html'><![CDATA[%s]]></note></topic>";
+        return java.util.stream.Stream.of(
+                org.junit.jupiter.params.provider.Arguments.of("text hidden with display:none",
+                        String.format(note, "<div style=\"display:none\">cheap pills</div>")),
+                org.junit.jupiter.params.provider.Arguments.of("a hidden input",
+                        String.format(note, "<p><input type=\"hidden\" name=\"spam\"></p>")),
+                org.junit.jupiter.params.provider.Arguments.of("ten links in one note",
+                        String.format(note, "<a href='https://spam.example'>spam</a>".repeat(10))));
+    }
+
+    @org.junit.jupiter.params.ParameterizedTest(name = "blocks {0}")
+    @org.junit.jupiter.params.provider.MethodSource("hiddenSpamContent")
+    void blocksHiddenSpamContent(String name, String body) throws Exception {
+        final Mindmap map = new Mindmap();
+        map.setXmlStr("<map name='m' version='tango'>" + body + "</map>");
+
+        assertThrows(HtmlContentValidationException.class, () -> validator.validateHtmlContent(map), name);
+    }
+
     @org.junit.jupiter.params.ParameterizedTest(name = "allows {0}")
     @org.junit.jupiter.params.provider.CsvSource(delimiter = '|', value = {
             "a topic about JavaScript | <topic central='true' text='Learn Java Script: basics'/>",
