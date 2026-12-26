@@ -63,8 +63,9 @@ public class SpamDetectionBatchService {
     private int currentSpamDetectionVersion;
 
     /**
-     * Process all public maps and mark them as spam if they match spam detection
-     * rules
+     * Scans every map that is public or was marked as spam by an automatic check, created in the last
+     * months-back months and not yet scanned at the current version, and marks or clears it with the current
+     * detection. Raising app.batch.spam-detection.version makes the next run scan them all again.
      * Each batch is processed in its own transaction to avoid long-running
      * transactions
      * This method itself is not transactional to avoid connection leaks
@@ -86,35 +87,39 @@ public class SpamDetectionBatchService {
             // Get total count for logging
             long totalMaps = getTotalMapsCount(cutoffDate);
             logger.info(
-                    "Starting spam detection for {} public maps created since {} in batches of {} (current version: {})",
+                    "Starting spam detection for {} maps (public or automatically marked as spam) created since {} in batches of {} (current version: {})",
                     totalMaps, cutoffDate.getTime(), safeBatchSize, currentSpamDetectionVersion);
 
             int processedCount = 0;
             int spamDetectedCount = 0;
-            int offset = 0;
+            int lastId = 0;
 
-            // Process maps in batches, each batch in its own transaction
-            while (offset < totalMaps) {
+            // Process maps in batches by ascending id, each batch in its own transaction. Paging by id, not by
+            // offset: a scanned map leaves the result set, so an offset would skip the maps that move up.
+            while (true) {
+                final BatchResult result;
                 try {
-                    BatchResult result = processBatch(cutoffDate, offset, safeBatchSize);
-                    processedCount += result.processedCount;
-                    spamDetectedCount += result.spamDetectedCount;
-
-                    if (result.processedCount == 0) {
-                        break; // No more maps to process
-                    }
-
-                    offset += safeBatchSize;
-                    logger.debug("Processed batch: offset={}, batchSize={}, totalProcessed={}",
-                            offset - safeBatchSize, safeBatchSize, processedCount);
+                    result = processBatch(cutoffDate, lastId, safeBatchSize);
                 } catch (Exception e) {
-                    logger.debug("Error processing batch at offset {}: {}", offset, e.getMessage(), e);
-                    // Continue with next batch instead of failing completely
-                    offset += safeBatchSize;
+                    // The next run starts again from the first map still needing a scan.
+                    logger.warn("Spam detection batch stopped after map id {}: {}", lastId, e.getMessage(), e);
+                    break;
                 }
+                if (result.processedCount == 0) {
+                    break; // No more maps to process
+                }
+                if (result.lastId <= lastId) {
+                    // Each page must move past the last id; stop rather than loop on the same maps.
+                    logger.warn("Spam detection batch made no progress after map id {}; stopping", lastId);
+                    break;
+                }
+                processedCount += result.processedCount;
+                spamDetectedCount += result.spamDetectedCount;
+                lastId = result.lastId;
+                logger.debug("Processed batch up to map id {}, totalProcessed={}", lastId, processedCount);
             }
 
-            logger.info("Spam detection batch task completed. Processed {} public maps, marked {} as spam",
+            logger.info("Spam detection batch task completed. Processed {} maps, marked {} as spam",
                     processedCount, spamDetectedCount);
 
         } catch (Exception e) {
@@ -126,18 +131,20 @@ public class SpamDetectionBatchService {
      * Process a single batch of mindmaps in its own transaction
      */
     @Transactional(propagation = Propagation.REQUIRES_NEW)
-    public BatchResult processBatch(java.util.Calendar cutoffDate, int offset, int batchSize) {
-        List<Mindmap> publicMaps = mindmapManager.findPublicMindmapsNeedingSpamDetection(cutoffDate,
-                currentSpamDetectionVersion, offset, batchSize);
+    public BatchResult processBatch(java.util.Calendar cutoffDate, int afterId, int batchSize) {
+        List<Mindmap> maps = mindmapManager.findMindmapsNeedingSpamDetection(cutoffDate,
+                currentSpamDetectionVersion, afterId, batchSize);
 
-        if (publicMaps.isEmpty()) {
-            return new BatchResult(0, 0);
+        if (maps.isEmpty()) {
+            return new BatchResult(0, 0, afterId);
         }
 
         int processedCount = 0;
         int spamDetectedCount = 0;
+        int lastId = afterId;
 
-        for (Mindmap mindmap : publicMaps) {
+        for (Mindmap mindmap : maps) {
+            lastId = Math.max(lastId, mindmap.getId());
             try {
                 SpamStrategyType spamTypeCode = null;
 
@@ -147,13 +154,14 @@ public class SpamDetectionBatchService {
                     // Get strategy name as enum
                     spamTypeCode = spamResult.getStrategyType();
                     spamDetectedCount++;
-                    logger.warn("Marked public mindmap '{}' (ID: {}) as spam with type: {} (strategy: {}) (last win)",
-                            mindmap.getTitle(), mindmap.getId(), spamTypeCode, spamResult.getStrategyType());
+                    logger.warn("Marked mindmap '{}' (ID: {}) as spam with type: {}",
+                            mindmap.getTitle(), mindmap.getId(), spamTypeCode);
 
                     // Track spam detection (null-safe)
                     metricsService.trackSpamDetection(mindmap, spamResult, "batch_scan");
                 } else {
-                    // No spam detected - still need to update version to track processing
+                    // No spam detected: clears a mark left by an older detector. A map that was made private when
+                    // marked stays private; only its owner decides whether to publish it again.
                     logger.debug("No spam detected in mindmap '{}' (ID: {}) - updating version only",
                             mindmap.getTitle(), mindmap.getId());
                 }
@@ -170,7 +178,7 @@ public class SpamDetectionBatchService {
             }
         }
 
-        return new BatchResult(processedCount, spamDetectedCount);
+        return new BatchResult(processedCount, spamDetectedCount, lastId);
     }
 
     /**
@@ -212,18 +220,25 @@ public class SpamDetectionBatchService {
     public static class BatchResult {
         public final int processedCount;
         public final int spamDetectedCount;
+        /** Highest map id of the batch: the next batch starts after it. */
+        public final int lastId;
 
         public BatchResult(int processedCount, int spamDetectedCount) {
+            this(processedCount, spamDetectedCount, 0);
+        }
+
+        public BatchResult(int processedCount, int spamDetectedCount, int lastId) {
             this.processedCount = processedCount;
             this.spamDetectedCount = spamDetectedCount;
+            this.lastId = lastId;
         }
     }
 
     /**
-     * Get total count of public mindmaps since cutoff date (transactional)
+     * Count the maps created since the cutoff date that still need a scan at the current version
      */
     public long getTotalMapsCount(java.util.Calendar cutoffDate) {
-        return mindmapManager.countPublicMindmapsNeedingSpamDetection(cutoffDate, currentSpamDetectionVersion);
+        return mindmapManager.countMindmapsNeedingSpamDetection(cutoffDate, currentSpamDetectionVersion);
     }
 
     /**

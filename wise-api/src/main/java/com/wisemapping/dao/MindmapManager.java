@@ -236,22 +236,24 @@ public interface MindmapManager {
     long countAllPublicMindmapsSince(java.util.Calendar cutoffDate);
 
     /**
-     * Find public mindmaps that need spam detection (version < current version)
-     * @param cutoffDate only return mindmaps created after this date
-     * @param currentVersion only return mindmaps with version less than this
-     * @param offset starting position for pagination
+     * Find the mindmaps the spam batch must scan: created since the cutoff, scanned at an older version (or
+     * never), and either public or marked as spam by an automatic check. Maps an administrator marked by hand
+     * are left alone. Paged by id, so maps updated by one page do not shift the next.
+     * @param cutoffDate only return mindmaps created at or after this date
+     * @param currentVersion only return mindmaps scanned at a lower version
+     * @param afterId only return mindmaps with an id greater than this (0 for the first page)
      * @param limit maximum number of results to return
-     * @return list of public mindmaps needing spam detection
+     * @return the mindmaps to scan, by ascending id
      */
-    List<Mindmap> findPublicMindmapsNeedingSpamDetection(java.util.Calendar cutoffDate, int currentVersion, int offset, int limit);
+    List<Mindmap> findMindmapsNeedingSpamDetection(java.util.Calendar cutoffDate, int currentVersion, int afterId, int limit);
 
     /**
-     * Count public mindmaps that need spam detection (version < current version)
-     * @param cutoffDate only count mindmaps created after this date
-     * @param currentVersion only count mindmaps with version less than this
-     * @return total count of public mindmaps needing spam detection
+     * Count the mindmaps {@link #findMindmapsNeedingSpamDetection} would return, unpaged.
+     * @param cutoffDate only count mindmaps created at or after this date
+     * @param currentVersion only count mindmaps scanned at a lower version
+     * @return total count of mindmaps needing spam detection
      */
-    long countPublicMindmapsNeedingSpamDetection(java.util.Calendar cutoffDate, int currentVersion);
+    long countMindmapsNeedingSpamDetection(java.util.Calendar cutoffDate, int currentVersion);
 
     /**
      * Find users with public spam mindmaps detected by specific spam type strategies
