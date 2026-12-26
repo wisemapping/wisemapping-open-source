@@ -24,29 +24,22 @@ package com.wisemapping.model;
  */
 public enum SpamStrategyType {
 
-    // Contact Information Spam
-    CONTACT_INFO('C', "ContactInfo"),
-
-    // Few Nodes with Content Spam
-    FEW_NODES('F', "FewNodesWithContent"),
-
-    // User Behavior Spam
-    USER_BEHAVIOR('U', "UserBehavior"),
-
-    // Keyword Pattern Spam (currently disabled)
-    KEYWORD_PATTERN('K', "KeywordPattern"),
+    // Spam classifier trained on labeled maps (service/spam/NlpSpamStrategy)
+    NLP_CLASSIFIER('N', "NlpClassifier"),
 
     // HTML Content Spam
     HTML_CONTENT('H', "HtmlContent"),
 
-    // Service Directory Spam
+    // User Behavior Spam
+    USER_BEHAVIOR('U', "UserBehavior"),
+
+    // The text rules below were replaced by NLP_CLASSIFIER. They stay so that marks stored
+    // by earlier versions still resolve to their name.
+    CONTACT_INFO('C', "ContactInfo"),
+    FEW_NODES('F', "FewNodesWithContent"),
+    KEYWORD_PATTERN('K', "KeywordPattern"),
     SERVICE_DIRECTORY('S', "ServiceDirectory"),
-
-    // Link Farm Spam
     LINK_FARM('L', "LinkFarm"),
-
-    // Single Domain Link Hub Spam - central topic with first-level children that all
-    // link to the same external domain (typical SEO backlink map pattern)
     SINGLE_DOMAIN_LINK_HUB('D', "SingleDomainLinkHub"),
 
     // Unknown/Generic spam

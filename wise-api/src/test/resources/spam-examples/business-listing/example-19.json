@@ -1,0 +1,5 @@
+{
+  "title": "Lee, Carter, and Associates, DDS, Inc.",
+  "description": "",
+  "xml": "<map name=\"example\" theme=\"prism\" version=\"tango\"><topic central=\"true\" text=\"Lee, Carter, and Associates, DDS, Inc.\" id=\"1\"><topic position=\"345,0\" order=\"0\" id=\"2\"><text><![CDATA[100 Example Street\n\nUnited States\n\nPhone: 5550100123\n\nFax: 5550100123\n\nhttps://www.fyasmile.com/\n\nhttps://www.facebook.com/example></text></topic><topic position=\"-453,0\" order=\"1\" id=\"3\"><text><![CDATA[As a licensed Dentist in Cincinnati, OH we work with our patients so they\ncan achieve and maintain a beautiful smile and healthier gums and teeth. We\ntake the time with our patients to explain their treatment options and\ninform them of additional preventative care. We feel this will lead to even\nmore trusting doctor/patient relationship and, for many people, relieve the\nstress about seeing a Dentist.]]></text></topic></topic></map>"
+}

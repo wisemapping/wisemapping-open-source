@@ -1,0 +1,5 @@
+{
+  "title": "Creatures",
+  "description": "",
+  "xml": "<map name=\"example\" theme=\"prism\" version=\"tango\"><topic central=\"true\" text=\"Creatures\" id=\"1\"><topic position=\"327,-106\" order=\"0\" id=\"2\"><text><![CDATA[• Address: 100 Example Street, Springfield 00000 United States\n• Phone: (555) 010-0123‬\n• Website: https://creatures.com/\n• Email: info@creatures.com\n\nCreatures: modern software application for animal\npeople like us. Creatures.com is your online home\nfor all points associated with animals. We assist\neach other discover the responsible treatment of all\ncreatures excellent and tiny, efficiently keep track\nof our pets and operations, get in touch with liable\nbuyers and breeders, securely exchange payments and\ncomplete acquisitions, and arrange for secure\ntransport across the state, country, or globe. We\nprovide animal public auction software application,\nanimal breeder management software, and breed\nregistry and association software application. Keep\ntrack of and display details concerning all of your\npets in a fun and modern way at Creatures.com.\n]]></text></topic></topic></map>"
+}

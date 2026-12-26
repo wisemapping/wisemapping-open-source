@@ -28,34 +28,23 @@ import org.jetbrains.annotations.Nullable;
 import org.slf4j.LoggerFactory;
 import org.slf4j.Logger;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.core.io.Resource;
 import org.springframework.stereotype.Component;
 
-import jakarta.annotation.PostConstruct;
-import java.io.BufferedReader;
-import java.io.IOException;
-import java.io.InputStreamReader;
 import java.util.List;
 import java.util.Locale;
-import java.util.stream.Collectors;
 import java.util.regex.Pattern;
 
 /**
- * Extracts text content from mindmaps for spam detection purposes.
- * This class focuses solely on spam detection and delegates XML parsing to
- * MindmapParser.
+ * Shared spam and HTML checks: the forbidden tags and hidden-content patterns used by
+ * {@link HtmlContentStrategy} and the save-time validator, the exemption for educational email
+ * domains, and the note length checks.
  */
 @Component
 public class SpamContentExtractor {
     private final static Logger logger = LoggerFactory.getLogger(SpamContentExtractor.class);
 
-    @Value("classpath:spam-keywords.properties")
-    private Resource spamKeywordsResource;
-
     @Value("${app.mindmap.note.max-length:10000}")
     private int maxNoteLength;
-
-    private List<String> spamKeywords;
 
     /**
      * Set of forbidden HTML tags that serve as a strong indicator of spam or
@@ -141,91 +130,6 @@ public class SpamContentExtractor {
         return links >= EXCESSIVE_LINKS_THRESHOLD;
     }
 
-    @PostConstruct
-    public void loadSpamKeywords() {
-        try (BufferedReader reader = new BufferedReader(new InputStreamReader(spamKeywordsResource.getInputStream()))) {
-            spamKeywords = reader.lines()
-                    .map(String::trim)
-                    .filter(line -> !line.isEmpty() && !line.startsWith("#"))
-                    .collect(Collectors.toList());
-        } catch (IOException e) {
-            logger.error("File could not be loaded.", e);
-        }
-    }
-
-    /**
-     * Extracts text content from a mindmap model for spam analysis.
-     * This method works with the parsed MapModel instead of parsing XML.
-     * 
-     * @param mapModel    The parsed mindmap model
-     * @param title       Optional title from the mindmap entity
-     * @param description Optional description from the mindmap entity
-     * @return Extracted text content
-     */
-    public String extractTextContent(MapModel mapModel, String title, String description) {
-        StringBuilder content = new StringBuilder();
-
-        // Add title (from entity or model)
-        String effectiveTitle = title != null ? title : mapModel.getTitle();
-        if (effectiveTitle != null && !effectiveTitle.trim().isEmpty()) {
-            content.append(effectiveTitle).append(" ");
-        }
-
-        // Add description (from entity or model)
-        String effectiveDescription = description != null ? description : mapModel.getDescription();
-        if (effectiveDescription != null && !effectiveDescription.trim().isEmpty()) {
-            content.append(effectiveDescription).append(" ");
-        }
-
-        // Extract text from all topics
-        for (Topic topic : mapModel.getAllTopics()) {
-            if (topic.getText() != null && !topic.getText().trim().isEmpty()) {
-                content.append(topic.getText()).append(" ");
-            }
-            if (topic.getNote() != null && !topic.getNote().trim().isEmpty()) {
-                // Extract plain text from note (handles HTML)
-                String noteText = MindmapParser.extractPlainTextContent(topic.getNote());
-                content.append(noteText).append(" ");
-            }
-        }
-
-        return content.toString();
-    }
-
-    /**
-     * Extracts text content from a mindmap for spam analysis.
-     * This is a convenience method that parses XML if needed (for backward
-     * compatibility).
-     * Prefer using extractTextContent(MapModel, String, String) when you already
-     * have a parsed model.
-     * 
-     * @param mindmap The mindmap to analyze
-     * @return Extracted text content
-     */
-    public String extractTextContent(Mindmap mindmap) {
-        StringBuilder content = new StringBuilder();
-
-        if (mindmap.getTitle() != null) {
-            content.append(mindmap.getTitle()).append(" ");
-        }
-
-        if (mindmap.getDescription() != null) {
-            content.append(mindmap.getDescription()).append(" ");
-        }
-
-        try {
-            String xmlContent = mindmap.getXmlStr();
-            if (xmlContent != null && !xmlContent.trim().isEmpty()) {
-                // Use the static mindmap parser
-                content.append(MindmapParser.extractTextContent(xmlContent));
-            }
-        } catch (Exception e) {
-            logger.warn("Error extracting text content from mindmap {}: {}", mindmap.getId(), e.getMessage());
-        }
-
-        return content.toString();
-    }
-
     /**
      * Checks if the mindmap model contains HTML content in notes.
      * This is important for spam detection as HTML content can be used to hide spam
@@ -247,34 +151,6 @@ public class SpamContentExtractor {
         }
 
         return false;
-    }
-
-    /**
-     * Checks if the mindmap contains HTML content in notes.
-     * This is a convenience method for backward compatibility.
-     * Prefer using hasHtmlContent(MapModel) when you already have a parsed model.
-     * 
-     * @param mindmap The mindmap to check
-     * @return true if HTML content is found in notes, false otherwise
-     */
-    public boolean hasHtmlContent(Mindmap mindmap) {
-        if (mindmap == null) {
-            return false;
-        }
-
-        try {
-            String xml = mindmap.getXmlStr();
-            if (xml == null) {
-                return false;
-            }
-
-            // Use the static mindmap parser
-            return MindmapParser.hasHtmlContent(xml);
-
-        } catch (Exception e) {
-            logger.warn("Error checking for HTML content in mindmap {}: {}", mindmap.getId(), e.getMessage());
-            return false;
-        }
     }
 
     /**
@@ -302,110 +178,6 @@ public class SpamContentExtractor {
             logger.warn("Error validating note content length for mindmap {}: {}", mindmap.getId(), e.getMessage());
             return new NoteValidationResult(false, "Error validating content: " + e.getMessage(), 0, 0);
         }
-    }
-
-    /**
-     * Counts the number of spam keywords found in the given content.
-     * 
-     * @param lowerContent The content to check (should be lowercase)
-     * @return Number of spam keywords found
-     */
-    public long countSpamKeywords(String lowerContent) {
-        return spamKeywords != null ? spamKeywords.stream()
-                .filter(keyword -> lowerContent.contains(keyword))
-                .count() : 0;
-    }
-
-    /**
-     * Counts the number of spam keywords present across the entire mindmap content.
-     *
-     * @param mindmap The mindmap to analyze
-     * @return Number of spam keywords detected
-     */
-    public long countSpamKeywords(Mindmap mindmap) {
-        if (mindmap == null) {
-            return 0;
-        }
-        final String content = extractTextContent(mindmap);
-        if (content == null) {
-            return 0;
-        }
-        return countSpamKeywords(content.toLowerCase());
-    }
-
-    /**
-     * Determines whether the mindmap contains heavy marketing indicators based on
-     * keyword matches.
-     *
-     * @param mindmap   Mindmap under analysis
-     * @param threshold Minimum number of keyword matches required
-     * @return true if heavy marketing indicators are present
-     */
-    public boolean hasMarketingIndicators(Mindmap mindmap, int threshold) {
-        return countSpamKeywords(mindmap) >= Math.max(threshold, 1);
-    }
-
-    /**
-     * Normalizes content for regex-based pattern detection by removing bullet
-     * prefixes and
-     * collapsing whitespace. This makes it easier for pattern strategies to
-     * identify contact
-     * information even when formatted with decorative characters.
-     *
-     * @param content Raw content to normalize
-     * @return Normalized content
-     */
-    public String normalizeForPatternMatching(String content) {
-        if (content == null) {
-            return "";
-        }
-
-        String withoutBullets = Pattern.compile("(?m)^[\\s]*[•◦▪●□■▫▸►➤➔➢➣➧➨\\-*]+\\s*")
-                .matcher(content)
-                .replaceAll("");
-
-        return withoutBullets.replaceAll("\\s+", " ").trim();
-    }
-
-    /**
-     * Checks if the given content contains any spam keywords.
-     * 
-     * @param lowerContent The content to check (should be lowercase)
-     * @return true if spam keywords are found, false otherwise
-     */
-    public boolean hasSpamKeywords(String lowerContent) {
-        return spamKeywords != null && spamKeywords.stream()
-                .anyMatch(keyword -> lowerContent.contains(keyword));
-    }
-
-    /**
-     * Gets the list of spam keywords.
-     * 
-     * @return List of spam keywords
-     */
-    public List<String> getSpamKeywords() {
-        return spamKeywords;
-    }
-
-    /**
-     * Counts the number of occurrences of a substring in the given text.
-     * 
-     * @param text      The text to search in
-     * @param substring The substring to count
-     * @return Number of occurrences
-     */
-    public long countOccurrences(String text, String substring) {
-        if (text == null || substring == null || text.isEmpty() || substring.isEmpty()) {
-            return 0;
-        }
-
-        int count = 0;
-        int index = 0;
-        while ((index = text.indexOf(substring, index)) != -1) {
-            count++;
-            index += substring.length();
-        }
-        return count;
     }
 
     /**
@@ -559,42 +331,6 @@ public class SpamContentExtractor {
                         content.contains("<img") || content.contains("<br") ||
                         content.contains("<strong>") || content.contains("<em>") ||
                         content.matches(".*<[a-zA-Z][a-zA-Z0-9]*[^>]*>.*"));
-    }
-
-    /**
-     * Sanitizes HTML content by removing dangerous elements.
-     * 
-     * @param content The HTML content to sanitize
-     * @return Sanitized content
-     */
-    public String sanitizeHtmlContent(String content) {
-        if (content == null || content.trim().isEmpty()) {
-            return content;
-        }
-
-        try {
-            return MindmapParser.sanitizeHtmlContent(content);
-        } catch (Exception e) {
-            logger.warn("Error sanitizing HTML content: {}", e.getMessage());
-            return content;
-        }
-    }
-
-    /**
-     * Counts unique keyword types in content.
-     * 
-     * @param content The content to analyze
-     * @return Number of unique keyword types found
-     */
-    public int countUniqueKeywordTypes(String content) {
-        if (content == null || content.trim().isEmpty()) {
-            return 0;
-        }
-
-        String lowerContent = content.toLowerCase();
-        return (int) spamKeywords.stream()
-                .filter(keyword -> lowerContent.contains(keyword))
-                .count();
     }
 
     /**

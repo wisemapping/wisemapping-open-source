@@ -1,5 +1,12 @@
 # LDAP Authentication Documentation
 
+> **⚠️ Deprecated**: LDAP authentication is deprecated in favor of [OpenID Connect](../oidc/README.md).
+> It still works, but new installations should put an identity provider such as Keycloak or
+> Authentik in front of the LDAP/Active Directory server and sign in through OpenID Connect.
+>
+> Accounts already created through LDAP are not migrated: an OpenID Connect login with the same
+> email is refused.
+
 ## Overview
 
 This documentation describes the LDAP/Active Directory authentication integration in WiseMapping API, allowing users to log in with their enterprise credentials.

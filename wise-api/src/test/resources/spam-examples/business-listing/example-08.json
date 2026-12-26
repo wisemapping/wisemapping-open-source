@@ -1,0 +1,5 @@
+{
+  "title": "Primary Care Doctor",
+  "description": "Primary Care Doctor",
+  "xml": "<map name=\"example\" theme=\"prism\" version=\"tango\"><topic central=\"true\" id=\"1\"><text><![CDATA[Primary Care Doctor\n\nContact:\nAddress: \n100 Example Street, Anytown, NY 10000\nPhone: \n555-010-0123\nWebsite URL\nhttps://www.newyorkentinstitute.com/\n]]></text></topic></map>"
+}

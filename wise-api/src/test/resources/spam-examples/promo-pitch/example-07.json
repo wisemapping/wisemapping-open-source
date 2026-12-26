@@ -1,0 +1,5 @@
+{
+  "title": "Assured Assist",
+  "description": "",
+  "xml": "<map name=\"example\" theme=\"prism\" layout=\"mindmap\" version=\"tango\"><topic central=\"true\" text=\"Assured Assist\" id=\"1\"><topic position=\"159,0\" order=\"0\" id=\"10\"><link url=\"https://assuredsol.com/digital-marketing\" urlType=\"url\"/></topic><topic position=\"-159,0\" order=\"1\" id=\"11\"><link url=\"https://assuredsol.com/web-development\" urlType=\"url\"/></topic></topic></map>"
+}

@@ -1,0 +1,5 @@
+{
+  "title": "What to know in DIGI?",
+  "description": "Was sollte man in DGB lernen?",
+  "xml": "<map name=\"example\" theme=\"prism\" layout=\"mindmap\" version=\"tango\"><topic central=\"true\" text=\"What to know in DIGI?\" id=\"1\"><topic position=\"163,-75\" order=\"0\" text=\"lesen\" id=\"2\"/><topic position=\"-202,-50\" order=\"1\" text=\"10 Fingersystem\" id=\"3\"/><topic position=\"166,-25\" order=\"2\" text=\"Spiele\" id=\"4\"/><topic position=\"-230,0\" order=\"3\" text=\"Nachrichten/Vernetzung\" id=\"5\"/><topic position=\"199,25\" order=\"4\" text=\"Programmieren\" id=\"6\"/><topic position=\"-197,50\" order=\"5\" text=\"Präsentationen\" id=\"7\"/><topic position=\"196,75\" order=\"6\" text=\"PC Innenleben\" id=\"8\"/></topic></map>"
+}
