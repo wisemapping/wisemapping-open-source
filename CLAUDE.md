@@ -100,10 +100,10 @@ cd wise-api && mvn compile spring-boot:run \
   -Dspring-boot.run.main-class=com.wisemapping.service.spam.SpamModelTrainer \
   -Dspring-boot.run.arguments="--data=../spam-review"
 ```
-`SpamTextFeatures` turns a map into tokens for both training and detection: change it and the model must be trained again. Bump `app.batch.spam-detection.version` after shipping a new model so the batch job rescans public maps. `SpamDetectionExamplesTest` runs the shipped model on the anonymized examples in `src/test/resources/spam-examples/<subtype>/`: every legitimate one must pass and nearly all spam must be caught. The trainer skips the maps listed in `spam-review/test-examples.json`, so the examples are never used for training.
+`SpamTextFeatures` turns a map into tokens for both training and detection: change it and the model must be trained again. Bump `app.batch.spam-detection.version` after shipping a new model so the batch job rescans public maps and private maps marked by an automatic check (administrator marks are kept). The job loads each map in its own transaction because the map XML is lazy: a test transaction hides lazy-loading failures, so `SpamDetectionBatchServiceIntegrationTest` runs it without one. `SpamDetectionExamplesTest` runs the shipped model on the anonymized examples in `src/test/resources/spam-examples/<subtype>/`: every legitimate one must pass and nearly all spam must be caught. The trainer skips the maps listed in `spam-review/test-examples.json`, so the examples are never used for training.
 
 **Known detector problems**
-- The batch job only scans public maps.
+- The batch job never scans private maps that were not marked, so spam kept private is only caught when it is published.
 - Every map with a single topic and no links scores just over the threshold, whatever its title, so publishing a newly created map is blocked until it has a few topics. About half of the spam the model catches is caught this way, not by recognizing the brand name.
 - One-topic maps with only a brand-like name and no gambling word are labeled inconsistently (`brand-gambling`, `promo-pitch` or `empty-or-template`, mostly with low confidence), so the model learns them from the email-domain pattern more than from their text.
 - Few labeled examples of `resource-list`, `person-promo` and `adult-or-drugs`: test results for them are not reliable yet.

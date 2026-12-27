@@ -317,6 +317,8 @@ public class MindmapManagerImpl
         if (managed == null) {
             managed = new MindmapSpamInfo();
             managed.setMindmapId(spamInfo.getMindmapId());
+            // The id is mapped with @MapsId: Hibernate takes it from the association, which must be set to persist.
+            managed.setMindmap(entityManager.getReference(Mindmap.class, spamInfo.getMindmapId()));
             entityManager.persist(managed);
         }
         managed.setSpamDetected(spamInfo.isSpamDetected());
@@ -893,15 +895,15 @@ public class MindmapManagerImpl
                     "       OR (s.spamDetected = true AND (s.spamTypeCode IS NULL OR s.spamTypeCode <> :manual)))";
 
     @Override
-    public List<Mindmap> findMindmapsNeedingSpamDetection(Calendar cutoffDate, int currentVersion, int afterId,
+    public List<Integer> findMindmapIdsNeedingSpamDetection(Calendar cutoffDate, int currentVersion, int afterId,
             int limit) {
-        final TypedQuery<Mindmap> query = entityManager.createQuery(
-                "SELECT m FROM com.wisemapping.model.Mindmap m " +
+        final TypedQuery<Integer> query = entityManager.createQuery(
+                "SELECT m.id FROM com.wisemapping.model.Mindmap m " +
                         "LEFT JOIN m.spamInfo s " +
                         "WHERE " + NEEDS_SPAM_DETECTION +
                         "  AND m.id > :afterId " +
                         "ORDER BY m.id ASC",
-                Mindmap.class);
+                Integer.class);
         query.setParameter("cutoffDate", cutoffDate);
         query.setParameter("currentVersion", currentVersion);
         query.setParameter("manual", SpamStrategyType.UNKNOWN);
