@@ -18,6 +18,8 @@
 
 package com.wisemapping.dao;
 
+import java.util.Optional;
+import com.wisemapping.service.SavedVersion;
 import com.wisemapping.model.*;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -290,6 +292,16 @@ public interface MindmapManager {
      */
     @Nullable
     Calendar getMindmapLastModificationTime(int mindmapId);
+
+    /**
+     * What is saved of a mindmap now, and by whom. Always queried: a mindmap that is already loaded in
+     * the session may be older.
+     *
+     * @param mindmapId the mindmap ID
+     * @return empty if not found
+     */
+    @NotNull
+    Optional<SavedVersion> findSavedVersion(int mindmapId);
 
     /**
      * Get all mindmaps (admin only)

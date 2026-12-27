@@ -388,10 +388,10 @@ public class GlobalExceptionHandler {
         return new RestErrors(message, Severity.WARNING);
     }
 
-    @ExceptionHandler(MapBeingEditedException.class)
+    @ExceptionHandler({MapBeingEditedException.class, MapChangedException.class})
     @ResponseStatus(HttpStatus.CONFLICT)
     @ResponseBody
-    public RestErrors handleMapBeingEditedException(@NotNull MapBeingEditedException ex) {
+    public RestErrors handleMapNotSavedException(@NotNull ClientException ex) {
         logger.debug(ex.getMessage());
         final Locale locale = LocaleContextHolder.getLocale();
         return new RestErrors(ex.getMessage(messageSource, locale), ex.getSeverity(), ex.getTechInfo());

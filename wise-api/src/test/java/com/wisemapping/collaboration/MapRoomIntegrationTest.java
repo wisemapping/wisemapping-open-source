@@ -24,6 +24,7 @@ import com.wisemapping.rest.model.RestCollaborationList;
 import com.wisemapping.rest.model.RestUser;
 import com.wisemapping.security.JwtTokenUtil;
 import com.wisemapping.security.UserDetailsService;
+import com.wisemapping.service.MapVersion;
 import com.wisemapping.service.UserService;
 import com.wisemapping.test.rest.RestHelper;
 import org.jetbrains.annotations.NotNull;
@@ -68,6 +69,8 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Predicate;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -142,8 +145,7 @@ class MapRoomIntegrationTest {
 
         assertEquals(HttpStatus.CONFLICT, save(bruno));
         assertEquals(HttpStatus.NO_CONTENT, save(ana));
-        final String saved = brunoTab.await(m -> m.contains("\"type\":\"saved\""));
-        assertTrue(saved.matches(".*\"lastModificationTime\":\"\\d{4}-\\d{2}-\\d{2}T[\\d:]{8}Z\".*"), saved);
+        brunoTab.await(m -> m.contains("\"type\":\"saved\""));
 
         anaTab.send("leave", "{}");
         brunoTab.await(m -> m.contains("\"seat\":\"FREE\""));
@@ -176,6 +178,73 @@ class MapRoomIntegrationTest {
         for (final Change change : Change.values()) {
             assertEquals(HttpStatus.CONFLICT, change(bruno, change), change.name());
         }
+    }
+
+    @Test
+    void aSaveOfAnOldVersionDoesNotUndoWhatSomebodyElseSaved() throws Exception {
+        share(bruno, "editor");
+        final String first = versionOf(ana);
+        final Browser brunoTab = open(bruno);
+        assertTrue(brunoTab.joined.contains("\"version\":\"" + first + "\""), brunoTab.joined);
+        final Browser anaTab = open(ana);
+
+        // Bruno edits it, and leaves the map free.
+        final ResponseEntity<String> saved = save(bruno, "Bruno's", first);
+        assertEquals(HttpStatus.NO_CONTENT, saved.getStatusCode());
+        final String second = saved.getHeaders().getFirst(MapVersion.HEADER);
+        assertNotEquals(first, second);
+        assertEquals(second, versionOf(ana));
+        brunoTab.send("leave", "{}");
+        anaTab.await(m -> m.contains("\"seat\":\"FREE\""));
+
+        assertEquals(HttpStatus.CONFLICT, save(ana, "Ana's old one", first).getStatusCode());
+        assertEquals(second, versionOf(ana));
+        // The refused save does not keep the map from the rest.
+        final Browser brunoAgain = open(bruno);
+        assertTrue(brunoAgain.joined.contains("\"editor\":\"Bruno Test\""), brunoAgain.joined);
+        assertTrue(brunoAgain.joined.contains("\"savedByMe\":true"), brunoAgain.joined);
+
+        // Between the tabs of an account the last save wins, and a client that sends no version is not checked.
+        assertEquals(HttpStatus.NO_CONTENT, save(bruno, "Bruno's other tab", first).getStatusCode());
+        brunoAgain.send("leave", "{}");
+        anaTab.await(m -> m.contains("\"seat\":\"FREE\""));
+        assertEquals(HttpStatus.NO_CONTENT, save(ana));
+    }
+
+    @Test
+    void goingBackToAnOldVersionIsAChangeOfWhoDoesIt() throws Exception {
+        share(bruno, "editor");
+        assertEquals(HttpStatus.OK, change(ana, Change.XML));
+        final String first = versionOf(ana);
+        assertEquals(HttpStatus.NO_CONTENT, save(ana, "Again", first).getStatusCode());
+        final String second = versionOf(ana);
+        assertNotEquals(first, second);
+        open(ana).send("leave", "{}");
+
+        final Browser brunoTab = open(bruno);
+        final Browser anaTab = open(ana);
+        final Matcher history = Pattern.compile("\"id\":(\\d+)").matcher(as(bruno)
+                .getForEntity("/api/restful/maps/" + mapId + "/history/", String.class).getBody());
+        int oldest = Integer.MAX_VALUE;
+        while (history.find()) {
+            oldest = Math.min(oldest, Integer.parseInt(history.group(1)));
+        }
+        assertEquals(HttpStatus.NO_CONTENT, as(bruno).exchange("/api/restful/maps/" + mapId + "/history/" + oldest,
+                HttpMethod.POST, new HttpEntity<>(new HttpHeaders()), String.class).getStatusCode());
+        assertEquals(first, versionOf(ana));
+        brunoTab.send("leave", "{}");
+        anaTab.await(m -> m.contains("\"seat\":\"FREE\""));
+        assertEquals(HttpStatus.CONFLICT, save(ana, "Ana's", second).getStatusCode());
+    }
+
+    @Test
+    void anEditorWithoutConnectionMadeViewerFreesTheMap() throws Exception {
+        share(bruno, "editor");
+        assertEquals(HttpStatus.NO_CONTENT, save(bruno));
+        final Browser anaTab = open(ana);
+        assertTrue(anaTab.joined.contains("\"editor\":\"Bruno Test\""), anaTab.joined);
+        share(bruno, "viewer");
+        anaTab.await(m -> m.contains("\"seat\":\"FREE\""));
     }
 
     @Test
@@ -256,6 +325,22 @@ class MapRoomIntegrationTest {
 
     private HttpStatusCode save(RestUser user) {
         return change(user, Change.DOCUMENT);
+    }
+
+    private ResponseEntity<String> save(RestUser user, String text, String base) {
+        return as(user).exchange("/api/restful/maps/" + mapId + "/document?minor=true&base=" + base, HttpMethod.PUT,
+                new HttpEntity<>(Map.of("xml", XML.replace("Saved", text.replace("'", "")), "properties", "{}")),
+                String.class);
+    }
+
+    /** The version a browser that loads the map gets. */
+    private String versionOf(RestUser user) {
+        final String map = "/api/restful/maps/" + mapId;
+        final String version = as(user).getForEntity(map + "/document/xml", String.class).getHeaders()
+                .getFirst(MapVersion.HEADER);
+        final String metadata = as(user).getForEntity(map + "/metadata?xml=true", String.class).getBody();
+        assertTrue(metadata.contains("\"version\":\"" + version + "\""), metadata);
+        return version;
     }
 
     /** Every way the API has to change the content of a map. */

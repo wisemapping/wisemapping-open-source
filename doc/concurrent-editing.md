@@ -9,7 +9,7 @@ protocol is in [the API documentation](api-documentation/README.md#live-room-of-
 
 | Step | What a user gets | State |
 | :--- | :--- | :--- |
-| 1 | One person edits, the rest watch live and see each other's cursors | Built, on `feature/collaboration-rooms` in both repositories. Not merged or released |
+| 1 | One person edits, the rest watch live and see each other's cursors | Built and merged to `develop` in both repositories. Not released |
 | 2 | Several people edit the same map at once | Not started. See [Next](#next) |
 
 ## What works now
@@ -32,6 +32,7 @@ protocol is in [the API documentation](api-documentation/README.md#live-room-of-
 | The seat belongs to the account | A second tab of the same person edits too, and the last save wins |
 | A reload keeps the seat | 30 s after the connection is lost |
 | An idle editor gives it up | After 30 min without moving the pointer or saving, if somebody else wants it |
+| An old copy never replaces a newer version | A save made from a version that somebody else has already changed is refused |
 | A save without a live connection counts | It takes the seat for 2 min, so other API clients do not overwrite an editor |
 | Visitors of a public map stay out | Only collaborators enter the room. Names and cursors are never shown to visitors |
 | No live connection, no blocking | If the WebSocket does not open in 3 s, the map opens as it always did |
@@ -54,6 +55,11 @@ STOMP carries who is there, the cursors and the "saved" notice. The map itself s
 not queued: a single save follows with the map as it is then. A viewer does the same with downloads. On a slow
 connection people fall behind by one version, not by a growing queue.
 
+**Nobody overwrites what they have not seen.** Each content of a map has a version (a hash of it). The API gives it
+with the map and with each save, and the editor sends back the one it started from. If somebody else has saved
+since, the save is refused with a 409 and the editor keeps the unsaved copy on screen. Between the tabs of one
+person the last save wins.
+
 **Viewers do not reload.** The new version is compared with the map on screen and only the differences are
 applied, so the zoom, the position and the collapsed branches stay. On a map of 3,331 topics, applying a change
 to one topic takes under 10 ms, against about 3 s to load the map (measured in the unit-test environment). The
@@ -73,6 +79,9 @@ download is compressed: 46 KB instead of 285 KB for that map.
   More than one needs a message broker shared by all (RabbitMQ, for example).
 - **Every change saves the whole map**, and every viewer downloads it whole. It is fine for a few people on a map.
   Large maps with many viewers are the first place where this will hurt.
+- **Up to 10 saves a second for each account** (`mindmapUpdateLimiter` in `application.yml`). A shared map uses about
+  one. The limit used to be 30 a second for everybody together.
+- **An API client that sends no version is not checked** for overwriting. Our editor always sends it.
 - **A reverse proxy must let WebSockets through** on `/api/ws`. See [the Docker notes](../distribution/app/README.md).
 - **The API is released before the frontend.** The new frontend works with the old API, without the live room.
   The old frontend works with the new API.

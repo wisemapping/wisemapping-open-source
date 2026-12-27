@@ -22,7 +22,6 @@ import com.wisemapping.exceptions.MapCouldNotFoundException;
 import com.wisemapping.exceptions.WiseMappingException;
 import com.wisemapping.model.*;
 import com.wisemapping.security.Utils;
-import com.wisemapping.util.TimeUtils;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -73,20 +72,16 @@ public class MindmapServiceImpl
         // Queried, not read from the collections of the map: in the request that changes the
         // collaborators, the map may be loaded with the ones it had before.
         final Collaboration collaboration = mindmapManager.findCollaboration(mapId, accountId);
-        final Mindmap map = collaboration != null ? mindmapManager.getMindmapById(mapId) : null;
-        if (map == null) {
+        if (collaboration == null) {
             return Optional.empty();
         }
-        final Calendar lastModification = map.getLastModificationTime();
-        return Optional.of(new MapMembership(collaboration.hasPermissions(CollaborationRole.EDITOR),
-                lastModification != null ? TimeUtils.toISO8601(lastModification.getTime()) : null));
+        return Optional.of(new MapMembership(collaboration.hasPermissions(CollaborationRole.EDITOR)));
     }
 
     @Override
-    @Nullable
-    public String findLastModificationTime(int mapId) {
-        final Calendar lastModification = mindmapManager.getMindmapLastModificationTime(mapId);
-        return lastModification != null ? TimeUtils.toISO8601(lastModification.getTime()) : null;
+    @NotNull
+    public Optional<SavedVersion> findSavedVersion(int mapId) {
+        return mindmapManager.findSavedVersion(mapId);
     }
 
     @Override

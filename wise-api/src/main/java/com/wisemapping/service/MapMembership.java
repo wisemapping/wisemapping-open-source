@@ -18,13 +18,10 @@
 
 package com.wisemapping.service;
 
-import org.jetbrains.annotations.Nullable;
-
 /**
  * An account's access to a map shared with it.
  *
- * @param canEdit              whether its role on the map is owner or editor
- * @param lastModificationTime when the map was last saved, as the REST API writes it
+ * @param canEdit whether its role on the map is owner or editor
  */
-public record MapMembership(boolean canEdit, @Nullable String lastModificationTime) {
+public record MapMembership(boolean canEdit) {
 }

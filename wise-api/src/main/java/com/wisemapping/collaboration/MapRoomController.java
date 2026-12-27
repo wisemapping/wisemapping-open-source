@@ -24,6 +24,7 @@ import com.wisemapping.exceptions.AccessDeniedSecurityException;
 import com.wisemapping.model.Account;
 import com.wisemapping.security.UserDetails;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.event.EventListener;
 import org.springframework.messaging.handler.annotation.DestinationVariable;
@@ -45,11 +46,13 @@ public class MapRoomController {
     @Autowired
     private MapRoomService mapRoomService;
 
+    /** Not answered when the connection has ended meanwhile. */
     @SubscribeMapping("/maps/{id}/room")
+    @Nullable
     public Joined join(@DestinationVariable int id,
                        @Header(SimpMessageHeaderAccessor.SESSION_ID_HEADER) String sessionId,
                        Principal principal) throws AccessDeniedSecurityException {
-        return mapRoomService.join(id, sessionId, accountOf(principal));
+        return mapRoomService.join(id, sessionId, accountOf(principal)).orElse(null);
     }
 
     @MessageMapping("/maps/{id}/cursor")

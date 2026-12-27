@@ -131,15 +131,17 @@ http://localhost:8080/api/restful
 
 One account edits a map at a time. An endpoint that writes the content of a map (`PUT /maps/{id}/document`, `PUT /maps/{id}/document/xml`, `PUT /maps/{id}` with `xml`, `POST /maps/{id}/history/{hid}`) answers `409 Conflict` while somebody else is editing it. If nobody is, the save makes the caller the editor for two minutes.
 
+`GET /maps/{id}/document/xml` and `PUT /maps/{id}/document` answer with the version of the content in the `X-Map-Version` header (`version` in `GET /maps/{id}/metadata?xml=true`). Send it back as `PUT /maps/{id}/document?base={version}`: the save is refused with `409 Conflict` if another account changed the map after that version. Without `base` it is not checked.
+
 #### Live room of a map (STOMP)
 
 The people who have a map open share a room over STOMP on the WebSocket `/api/ws` (no SockJS). The `CONNECT` frame carries the session token in an `Authorization: Bearer <token>` header. Only collaborators of the map can join; a public map does not open its room to visitors.
 
 | Frame | Destination | Purpose |
 |-------|-------------|---------|
-| SUBSCRIBE | `/topic/maps/{id}` | `presence` (who is there, who edits) and `saved` events, with the new `lastModificationTime` |
+| SUBSCRIBE | `/topic/maps/{id}` | `presence` (who is there, who edits) and `saved` events |
 | SUBSCRIBE | `/topic/maps/{id}/cursors` | Cursor positions, in map coordinates |
-| SUBSCRIBE | `/app/maps/{id}/room` | Join. Replies once with the caller's ids, the presence and the map's `lastModificationTime`. Subscribe to the two topics first, so that nothing is missed |
+| SUBSCRIBE | `/app/maps/{id}/room` | Join. Replies once with the caller's ids, the presence, the `version` of the map's content and whether the caller saved it (`savedByMe`). Subscribe to the two topics first, so that nothing is missed |
 | SEND | `/app/maps/{id}/cursor` | The caller's cursor: `{"x": 10, "y": 20}`, or nulls when it is off the map |
 | SEND | `/app/maps/{id}/claim` | Become the editor, if nobody is and the caller has the editor role |
 | SEND | `/app/maps/{id}/leave` | Leave the room |

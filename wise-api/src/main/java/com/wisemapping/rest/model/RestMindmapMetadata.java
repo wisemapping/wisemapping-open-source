@@ -38,6 +38,8 @@ import java.util.Calendar;
 public class RestMindmapMetadata {
     private String jsonProps;
     private String title;
+    /** The version of the XML, when it is included: see MapVersion. */
+    private String version;
 
     private String creatorFullName;
     private String role;
@@ -119,6 +121,14 @@ public class RestMindmapMetadata {
 
     public void setJsonProps(String jsonProps) {
         this.jsonProps = jsonProps;
+    }
+
+    public String getVersion() {
+        return version;
+    }
+
+    public void setVersion(String version) {
+        this.version = version;
     }
 
     public String getTitle() {

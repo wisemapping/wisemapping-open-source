@@ -198,8 +198,9 @@ logging:
 resilience4j:
   ratelimiter:
     instances:
+      # Saves of maps, for each account. A map shared with others is saved about once a second.
       mindmapUpdateLimiter:
-        limitForPeriod: 30
+        limitForPeriod: 10
         limitRefreshPeriod: 1s
         timeoutDuration: 0
       mindmapCreateLimiter:

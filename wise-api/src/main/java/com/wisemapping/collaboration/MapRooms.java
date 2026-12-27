@@ -58,8 +58,13 @@ class MapRooms {
     /** A browser sends about ten positions per second; the rest are dropped. */
     private static final int MAX_CURSORS_PER_SECOND = 30;
 
+    /** How long the end of a connection is remembered: longer than any of its messages may wait. */
+    private static final Duration ENDED_TIME = Duration.ofMinutes(5);
+
     private final Clock clock;
     private final Map<Integer, Room> rooms = new HashMap<>();
+    /** The connections that ended, and when. */
+    private final Map<String, Instant> ended = new HashMap<>();
 
     MapRooms(@NotNull Clock clock) {
         this.clock = clock;
@@ -68,10 +73,18 @@ class MapRooms {
     record Entrance(@NotNull String personId, @NotNull String cursorId, @NotNull Presence presence) {
     }
 
-    /** Enters the room, and takes the seat when it is free and the account can edit the map. */
+    /**
+     * Enters the room, and takes the seat when it is free and the account can edit the map.
+     *
+     * @return empty when the connection has ended: its messages wait in a queue, so this one may be read
+     * after the end, and nobody would ever take that person out of the room
+     */
     @NotNull
-    synchronized Entrance join(int mapId, @NotNull String sessionId, int accountId, @NotNull String name,
-                               boolean canEdit) {
+    synchronized Optional<Entrance> join(int mapId, @NotNull String sessionId, int accountId, @NotNull String name,
+                                         boolean canEdit) {
+        if (ended.containsKey(sessionId)) {
+            return Optional.empty();
+        }
         final Room room = rooms.computeIfAbsent(mapId, id -> new Room());
         final Member member = room.members.computeIfAbsent(accountId, id -> new Member(name, room.freeColor()));
         final Tab tab = member.tabs.computeIfAbsent(sessionId, id -> new Tab());
@@ -83,7 +96,7 @@ class MapRooms {
         } else {
             releaseSeat(room, accountId);
         }
-        return new Entrance(member.id, tab.cursorId, room.presence());
+        return Optional.of(new Entrance(member.id, tab.cursorId, room.presence()));
     }
 
     /**
@@ -118,9 +131,10 @@ class MapRooms {
         return gone ? Optional.empty() : Optional.of(new Cursor(tab.cursorId, member.id, null, null));
     }
 
-    /** The rooms a connection is in. */
+    /** A connection ended: it can not enter any room from now on. Returns those it is in, to leave them. */
     @NotNull
-    synchronized Set<Integer> roomsOf(@NotNull String sessionId) {
+    synchronized Set<Integer> end(@NotNull String sessionId) {
+        ended.put(sessionId, clock.instant());
         final Set<Integer> result = new HashSet<>();
         rooms.forEach((mapId, room) -> {
             if (room.accountOf(sessionId) != null) {
@@ -130,11 +144,18 @@ class MapRooms {
         return result;
     }
 
-    /** The accounts connected to the room. */
+    /** The accounts connected to the room, and the one with the seat, which may not be. */
     @NotNull
     synchronized Set<Integer> accountsIn(int mapId) {
         final Room room = rooms.get(mapId);
-        return room != null ? new HashSet<>(room.members.keySet()) : Set.of();
+        if (room == null) {
+            return Set.of();
+        }
+        final Set<Integer> result = new HashSet<>(room.members.keySet());
+        if (room.seat != null) {
+            result.add(room.seat.accountId);
+        }
+        return result;
     }
 
     /** Asks for the seat, with what the account may do on the map now. */
@@ -223,6 +244,7 @@ class MapRooms {
 
     /** Frees the seats nobody came back to, and those of idle editors somebody else could use. */
     synchronized void expire() {
+        ended.values().removeIf(end -> end.isBefore(clock.instant().minus(ENDED_TIME)));
         new ArrayList<>(rooms.entrySet()).forEach(entry -> {
             final Room room = entry.getValue();
             final Seat seat = room.seat;

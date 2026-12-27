@@ -67,21 +67,17 @@ public final class RoomMessages {
      *
      * @param personId             which of the people I am
      * @param cursorId             which of the cursors is mine
-     * @param lastModificationTime when the map was last saved: a copy loaded before that is out of date
+     * @param version              what is saved of the map now: a copy made from another one is out of date
+     * @param savedByMe            whether the account saved it itself, from this tab or another one
      */
     public record Joined(@NotNull String personId, @NotNull String cursorId, @NotNull Presence presence,
-                         @Nullable String lastModificationTime) {
+                         @Nullable String version, boolean savedByMe) {
     }
 
-    /**
-     * The content of the map was saved.
-     *
-     * @param lastModificationTime when, as in {@link Joined}: tells a browser that reconnects whether
-     *                             the version it has is still the last one
-     */
-    public record Saved(@NotNull String type, @Nullable String lastModificationTime) {
-        public Saved(@Nullable String lastModificationTime) {
-            this("saved", lastModificationTime);
+    /** The content of the map was saved. */
+    public record Saved(@NotNull String type) {
+        public Saved() {
+            this("saved");
         }
     }
 

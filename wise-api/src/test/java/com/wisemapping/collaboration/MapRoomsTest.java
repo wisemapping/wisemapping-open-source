@@ -182,6 +182,28 @@ class MapRoomsTest {
     }
 
     @Test
+    void whoseConnectionEndedBeforeEnteringDoesNotStay() {
+        assertEquals(Set.of(), rooms.end("ana"));
+        assertTrue(rooms.join(MAP, "ana", ANA, "Ana", true).isEmpty());
+        assertEquals(0, rooms.size());
+
+        assertEquals("Ana", editor(join("ana-again", ANA, true)));
+        assertEquals(Set.of(MAP), rooms.end("ana-again"));
+    }
+
+    @Test
+    void theHolderOfTheSeatIsKnownWithoutAConnection() {
+        join("ana", ANA, true);
+        join("bruno", BRUNO, true);
+        rooms.leave(MAP, "ana", false);
+        assertEquals(Set.of(ANA, BRUNO), rooms.accountsIn(MAP));
+
+        rooms.updatePermission(MAP, ANA, false);
+        assertEquals(SeatState.FREE, presence().seat());
+        assertEquals(Set.of(BRUNO), rooms.accountsIn(MAP));
+    }
+
+    @Test
     void onlyOneOfManyClaimsWins() throws Exception {
         for (int account = 1; account <= 20; account++) {
             join("tab-" + account, account, false);
@@ -237,7 +259,7 @@ class MapRoomsTest {
             case BRUNO -> "Bruno";
             default -> "Carla";
         };
-        return rooms.join(MAP, tab, account, name, canEdit).presence();
+        return rooms.join(MAP, tab, account, name, canEdit).orElseThrow().presence();
     }
 
     /** Who is in the room now, as told to the room. */

@@ -28,6 +28,7 @@ import com.wisemapping.model.Account;
 import com.wisemapping.service.CollaboratorsChangedEvent;
 import com.wisemapping.service.MapMembership;
 import com.wisemapping.service.MindmapService;
+import com.wisemapping.service.SavedVersion;
 import jakarta.annotation.PostConstruct;
 import jakarta.annotation.PreDestroy;
 import org.jetbrains.annotations.NotNull;
@@ -94,20 +95,22 @@ public class MapRoomServiceImpl implements MapRoomService {
 
     @Override
     @NotNull
-    public Joined join(int mapId, @NotNull String sessionId, @NotNull Account account)
+    public Optional<Joined> join(int mapId, @NotNull String sessionId, @NotNull Account account)
             throws AccessDeniedSecurityException {
         final MapMembership membership = mindmapService.findMembership(account.getId(), mapId)
                 .orElseThrow(() -> new AccessDeniedSecurityException(mapId, account));
-        final MapRooms.Entrance entrance = rooms.join(mapId, sessionId, account.getId(), account.getFullName(),
-                membership.canEdit());
+        final Optional<MapRooms.Entrance> entrance = rooms.join(mapId, sessionId, account.getId(),
+                account.getFullName(), membership.canEdit());
         announceChanges();
 
-        // Read again now that the seat is taken: the previous editor may have saved in between, and
-        // whoever edits next must start from that version.
-        final String lastModificationTime = mindmapService.findMembership(account.getId(), mapId)
-                .map(MapMembership::lastModificationTime)
-                .orElse(null);
-        return new Joined(entrance.personId(), entrance.cursorId(), entrance.presence(), lastModificationTime);
+        // Read once the seat is taken: the previous editor may have saved in between, and whoever edits
+        // next must start from that version.
+        return entrance.map(entered -> {
+            final Optional<SavedVersion> saved = mindmapService.findSavedVersion(mapId);
+            return new Joined(entered.personId(), entered.cursorId(), entered.presence(),
+                    saved.map(SavedVersion::version).orElse(null),
+                    saved.map(version -> version.isSavedBy(account.getId())).orElse(false));
+        });
     }
 
     @Override
@@ -118,7 +121,7 @@ public class MapRoomServiceImpl implements MapRoomService {
 
     @Override
     public void disconnected(@NotNull String sessionId) {
-        rooms.roomsOf(sessionId).forEach(mapId -> leave(mapId, sessionId, false));
+        rooms.end(sessionId).forEach(mapId -> leave(mapId, sessionId, false));
         announceChanges();
     }
 
@@ -149,7 +152,7 @@ public class MapRoomServiceImpl implements MapRoomService {
 
     @Override
     public void announceSaved(int mapId) {
-        messagingTemplate.convertAndSend(topicOf(mapId), new Saved(mindmapService.findLastModificationTime(mapId)));
+        messagingTemplate.convertAndSend(topicOf(mapId), new Saved());
     }
 
     /**

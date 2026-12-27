@@ -25,6 +25,8 @@ import com.wisemapping.exceptions.MapBeingEditedException;
 import com.wisemapping.model.Account;
 import org.jetbrains.annotations.NotNull;
 
+import java.util.Optional;
+
 /**
  * The room of each map: the people who have it open, and which of them edits it.
  *
@@ -33,9 +35,13 @@ import org.jetbrains.annotations.NotNull;
  */
 public interface MapRoomService {
 
-    /** Enters the room of a map shared with the account; the first one who can edit it gets the seat. */
+    /**
+     * Enters the room of a map shared with the account; the first one who can edit it gets the seat.
+     *
+     * @return empty when the connection ended before it could enter
+     */
     @NotNull
-    Joined join(int mapId, @NotNull String sessionId, @NotNull Account account) throws AccessDeniedSecurityException;
+    Optional<Joined> join(int mapId, @NotNull String sessionId, @NotNull Account account) throws AccessDeniedSecurityException;
 
     /** The person closed the map: the seat is free at once. */
     void leave(int mapId, @NotNull String sessionId);

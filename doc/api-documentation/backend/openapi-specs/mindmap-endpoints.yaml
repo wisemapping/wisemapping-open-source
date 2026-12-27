@@ -198,6 +198,12 @@ paths:
             type: boolean
             default: false
           description: Whether this is a minor update
+        - name: base
+          in: query
+          required: false
+          schema:
+            type: string
+          description: Version of the content that was edited (X-Map-Version). Without it, overwriting is not checked
       requestBody:
         required: true
         content:
@@ -207,8 +213,13 @@ paths:
       responses:
         '204':
           description: Mindmap document updated successfully
+          headers:
+            X-Map-Version:
+              schema:
+                type: string
+              description: Version of the saved content
         '409':
-          description: Somebody else is editing the mindmap
+          description: Somebody else is editing the mindmap, or changed it after the version in `base`
 
   /maps/{id}/document/xml:
     get:
@@ -226,6 +237,11 @@ paths:
       responses:
         '200':
           description: Mindmap XML retrieved successfully
+          headers:
+            X-Map-Version:
+              schema:
+                type: string
+              description: Version of the content
           content:
             application/xml:
               schema:

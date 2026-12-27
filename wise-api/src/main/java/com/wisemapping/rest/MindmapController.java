@@ -83,6 +83,9 @@ public class MindmapController {
     private MapRoomService mapRoomService;
 
     @Autowired
+    private SaveLimiter saveLimiter;
+
+    @Autowired
     private SpamDetectionService spamDetectionService;
 
     @Autowired
@@ -155,6 +158,7 @@ public class MindmapController {
         if (xml) {
             String xmlStr = getMapXmlString(mindmap);
             metadata.setXml(xmlStr);
+            metadata.setVersion(MapVersion.of(mindmap.getUnzipXml()));
         }
 
         return metadata;
@@ -229,13 +233,15 @@ public class MindmapController {
     @RequestMapping(method = RequestMethod.PUT, value = "/{id}/document", consumes = {
             "application/json" }, produces = { "application/json" })
     @ResponseStatus(value = HttpStatus.NO_CONTENT)
-    @RateLimiter(name = "mindmapUpdateLimiter")
     @PreAuthorize("isAuthenticated() and hasRole('ROLE_USER')")
     public void updateDocument(@RequestBody RestMindmap restMindmap, @PathVariable int id,
-            @RequestParam(required = false) boolean minor) throws WiseMappingException, IOException {
+            @RequestParam(required = false) boolean minor,
+            @RequestParam(required = false) @Nullable String base,
+            @NotNull HttpServletResponse response) throws WiseMappingException, IOException {
 
-        final Mindmap mindmap = findMindmapById(id);
         final Account user = Utils.getUser(true);
+        saveLimiter.check(user.getId());
+        final Mindmap mindmap = findMindmapById(id);
 
         // Validate arguments ...
         final String properties = restMindmap.getProperties();
@@ -243,7 +249,11 @@ public class MindmapController {
             throw new IllegalArgumentException("Map properties can not be null");
         }
 
+        // Both before taking the seat, which a refused save must not keep from the rest, and after it,
+        // when nobody else can save any more.
+        checkIsLastVersion(id, base, user);
         checkCanSaveContent(mindmap, user);
+        checkIsLastVersion(id, base, user);
 
         // Update collaboration properties ...
         final CollaborationProperties collaborationProperties = mindmap.findCollaborationProperties(user);
@@ -258,6 +268,7 @@ public class MindmapController {
 
         // Update map ...
         saveMindmapDocument(minor, mindmap, user);
+        response.setHeader(MapVersion.HEADER, MapVersion.of(mindmap.getUnzipXml()));
         mapRoomService.announceSaved(id);
     }
 
@@ -279,6 +290,9 @@ public class MindmapController {
                 saveMindmapDocument(true, mindmap, user);
             }
         } else {
+            // It is a change of the caller's, as any other save.
+            mindmap.setLastModificationTime(Calendar.getInstance());
+            mindmap.setLastEditor(user);
             mindmapService.revertChange(mindmap, Integer.parseInt(hid));
         }
         mapRoomService.announceSaved(id);
@@ -306,6 +320,7 @@ public class MindmapController {
         }
 
         String xmlStr = getMapXmlString(mindmap);
+        response.setHeader(MapVersion.HEADER, MapVersion.of(mindmap.getUnzipXml()));
         setDownloadOnly(response);
         return xmlStr.getBytes(StandardCharsets.UTF_8);
     }
@@ -336,11 +351,11 @@ public class MindmapController {
 
     @PreAuthorize("isAuthenticated() and hasRole('ROLE_USER')")
     @RequestMapping(method = RequestMethod.PUT, value = { "/{id}/document/xml" }, consumes = { "text/plain" })
-    @RateLimiter(name = "mindmapUpdateLimiter")
     @ResponseBody
     public void updateDocument(@PathVariable int id, @RequestBody String xmlDoc) throws WiseMappingException {
-        final Mindmap mindmap = findMindmapById(id);
         final Account user = Utils.getUser(true);
+        saveLimiter.check(user.getId());
+        final Mindmap mindmap = findMindmapById(id);
         checkCanSaveContent(mindmap, user);
         mindmap.setXmlStr(xmlDoc);
 
@@ -991,6 +1006,20 @@ public class MindmapController {
             throw new AccessDeniedSecurityException(mindmap.getId(), user);
         }
         mapRoomService.takeSeatToSave(mindmap.getId(), user);
+    }
+
+    /**
+     * Refuses a save that would undo what somebody else saved: its map was loaded before that. The last
+     * save of the tabs of a single account wins.
+     *
+     * @param base the version that was edited; not checked without one
+     */
+    private void checkIsLastVersion(int mapId, @Nullable String base, @NotNull Account user)
+            throws MapChangedException {
+        final Optional<SavedVersion> saved = base != null ? mindmapService.findSavedVersion(mapId) : Optional.empty();
+        if (saved.isPresent() && !saved.get().version().equals(base) && !saved.get().isSavedBy(user.getId())) {
+            throw new MapChangedException(mapId, user);
+        }
     }
 
     private void saveMindmapDocument(boolean minor, @NotNull final Mindmap mindMap, @NotNull final Account user)
