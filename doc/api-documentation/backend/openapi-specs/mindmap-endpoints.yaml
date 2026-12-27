@@ -198,6 +198,12 @@ paths:
             type: boolean
             default: false
           description: Whether this is a minor update
+        - name: base
+          in: query
+          required: false
+          schema:
+            type: string
+          description: Version of the content that was edited (X-Map-Version). Without it, overwriting is not checked
       requestBody:
         required: true
         content:
@@ -207,6 +213,13 @@ paths:
       responses:
         '204':
           description: Mindmap document updated successfully
+          headers:
+            X-Map-Version:
+              schema:
+                type: string
+              description: Version of the saved content
+        '409':
+          description: Somebody else is editing the mindmap, or changed it after the version in `base`
 
   /maps/{id}/document/xml:
     get:
@@ -224,6 +237,11 @@ paths:
       responses:
         '200':
           description: Mindmap XML retrieved successfully
+          headers:
+            X-Map-Version:
+              schema:
+                type: string
+              description: Version of the content
           content:
             application/xml:
               schema:
@@ -254,6 +272,8 @@ paths:
       responses:
         '204':
           description: Mindmap XML updated successfully
+        '409':
+          description: Somebody else is editing the mindmap
 
   /maps/{id}/title:
     put:
@@ -381,37 +401,6 @@ paths:
       responses:
         '204':
           description: Starred status updated successfully
-
-  /maps/{id}/lock:
-    put:
-      tags:
-        - Mindmaps
-      summary: Lock/unlock mindmap
-      description: Lock or unlock a mindmap for editing
-      parameters:
-        - name: id
-          in: path
-          required: true
-          schema:
-            type: integer
-          description: Mindmap ID
-      requestBody:
-        required: true
-        content:
-          text/plain:
-            schema:
-              type: string
-              enum: ["true", "false"]
-              description: Whether to lock the mindmap
-      responses:
-        '200':
-          description: Lock status updated successfully
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/LockInfo'
-        '204':
-          description: Mindmap unlocked successfully
 
   /maps/{id}/history:
     get:
@@ -586,12 +575,6 @@ components:
         isPublic:
           type: boolean
           description: Whether mindmap is public
-        isLocked:
-          type: boolean
-          description: Whether mindmap is currently locked
-        lockedBy:
-          type: string
-          description: Email of user who locked the mindmap
         starred:
           type: boolean
           description: Whether current user has starred this mindmap
@@ -622,12 +605,6 @@ components:
         properties:
           type: string
           description: Mindmap properties (JSON string)
-        isLocked:
-          type: boolean
-          description: Whether mindmap is currently locked
-        lockedBy:
-          type: string
-          description: Full name of user who locked the mindmap
 
     MindmapUpdate:
       type: object
@@ -689,17 +666,6 @@ components:
         comment:
           type: string
           description: Version comment
-
-    LockInfo:
-      type: object
-      properties:
-        lockedBy:
-          type: string
-          description: Email of user who locked the mindmap
-        lockedAt:
-          type: string
-          format: date-time
-          description: Lock timestamp
 
     NoteValidationResponse:
       type: object

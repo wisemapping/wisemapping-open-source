@@ -497,10 +497,6 @@ public class RestMindmapControllerTest {
         mapToUpdate.setXml("<map>this is not valid</map>");
         mapToUpdate.setProperties("{zoom:x}");
 
-        // Create lock headers ...
-        final HttpHeaders lockHeaders = new HttpHeaders();
-        lockHeaders.setContentType(MediaType.TEXT_PLAIN);
-
         // Update map ...
         final String resourceUrl = resourceUri.toString() + "/document";
         requestHeaders.setContentType(MediaType.APPLICATION_JSON);
@@ -513,10 +509,6 @@ public class RestMindmapControllerTest {
         final ResponseEntity<RestMindmap> response = restTemplate.exchange(resourceUri.toString(), HttpMethod.GET, findMapEntity, RestMindmap.class);
         assertEquals(Objects.requireNonNull(response.getBody()).getXml(), mapToUpdate.getXml());
         assertEquals(response.getBody().getProperties(), mapToUpdate.getProperties());
-
-        // Unlock ...
-        HttpEntity<String> lockEntity = new HttpEntity<>("false", lockHeaders);
-        restTemplate.exchange(resourceUri + "/lock", HttpMethod.PUT, lockEntity, RestLockInfo.class);
     }
 
 
@@ -872,14 +864,13 @@ public class RestMindmapControllerTest {
 
         // Regression guard for a fixed serialization defect. RestMindmapMetadata is
         // annotated @JsonAutoDetect(isGetterVisibility = NONE), which suppresses
-        // auto-detection of every is-prefixed boolean getter, so isStarred() and
-        // isLocked() silently never reached the wire; isPublic() survived only because
-        // it carries an explicit @JsonProperty("public"). Both now carry one too.
+        // auto-detection of every is-prefixed boolean getter, so isStarred() silently never
+        // reached the wire; isPublic() survived only because it carries an explicit
+        // @JsonProperty("public"). isStarred() now carries one too.
         // Assert on the raw payload as well as the deserialized object, because a
         // missing field deserializes to the default `false` and would pass unnoticed.
         assertTrue(metadata.isStarred(),
                 "starred should be true - the map was starred above via PUT /starred");
-        assertFalse(metadata.isLocked(), "locked should be false for an unlocked map");
 
         final ResponseEntity<String> rawMetadata = restTemplate.exchange(
                 mindmapUri + "/metadata", HttpMethod.GET, null, String.class);
@@ -888,10 +879,6 @@ public class RestMindmapControllerTest {
         assertTrue(rawJson.contains("\"starred\""),
                 "/metadata must serialize \"starred\"; it is dropped if @JsonProperty is removed "
                         + "from isStarred() because isGetterVisibility is NONE");
-        assertTrue(rawJson.contains("\"locked\""),
-                "/metadata must serialize \"locked\"; it is dropped if @JsonProperty is removed "
-                        + "from isLocked() because isGetterVisibility is NONE");
-        assertTrue(rawJson.contains("\"isLockedBy\""), "isLockedBy is serialized and should stay so");
     }
 
 
@@ -1276,50 +1263,6 @@ public class RestMindmapControllerTest {
         assertTrue(exchange.getStatusCode().is2xxSuccessful());
         assertNotNull(exchange.getBody());
         assertTrue(exchange.getBody().contains("test document retrieval"));
-    }
-
-    @Test
-    public void lockMindmap() throws URISyntaxException {
-        final TestRestTemplate restTemplate = this.restTemplate.withBasicAuth(user.getEmail(), user.getPassword());
-
-        final URI resourceUri = addNewMap(restTemplate, "Map to Lock");
-
-        final HttpHeaders lockHeaders = new HttpHeaders();
-        lockHeaders.setContentType(MediaType.TEXT_PLAIN);
-        final HttpEntity<String> lockEntity = new HttpEntity<>("true", lockHeaders);
-        final ResponseEntity<RestLockInfo> exchange = restTemplate.exchange(resourceUri + "/lock", HttpMethod.PUT, lockEntity, RestLockInfo.class);
-        assertTrue(exchange.getStatusCode().is2xxSuccessful());
-
-        final HttpEntity<String> unlockEntity = new HttpEntity<>("false", lockHeaders);
-        final ResponseEntity<RestLockInfo> unlockResponse = restTemplate.exchange(resourceUri + "/lock", HttpMethod.PUT, unlockEntity, RestLockInfo.class);
-        assertTrue(unlockResponse.getStatusCode().is2xxSuccessful());
-    }
-
-    @Test
-    public void lockMindmapRequiresEditor() throws URISyntaxException {
-        final HttpHeaders requestHeaders = createHeaders(MediaType.APPLICATION_JSON);
-        requestHeaders.setContentType(MediaType.APPLICATION_JSON);
-        final TestRestTemplate ownerTemplate = this.restTemplate.withBasicAuth(user.getEmail(), user.getPassword());
-        final URI resourceUri = addNewMap(ownerTemplate, "Map to Lock as viewer");
-
-        // Share the map as viewer ...
-        final RestUser viewer = createUserViaApi(this.restTemplate, "test-" + System.nanoTime() + "@example.org", "Test2", "User2", "testPassword123");
-        final RestCollaborationList collabs = new RestCollaborationList();
-        collabs.setMessage("Sharing as viewer");
-        addCollabToList(viewer.getEmail(), "viewer", collabs);
-        ownerTemplate.put(resourceUri + "/collabs/", new HttpEntity<>(collabs, requestHeaders));
-
-        final HttpHeaders lockHeaders = new HttpHeaders();
-        lockHeaders.setContentType(MediaType.TEXT_PLAIN);
-        final HttpEntity<String> lockEntity = new HttpEntity<>("true", lockHeaders);
-
-        final TestRestTemplate viewerTemplate = this.restTemplate.withBasicAuth(viewer.getEmail(), viewer.getPassword());
-        final ResponseEntity<String> viewerLock = viewerTemplate.exchange(resourceUri + "/lock", HttpMethod.PUT, lockEntity, String.class);
-        assertEquals(HttpStatus.FORBIDDEN, viewerLock.getStatusCode(), "Body: " + viewerLock.getBody());
-
-        // The owner can still take the lock ...
-        final ResponseEntity<String> ownerLock = ownerTemplate.exchange(resourceUri + "/lock", HttpMethod.PUT, lockEntity, String.class);
-        assertTrue(ownerLock.getStatusCode().is2xxSuccessful(), "Status Code:" + ownerLock.getStatusCode() + "- " + ownerLock.getBody());
     }
 
     @Test

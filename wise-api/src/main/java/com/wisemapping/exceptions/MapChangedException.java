@@ -18,22 +18,16 @@
 
 package com.wisemapping.exceptions;
 
-import com.wisemapping.model.Mindmap;
 import com.wisemapping.model.Account;
-import com.wisemapping.service.LockManager;
 import org.jetbrains.annotations.NotNull;
 
+/** The map can not be saved because another account saved it after the version being edited. */
+public class MapChangedException extends ClientException {
+    private static final String MSG_KEY = "MAP_CHANGED";
 
-public class LockException
-        extends ClientException {
-    private static final String MSG_KEY = "MINDMAP_IS_LOCKED";
-
-    public LockException(@NotNull String message) {
-        super(message, Severity.INFO);
-    }
-
-    public static LockException createLockLost(@NotNull Mindmap mindmap, @NotNull Account user, @NotNull LockManager manager) {
-        return new LockException("Lock can not be granted to " + user.getEmail() + ". The lock is assigned to " + manager.getLockInfo(mindmap));
+    public MapChangedException(int mapId, @NotNull Account account) {
+        super("Map " + mapId + " was changed since the version that account " + account.getId() + " edits",
+                Severity.WARNING);
     }
 
     @NotNull

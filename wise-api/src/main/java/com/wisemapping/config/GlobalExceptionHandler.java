@@ -249,13 +249,8 @@ public class GlobalExceptionHandler {
     public RestErrors handleSecurityErrors(@NotNull UndeclaredThrowableException ex) {
         final Throwable expected = getExpectedException(ex.getCause());
         if (expected != null) {
-            if (!(expected instanceof LockException)) {
-                logger.debug("Expected nested exception handled: {}", expected.getMessage());
-            }
+            logger.debug("Expected nested exception handled: {}", expected.getMessage());
             if (expected instanceof ClientException) {
-                if (expected instanceof LockException) {
-                    return handleLockException((LockException) expected);
-                }
                 return handleClientErrors((ClientException) expected);
             } else if (expected instanceof ValidationException) {
                 return new RestErrors(((ValidationException) expected).getErrors(), messageSource);
@@ -393,11 +388,11 @@ public class GlobalExceptionHandler {
         return new RestErrors(message, Severity.WARNING);
     }
 
-    @ExceptionHandler(LockException.class)
-    @ResponseStatus(HttpStatus.BAD_REQUEST)
+    @ExceptionHandler({MapBeingEditedException.class, MapChangedException.class})
+    @ResponseStatus(HttpStatus.CONFLICT)
     @ResponseBody
-    public RestErrors handleLockException(@NotNull LockException ex) {
-        logger.warn(ex.getMessage());
+    public RestErrors handleMapNotSavedException(@NotNull ClientException ex) {
+        logger.debug(ex.getMessage());
         final Locale locale = LocaleContextHolder.getLocale();
         return new RestErrors(ex.getMessage(messageSource, locale), ex.getSeverity(), ex.getTechInfo());
     }
