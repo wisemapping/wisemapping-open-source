@@ -30,6 +30,7 @@
       <xs:element name="link" type="wm:LinkType" minOccurs="0" maxOccurs="1"/>
       <xs:element name="icon" type="wm:IconType" minOccurs="0" maxOccurs="unbounded"/>
       <xs:element name="eicon" type="wm:EmojiIconType" minOccurs="0" maxOccurs="unbounded"/>
+      <xs:element name="task" type="wm:TaskType" minOccurs="0" maxOccurs="1"/>
       <xs:element name="topic" type="wm:TopicType" minOccurs="0" maxOccurs="unbounded"/>
     </xs:sequence>
     <xs:attribute name="central" type="xs:boolean" use="optional"/>
@@ -74,6 +75,36 @@
   <!-- Emoji Icon type definition -->
   <xs:complexType name="EmojiIconType">
     <xs:attribute name="id" type="xs:string" use="required"/>
+  </xs:complexType>
+
+  <!-- Task type definition: the topic is a task, with its progress as a percentage
+       and, if set, its priority (1 is the highest) and the day it is due. The progress of
+       a topic with task subtopics is worked out from them when it is drawn, and is not saved. -->
+  <xs:complexType name="TaskType">
+    <xs:attribute name="progress" use="required">
+      <xs:simpleType>
+        <xs:restriction base="xs:integer">
+          <xs:minInclusive value="0"/>
+          <xs:maxInclusive value="100"/>
+        </xs:restriction>
+      </xs:simpleType>
+    </xs:attribute>
+    <xs:attribute name="priority" use="optional">
+      <xs:simpleType>
+        <xs:restriction base="xs:integer">
+          <xs:minInclusive value="1"/>
+          <xs:maxInclusive value="9"/>
+        </xs:restriction>
+      </xs:simpleType>
+    </xs:attribute>
+    <!-- The day it is due, with no time zone: the same day everywhere -->
+    <xs:attribute name="due" use="optional">
+      <xs:simpleType>
+        <xs:restriction base="xs:date">
+          <xs:pattern value="\d{4}-\d{2}-\d{2}"/>
+        </xs:restriction>
+      </xs:simpleType>
+    </xs:attribute>
   </xs:complexType>
 
   <!-- Relationship type definition -->
