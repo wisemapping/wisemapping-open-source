@@ -100,6 +100,9 @@ class SpamDetectionBatchServiceUnitTest {
             return callback.doInTransaction(mockStatus);
         });
 
+        // Each scanned id is loaded in its own transaction
+        lenient().when(mindmapManager.getMindmapById(anyInt())).thenAnswer(invocation -> testMindmap);
+
         // Set up EntityManager mock for native SQL queries
         lenient().when(entityManager.createNativeQuery(anyString())).thenReturn(mock(jakarta.persistence.Query.class));
 
@@ -128,8 +131,8 @@ class SpamDetectionBatchServiceUnitTest {
         // Arrange
         when(mindmapManager.countMindmapsNeedingSpamDetection(any(Calendar.class), anyInt())).thenReturn(1L);
         // Only the first page has a map, as the database would answer once it is scanned
-        when(mindmapManager.findMindmapsNeedingSpamDetection(any(Calendar.class), anyInt(), eq(0), anyInt()))
-                .thenReturn(Collections.singletonList(testMindmap));
+        when(mindmapManager.findMindmapIdsNeedingSpamDetection(any(Calendar.class), anyInt(), eq(-1), anyInt()))
+                .thenReturn(Collections.singletonList(testMindmap.getId()));
         when(spamDetectionService.detectSpam(testMindmap, "batch_scan")).thenReturn(
             com.wisemapping.service.spam.SpamDetectionResult.notSpam());
 
@@ -145,17 +148,17 @@ class SpamDetectionBatchServiceUnitTest {
         // Scanned maps leave the result set, so each page must start after the last id, not at an offset.
         testMindmap.setId(7);
         when(mindmapManager.countMindmapsNeedingSpamDetection(any(Calendar.class), anyInt())).thenReturn(1L);
-        when(mindmapManager.findMindmapsNeedingSpamDetection(any(Calendar.class), anyInt(), eq(0), anyInt()))
-                .thenReturn(Collections.singletonList(testMindmap));
-        when(mindmapManager.findMindmapsNeedingSpamDetection(any(Calendar.class), anyInt(), eq(7), anyInt()))
+        when(mindmapManager.findMindmapIdsNeedingSpamDetection(any(Calendar.class), anyInt(), eq(-1), anyInt()))
+                .thenReturn(Collections.singletonList(testMindmap.getId()));
+        when(mindmapManager.findMindmapIdsNeedingSpamDetection(any(Calendar.class), anyInt(), eq(7), anyInt()))
                 .thenReturn(Collections.emptyList());
         when(spamDetectionService.detectSpam(testMindmap, "batch_scan")).thenReturn(
             com.wisemapping.service.spam.SpamDetectionResult.notSpam());
 
         spamDetectionBatchService.processPublicMapsSpamDetection();
 
-        verify(mindmapManager, times(1)).findMindmapsNeedingSpamDetection(any(Calendar.class), anyInt(), eq(0), anyInt());
-        verify(mindmapManager, times(1)).findMindmapsNeedingSpamDetection(any(Calendar.class), anyInt(), eq(7), anyInt());
+        verify(mindmapManager, times(1)).findMindmapIdsNeedingSpamDetection(any(Calendar.class), anyInt(), eq(-1), anyInt());
+        verify(mindmapManager, times(1)).findMindmapIdsNeedingSpamDetection(any(Calendar.class), anyInt(), eq(7), anyInt());
         verify(mindmapManager, times(1)).updateMindmapSpamInfo(any(MindmapSpamInfo.class));
     }
 
@@ -163,22 +166,22 @@ class SpamDetectionBatchServiceUnitTest {
     void testProcessPublicMapsSpamDetection_StopsWhenAPageMakesNoProgress() {
         // A query that keeps answering the same map must not loop forever.
         when(mindmapManager.countMindmapsNeedingSpamDetection(any(Calendar.class), anyInt())).thenReturn(1L);
-        when(mindmapManager.findMindmapsNeedingSpamDetection(any(Calendar.class), anyInt(), anyInt(), anyInt()))
-                .thenReturn(Collections.singletonList(testMindmap));
+        when(mindmapManager.findMindmapIdsNeedingSpamDetection(any(Calendar.class), anyInt(), anyInt(), anyInt()))
+                .thenReturn(Collections.singletonList(testMindmap.getId()));
         when(spamDetectionService.detectSpam(testMindmap, "batch_scan")).thenReturn(
             com.wisemapping.service.spam.SpamDetectionResult.notSpam());
 
         spamDetectionBatchService.processPublicMapsSpamDetection();
 
-        verify(mindmapManager, times(2)).findMindmapsNeedingSpamDetection(any(Calendar.class), anyInt(), anyInt(), anyInt());
+        verify(mindmapManager, times(2)).findMindmapIdsNeedingSpamDetection(any(Calendar.class), anyInt(), anyInt(), anyInt());
     }
 
     @Test
     void testProcessBatch_WithSpamDetected_ShouldMarkAsSpam() {
         // Arrange
         Calendar cutoffDate = Calendar.getInstance();
-        when(mindmapManager.findMindmapsNeedingSpamDetection(eq(cutoffDate), anyInt(), anyInt(), anyInt()))
-                .thenReturn(Collections.singletonList(testMindmap));
+        when(mindmapManager.findMindmapIdsNeedingSpamDetection(eq(cutoffDate), anyInt(), anyInt(), anyInt()))
+                .thenReturn(Collections.singletonList(testMindmap.getId()));
         when(spamDetectionService.detectSpam(testMindmap, "batch_scan")).thenReturn(
             com.wisemapping.service.spam.SpamDetectionResult.spam("Test spam", "Test details", com.wisemapping.model.SpamStrategyType.CONTACT_INFO));
 
@@ -197,8 +200,8 @@ class SpamDetectionBatchServiceUnitTest {
     void testProcessBatch_WithNoSpamDetected_ShouldUpdateVersion() {
         // Arrange
         Calendar cutoffDate = Calendar.getInstance();
-        when(mindmapManager.findMindmapsNeedingSpamDetection(eq(cutoffDate), anyInt(), anyInt(), anyInt()))
-                .thenReturn(Collections.singletonList(testMindmap));
+        when(mindmapManager.findMindmapIdsNeedingSpamDetection(eq(cutoffDate), anyInt(), anyInt(), anyInt()))
+                .thenReturn(Collections.singletonList(testMindmap.getId()));
         when(spamDetectionService.detectSpam(testMindmap, "batch_scan")).thenReturn(
             com.wisemapping.service.spam.SpamDetectionResult.notSpam());
 
@@ -217,8 +220,8 @@ class SpamDetectionBatchServiceUnitTest {
     void testProcessBatch_WithSpamDetectionException_ShouldContinueProcessing() {
         // Arrange
         Calendar cutoffDate = Calendar.getInstance();
-        when(mindmapManager.findMindmapsNeedingSpamDetection(eq(cutoffDate), anyInt(), anyInt(), anyInt()))
-                .thenReturn(Collections.singletonList(testMindmap));
+        when(mindmapManager.findMindmapIdsNeedingSpamDetection(eq(cutoffDate), anyInt(), anyInt(), anyInt()))
+                .thenReturn(Collections.singletonList(testMindmap.getId()));
         when(spamDetectionService.detectSpam(testMindmap, "batch_scan")).thenThrow(new RuntimeException("Spam detection error"));
 
         // Act
@@ -228,8 +231,23 @@ class SpamDetectionBatchServiceUnitTest {
         assertNotNull(result);
         assertEquals(1, result.processedCount);
         assertEquals(0, result.spamDetectedCount);
-        // When exception occurs, mindmap should not be updated
-        verify(mindmapManager, never()).updateMindmap(any(Mindmap.class), anyBoolean());
+        // A map that could not be scanned keeps its current mark and is scanned again by the next run
+        verify(mindmapManager, never()).updateMindmapSpamInfo(any(MindmapSpamInfo.class));
+    }
+
+    @Test
+    void testProcessBatch_WithMapDeletedAfterThePageWasRead_ShouldSkipIt() {
+        Calendar cutoffDate = Calendar.getInstance();
+        when(mindmapManager.findMindmapIdsNeedingSpamDetection(eq(cutoffDate), anyInt(), anyInt(), anyInt()))
+                .thenReturn(Collections.singletonList(testMindmap.getId()));
+        when(mindmapManager.getMindmapById(testMindmap.getId())).thenReturn(null);
+
+        SpamDetectionBatchService.BatchResult result = spamDetectionBatchService.processBatch(cutoffDate, 0, 10);
+
+        assertEquals(0, result.processedCount);
+        assertEquals(testMindmap.getId(), result.lastId);
+        verify(spamDetectionService, never()).detectSpam(any(Mindmap.class), anyString());
+        verify(mindmapManager, never()).updateMindmapSpamInfo(any(MindmapSpamInfo.class));
     }
 
     @Test
@@ -284,8 +302,8 @@ class SpamDetectionBatchServiceUnitTest {
         // Arrange - suspended users are now handled the same as regular users
         testUser.setSuspended(true);
         Calendar cutoffDate = Calendar.getInstance();
-        when(mindmapManager.findMindmapsNeedingSpamDetection(eq(cutoffDate), anyInt(), anyInt(), anyInt()))
-                .thenReturn(Collections.singletonList(testMindmap));
+        when(mindmapManager.findMindmapIdsNeedingSpamDetection(eq(cutoffDate), anyInt(), anyInt(), anyInt()))
+                .thenReturn(Collections.singletonList(testMindmap.getId()));
         when(spamDetectionService.detectSpam(testMindmap, "batch_scan")).thenReturn(
             com.wisemapping.service.spam.SpamDetectionResult.notSpam());
 
@@ -306,7 +324,7 @@ class SpamDetectionBatchServiceUnitTest {
         // Arrange
         testMindmap.setSpamDetectionVersion(2); // Higher than current version (1)
         Calendar cutoffDate = Calendar.getInstance();
-        when(mindmapManager.findMindmapsNeedingSpamDetection(eq(cutoffDate), anyInt(), anyInt(), anyInt()))
+        when(mindmapManager.findMindmapIdsNeedingSpamDetection(eq(cutoffDate), anyInt(), anyInt(), anyInt()))
                 .thenReturn(Collections.emptyList()); // No mindmaps returned because version >= current
 
         // Act

@@ -29,8 +29,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Propagation;
-import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import java.util.List;
 
@@ -50,6 +49,9 @@ public class SpamDetectionBatchService {
     @Autowired
     private MetricsService metricsService;
 
+    @Autowired
+    private TransactionTemplate transactionTemplate;
+
     @Value("${app.batch.spam-detection.enabled:true}")
     private boolean enabled;
 
@@ -66,9 +68,8 @@ public class SpamDetectionBatchService {
      * Scans every map that is public or was marked as spam by an automatic check, created in the last
      * months-back months and not yet scanned at the current version, and marks or clears it with the current
      * detection. Raising app.batch.spam-detection.version makes the next run scan them all again.
-     * Each batch is processed in its own transaction to avoid long-running
-     * transactions
-     * This method itself is not transactional to avoid connection leaks
+     * Not transactional: a page of ids is read, then each map is loaded and classified in its own short
+     * transaction, so at most one map's content is held in memory at a time.
      */
     public void processPublicMapsSpamDetection() {
         if (!enabled) {
@@ -92,9 +93,9 @@ public class SpamDetectionBatchService {
 
             int processedCount = 0;
             int spamDetectedCount = 0;
-            int lastId = 0;
+            int lastId = -1;
 
-            // Process maps in batches by ascending id, each batch in its own transaction. Paging by id, not by
+            // Process maps in batches by ascending id. Paging by id, not by
             // offset: a scanned map leaves the result set, so an offset would skip the maps that move up.
             while (true) {
                 final BatchResult result;
@@ -128,14 +129,13 @@ public class SpamDetectionBatchService {
     }
 
     /**
-     * Process a single batch of mindmaps in its own transaction
+     * Scans the maps with an id greater than afterId, up to batchSize of them.
      */
-    @Transactional(propagation = Propagation.REQUIRES_NEW)
     public BatchResult processBatch(java.util.Calendar cutoffDate, int afterId, int batchSize) {
-        List<Mindmap> maps = mindmapManager.findMindmapsNeedingSpamDetection(cutoffDate,
+        final List<Integer> ids = mindmapManager.findMindmapIdsNeedingSpamDetection(cutoffDate,
                 currentSpamDetectionVersion, afterId, batchSize);
 
-        if (maps.isEmpty()) {
+        if (ids.isEmpty()) {
             return new BatchResult(0, 0, afterId);
         }
 
@@ -143,13 +143,30 @@ public class SpamDetectionBatchService {
         int spamDetectedCount = 0;
         int lastId = afterId;
 
-        for (Mindmap mindmap : maps) {
-            lastId = Math.max(lastId, mindmap.getId());
+        for (Integer id : ids) {
+            lastId = Math.max(lastId, id);
             try {
+                // The map's XML is lazy: it can only load inside a transaction. Loading and classifying in one
+                // short transaction per map keeps memory bounded; a map whose content fails to load throws here
+                // and keeps its current mark, instead of being recorded as scanned.
+                final ScannedMap scanned = transactionTemplate.execute(status -> {
+                    final Mindmap map = mindmapManager.getMindmapById(id);
+                    if (map == null) {
+                        return null; // Deleted since the page was read
+                    }
+                    try {
+                        map.getXmlStr();
+                    } catch (java.io.UnsupportedEncodingException e) {
+                        throw new IllegalStateException("Cannot read the content of mindmap " + id, e);
+                    }
+                    return new ScannedMap(map, spamDetectionService.detectSpam(map, "batch_scan"));
+                });
+                if (scanned == null) {
+                    continue;
+                }
+                final Mindmap mindmap = scanned.mindmap;
+                final SpamDetectionResult spamResult = scanned.result;
                 SpamStrategyType spamTypeCode = null;
-
-                // Check for spam content only if not already marked as spam
-                SpamDetectionResult spamResult = spamDetectionService.detectSpam(mindmap, "batch_scan");
                 if (spamResult.isSpam()) {
                     // Get strategy name as enum
                     spamTypeCode = spamResult.getStrategyType();
@@ -171,9 +188,8 @@ public class SpamDetectionBatchService {
                 updateSpamInfo(mindmap, spamTypeCode, spamDescription);
                 processedCount++;
             } catch (Exception e) {
-                logger.debug("Error processing mindmap '{}' (ID: {}): {}",
-                        mindmap.getTitle(), mindmap.getId(), e.getMessage(), e);
-                // Continue processing other mindmaps in the batch
+                // The map keeps its current state and is scanned again by the next run.
+                logger.warn("Error scanning mindmap {} for spam: {}", id, e.getMessage(), e);
                 processedCount++;
             }
         }
@@ -212,6 +228,9 @@ public class SpamDetectionBatchService {
             logger.debug("Failed to update spam info for mindmap '{}' (ID: {}): {}",
                     mindmap.getTitle(), mindmap.getId(), updateException.getMessage(), updateException);
         }
+    }
+
+    private record ScannedMap(Mindmap mindmap, SpamDetectionResult result) {
     }
 
     /**
