@@ -15,7 +15,8 @@ protocol is in [the API documentation](api-documentation/README.md#live-room-of-
 ## What works now
 
 - **One editor at a time.** The first person to enter who may edit the map becomes its editor. The others view it.
-- **Handover.** When the editor leaves, the others who may edit see "Start editing". The first click wins.
+- **Handover.** When the editor leaves and only one of the others may edit, that person becomes the editor and is
+  told so. When several may, they see "Start editing", and the first click wins.
 - **Live changes.** With two or more people on the map, a change is saved when it is done and appears on the
   other screens a moment later (about 0.3 s on a local machine). Alone, autosave works as before, after 15 s
   without changes and at most 30 s.
