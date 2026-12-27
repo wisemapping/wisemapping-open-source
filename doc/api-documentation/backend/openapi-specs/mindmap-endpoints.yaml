@@ -198,12 +198,19 @@ paths:
             type: boolean
             default: false
           description: Whether this is a minor update
-        - name: base
-          in: query
+        - name: X-Map-Version
+          in: header
           required: false
           schema:
             type: string
-          description: Version of the content that was edited (X-Map-Version). Without it, overwriting is not checked
+          description: Version of the content that was edited. Without it, overwriting is not checked
+        - name: base
+          in: query
+          required: false
+          deprecated: true
+          schema:
+            type: string
+          description: The same as the X-Map-Version header, for older clients
       requestBody:
         required: true
         content:
@@ -219,7 +226,7 @@ paths:
                 type: string
               description: Version of the saved content
         '409':
-          description: Somebody else is editing the mindmap, or changed it after the version in `base`
+          description: Somebody else is editing the mindmap, or changed it after the version in `X-Map-Version`
 
   /maps/{id}/document/xml:
     get:

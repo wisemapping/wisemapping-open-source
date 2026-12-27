@@ -131,7 +131,7 @@ http://localhost:8080/api/restful
 
 One account edits a map at a time. An endpoint that writes the content of a map (`PUT /maps/{id}/document`, `PUT /maps/{id}/document/xml`, `PUT /maps/{id}` with `xml`, `POST /maps/{id}/history/{hid}`) answers `409 Conflict` while somebody else is editing it. If nobody is, the save makes the caller the editor for two minutes.
 
-`GET /maps/{id}/document/xml` and `PUT /maps/{id}/document` answer with the version of the content in the `X-Map-Version` header (`version` in `GET /maps/{id}/metadata?xml=true`). Send it back as `PUT /maps/{id}/document?base={version}`: the save is refused with `409 Conflict` if another account changed the map after that version. Without `base` it is not checked.
+`GET /maps/{id}/document/xml` and `PUT /maps/{id}/document` answer with the version of the content in the `X-Map-Version` header (`version` in `GET /maps/{id}/metadata?xml=true`). Send it back in the same header of `PUT /maps/{id}/document`: the save is refused with `409 Conflict` if another account changed the map after that version. Without it nothing is checked. The `base` query parameter does the same, for older clients.
 
 #### Live room of a map (STOMP)
 

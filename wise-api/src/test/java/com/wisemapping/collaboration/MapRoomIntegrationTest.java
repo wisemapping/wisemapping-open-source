@@ -198,6 +198,9 @@ class MapRoomIntegrationTest {
         anaTab.await(m -> m.contains("\"seat\":\"FREE\""));
 
         assertEquals(HttpStatus.CONFLICT, save(ana, "Ana's old one", first).getStatusCode());
+        // As the first editors, still open in some browsers, send it.
+        assertEquals(HttpStatus.CONFLICT,
+                save(ana, "Ana's old one", "&base=" + first, new HttpHeaders()).getStatusCode());
         assertEquals(second, versionOf(ana));
         // The refused save does not keep the map from the rest.
         final Browser brunoAgain = open(bruno);
@@ -328,8 +331,14 @@ class MapRoomIntegrationTest {
     }
 
     private ResponseEntity<String> save(RestUser user, String text, String base) {
-        return as(user).exchange("/api/restful/maps/" + mapId + "/document?minor=true&base=" + base, HttpMethod.PUT,
-                new HttpEntity<>(Map.of("xml", XML.replace("Saved", text.replace("'", "")), "properties", "{}")),
+        final HttpHeaders headers = new HttpHeaders();
+        headers.set(MapVersion.HEADER, base);
+        return save(user, text, "", headers);
+    }
+
+    private ResponseEntity<String> save(RestUser user, String text, String query, HttpHeaders headers) {
+        return as(user).exchange("/api/restful/maps/" + mapId + "/document?minor=true" + query, HttpMethod.PUT,
+                new HttpEntity<>(Map.of("xml", XML.replace("Saved", text.replace("'", "")), "properties", "{}"), headers),
                 String.class);
     }
 
