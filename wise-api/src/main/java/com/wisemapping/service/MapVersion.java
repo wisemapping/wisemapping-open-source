@@ -30,7 +30,10 @@ import java.util.HexFormat;
  * do for it: it has a precision of seconds, and also changes when the content does not.
  */
 public final class MapVersion {
-    /** Tells a browser the version of the map it loads, or of the one it has just saved. */
+    /**
+     * Tells a browser the version of the map it loads, or of the one it has just saved. The browser sends it
+     * back with its next save, as the version that it edited.
+     */
     public static final String HEADER = "X-Map-Version";
 
     private static final int LENGTH = 16;
