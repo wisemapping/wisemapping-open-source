@@ -142,7 +142,8 @@ class MapRoomIntegrationTest {
 
         assertEquals(HttpStatus.CONFLICT, save(bruno));
         assertEquals(HttpStatus.NO_CONTENT, save(ana));
-        brunoTab.await(m -> m.contains("\"type\":\"saved\""));
+        final String saved = brunoTab.await(m -> m.contains("\"type\":\"saved\""));
+        assertTrue(saved.matches(".*\"lastModificationTime\":\"\\d{4}-\\d{2}-\\d{2}T[\\d:]{8}Z\".*"), saved);
 
         anaTab.send("leave", "{}");
         brunoTab.await(m -> m.contains("\"seat\":\"FREE\""));

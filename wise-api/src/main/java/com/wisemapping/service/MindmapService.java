@@ -72,6 +72,10 @@ public interface MindmapService {
     @NotNull
     Optional<MapMembership> findMembership(int accountId, int mapId);
 
+    /** When the map was last saved, read from the database and written as the REST API does. */
+    @Nullable
+    String findLastModificationTime(int mapId);
+
     void revertChange(@NotNull Mindmap map, int historyId) throws WiseMappingException, IOException;
 
     MindMapHistory findMindmapHistory(int id, int hid) throws WiseMappingException;

@@ -83,6 +83,13 @@ public class MindmapServiceImpl
     }
 
     @Override
+    @Nullable
+    public String findLastModificationTime(int mapId) {
+        final Calendar lastModification = mindmapManager.getMindmapLastModificationTime(mapId);
+        return lastModification != null ? TimeUtils.toISO8601(lastModification.getTime()) : null;
+    }
+
+    @Override
     public boolean hasPermissions(@Nullable Account user, @Nullable Mindmap map, @NotNull CollaborationRole role) {
         boolean result = false;
         if (map != null) {

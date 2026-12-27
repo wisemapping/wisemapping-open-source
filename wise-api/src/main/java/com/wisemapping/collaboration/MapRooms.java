@@ -89,17 +89,20 @@ class MapRooms {
     /**
      * @param closed whether the person closed the map. Otherwise the connection ended, which may be a
      *               reload or a network cut: the seat waits for them for a moment.
+     * @return the cursor to take off the map, when the person is still there in another tab
      */
-    synchronized void leave(int mapId, @NotNull String sessionId, boolean closed) {
+    @NotNull
+    synchronized Optional<Cursor> leave(int mapId, @NotNull String sessionId, boolean closed) {
         final Room room = rooms.get(mapId);
         final Integer accountId = room != null ? room.accountOf(sessionId) : null;
         if (accountId == null) {
-            return;
+            return Optional.empty();
         }
 
         final Member member = room.members.get(accountId);
-        member.tabs.remove(sessionId);
-        if (member.tabs.isEmpty()) {
+        final Tab tab = member.tabs.remove(sessionId);
+        final boolean gone = member.tabs.isEmpty();
+        if (gone) {
             room.members.remove(accountId);
             if (room.isSeatOf(accountId)) {
                 if (closed) {
@@ -112,6 +115,7 @@ class MapRooms {
             room.changed();
         }
         removeIfEmpty(mapId, room);
+        return gone ? Optional.empty() : Optional.of(new Cursor(tab.cursorId, member.id, null, null));
     }
 
     /** The rooms a connection is in. */

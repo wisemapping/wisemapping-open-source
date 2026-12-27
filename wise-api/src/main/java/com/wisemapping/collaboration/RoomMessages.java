@@ -73,10 +73,15 @@ public final class RoomMessages {
                          @Nullable String lastModificationTime) {
     }
 
-    /** The content of the map was saved. */
-    public record Saved(@NotNull String type) {
-        public Saved() {
-            this("saved");
+    /**
+     * The content of the map was saved.
+     *
+     * @param lastModificationTime when, as in {@link Joined}: tells a browser that reconnects whether
+     *                             the version it has is still the last one
+     */
+    public record Saved(@NotNull String type, @Nullable String lastModificationTime) {
+        public Saved(@Nullable String lastModificationTime) {
+            this("saved", lastModificationTime);
         }
     }
 

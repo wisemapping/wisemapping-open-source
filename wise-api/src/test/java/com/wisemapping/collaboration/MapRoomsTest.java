@@ -36,6 +36,7 @@ import java.util.Set;
 import java.util.concurrent.Callable;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
+import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -77,7 +78,9 @@ class MapRoomsTest {
         final Presence presence = join("ana-2", ANA, true);
         assertEquals(1, presence.people().size());
 
-        rooms.leave(MAP, "ana-1", true);
+        final Optional<Cursor> cursor = rooms.leave(MAP, "ana-1", true);
+        assertTrue(cursor.isPresent(), "The cursor of the closed tab is taken off the map");
+        assertNull(cursor.get().x());
         assertTrue(rooms.takeSeatToSave(MAP, ANA, "Ana"));
         assertFalse(rooms.takeSeatToSave(MAP, BRUNO, "Bruno"));
         assertEquals(SeatState.HELD, join("bruno", BRUNO, true).seat());

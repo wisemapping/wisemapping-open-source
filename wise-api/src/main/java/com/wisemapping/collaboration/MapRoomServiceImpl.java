@@ -18,6 +18,7 @@
 
 package com.wisemapping.collaboration;
 
+import com.wisemapping.collaboration.RoomMessages.Cursor;
 import com.wisemapping.collaboration.RoomMessages.CursorPosition;
 import com.wisemapping.collaboration.RoomMessages.Joined;
 import com.wisemapping.collaboration.RoomMessages.Saved;
@@ -111,13 +112,13 @@ public class MapRoomServiceImpl implements MapRoomService {
 
     @Override
     public void leave(int mapId, @NotNull String sessionId) {
-        rooms.leave(mapId, sessionId, true);
+        leave(mapId, sessionId, true);
         announceChanges();
     }
 
     @Override
     public void disconnected(@NotNull String sessionId) {
-        rooms.roomsOf(sessionId).forEach(mapId -> rooms.leave(mapId, sessionId, false));
+        rooms.roomsOf(sessionId).forEach(mapId -> leave(mapId, sessionId, false));
         announceChanges();
     }
 
@@ -134,8 +135,7 @@ public class MapRoomServiceImpl implements MapRoomService {
 
     @Override
     public void moveCursor(int mapId, @NotNull String sessionId, @NotNull CursorPosition position) {
-        rooms.moveCursor(mapId, sessionId, position)
-                .ifPresent(cursor -> messagingTemplate.convertAndSend(topicOf(mapId) + "/cursors", cursor));
+        rooms.moveCursor(mapId, sessionId, position).ifPresent(cursor -> showCursor(mapId, cursor));
     }
 
     @Override
@@ -149,7 +149,7 @@ public class MapRoomServiceImpl implements MapRoomService {
 
     @Override
     public void announceSaved(int mapId) {
-        messagingTemplate.convertAndSend(topicOf(mapId), new Saved());
+        messagingTemplate.convertAndSend(topicOf(mapId), new Saved(mindmapService.findLastModificationTime(mapId)));
     }
 
     /**
@@ -175,6 +175,14 @@ public class MapRoomServiceImpl implements MapRoomService {
             }
         }
         announceChanges();
+    }
+
+    private void leave(int mapId, @NotNull String sessionId, boolean closed) {
+        rooms.leave(mapId, sessionId, closed).ifPresent(cursor -> showCursor(mapId, cursor));
+    }
+
+    private void showCursor(int mapId, @NotNull Cursor cursor) {
+        messagingTemplate.convertAndSend(topicOf(mapId) + "/cursors", cursor);
     }
 
     private void announceChanges() {

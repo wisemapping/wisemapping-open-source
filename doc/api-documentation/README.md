@@ -137,7 +137,7 @@ The people who have a map open share a room over STOMP on the WebSocket `/api/ws
 
 | Frame | Destination | Purpose |
 |-------|-------------|---------|
-| SUBSCRIBE | `/topic/maps/{id}` | `presence` (who is there, who edits) and `saved` events |
+| SUBSCRIBE | `/topic/maps/{id}` | `presence` (who is there, who edits) and `saved` events, with the new `lastModificationTime` |
 | SUBSCRIBE | `/topic/maps/{id}/cursors` | Cursor positions, in map coordinates |
 | SUBSCRIBE | `/app/maps/{id}/room` | Join. Replies once with the caller's ids, the presence and the map's `lastModificationTime`. Subscribe to the two topics first, so that nothing is missed |
 | SEND | `/app/maps/{id}/cursor` | The caller's cursor: `{"x": 10, "y": 20}`, or nulls when it is off the map |
