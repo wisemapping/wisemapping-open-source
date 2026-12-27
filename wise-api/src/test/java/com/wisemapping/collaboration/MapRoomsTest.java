@@ -18,6 +18,7 @@
 
 package com.wisemapping.collaboration;
 
+import com.wisemapping.collaboration.RoomMessages.Activity;
 import com.wisemapping.collaboration.RoomMessages.Cursor;
 import com.wisemapping.collaboration.RoomMessages.CursorPosition;
 import com.wisemapping.collaboration.RoomMessages.Person;
@@ -220,6 +221,40 @@ class MapRoomsTest {
             }
             assertEquals(1, winners);
         }
+    }
+
+    @Test
+    void onlyTheEditorShowsActionsAndActivity() {
+        join("ana", ANA, true);
+        join("bruno", BRUNO, true);
+        join("carla", CARLA, false);
+        final Activity typing = new Activity(List.of(1), 1, "Text");
+        for (final String other : List.of("bruno", "carla", "stranger")) {
+            assertFalse(rooms.admitAction(MAP, other), other);
+            assertTrue(rooms.showActivity(MAP, other, typing).isEmpty(), other);
+        }
+        assertTrue(rooms.admitAction(MAP, "ana"));
+        assertEquals("Text", rooms.showActivity(MAP, "ana", typing).orElseThrow().text());
+
+        rooms.updatePermission(MAP, ANA, false);
+        assertFalse(rooms.admitAction(MAP, "ana"));
+        assertTrue(rooms.showActivity(MAP, "ana", typing).isEmpty());
+    }
+
+    @Test
+    void actionsAndActivityDoNotFloodTheRoom() {
+        join("ana", ANA, true);
+        final Activity typing = new Activity(null, 1, "Text");
+        for (int i = 0; i < 100; i++) {
+            rooms.admitAction(MAP, "ana");
+            rooms.showActivity(MAP, "ana", typing);
+        }
+        assertFalse(rooms.admitAction(MAP, "ana"));
+        assertTrue(rooms.showActivity(MAP, "ana", typing).isEmpty());
+        assertTrue(rooms.showActivity(MAP, "ana", new Activity(null, null, null)).isPresent(),
+                "The end of the typing always works");
+        clock.advance(Duration.ofSeconds(1));
+        assertTrue(rooms.admitAction(MAP, "ana"));
     }
 
     @Test

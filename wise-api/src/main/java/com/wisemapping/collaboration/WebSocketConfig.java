@@ -47,8 +47,11 @@ public class WebSocketConfig implements WebSocketMessageBrokerConfigurer {
     public static final String ENDPOINT = "/api/ws";
 
     private static final long HEARTBEAT_MS = 10_000;
-    /** The largest message a browser sends is a CONNECT with its token, under 4 KB. */
-    private static final int MAX_MESSAGE_BYTES = 8 * 1024;
+    /**
+     * The largest message a browser sends is an action. A larger one closes the connection, so browsers leave
+     * the actions over 12 KB to the save.
+     */
+    private static final int MAX_MESSAGE_BYTES = 16 * 1024;
 
     @Value("${app.security.corsAllowedOrigins:}")
     private String corsAllowedOrigins;

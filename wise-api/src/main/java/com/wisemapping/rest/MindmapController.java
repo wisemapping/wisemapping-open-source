@@ -18,6 +18,7 @@
 
 package com.wisemapping.rest;
 
+import com.wisemapping.collaboration.ActionMark;
 import com.wisemapping.collaboration.MapRoomService;
 import com.wisemapping.exceptions.*;
 import com.wisemapping.model.*;
@@ -237,6 +238,7 @@ public class MindmapController {
     public void updateDocument(@RequestBody RestMindmap restMindmap, @PathVariable int id,
             @RequestParam(required = false) boolean minor,
             @RequestHeader(name = MapVersion.HEADER, required = false) @Nullable String editedVersion,
+            @RequestHeader(name = ActionMark.HEADER, required = false) @Nullable String action,
             @RequestParam(required = false) @Nullable String base,
             @NotNull HttpServletResponse response) throws WiseMappingException, IOException {
 
@@ -272,8 +274,9 @@ public class MindmapController {
 
         // Update map ...
         saveMindmapDocument(minor, mindmap, user);
-        response.setHeader(MapVersion.HEADER, MapVersion.of(mindmap.getUnzipXml()));
-        mapRoomService.announceSaved(id);
+        final String savedVersion = MapVersion.of(mindmap.getUnzipXml());
+        response.setHeader(MapVersion.HEADER, savedVersion);
+        mapRoomService.announceSaved(id, action, savedVersion);
     }
 
     @PreAuthorize("isAuthenticated() and hasRole('ROLE_USER')")
@@ -299,7 +302,7 @@ public class MindmapController {
             mindmap.setLastEditor(user);
             mindmapService.revertChange(mindmap, Integer.parseInt(hid));
         }
-        mapRoomService.announceSaved(id);
+        mapRoomService.announceSaved(id, null, null);
     }
 
     @PreAuthorize("permitAll()")
@@ -367,7 +370,7 @@ public class MindmapController {
         htmlContentValidator.validateHtmlContent(mindmap);
 
         saveMindmapDocument(false, mindmap, user);
-        mapRoomService.announceSaved(id);
+        mapRoomService.announceSaved(id, null, null);
     }
 
     @PreAuthorize("isAuthenticated() and hasRole('ROLE_USER')")
@@ -438,7 +441,7 @@ public class MindmapController {
         // Update map ...
         saveMindmapDocument(minor, mindmap, user);
         if (contentChanged) {
-            mapRoomService.announceSaved(id);
+            mapRoomService.announceSaved(id, null, null);
         }
     }
 

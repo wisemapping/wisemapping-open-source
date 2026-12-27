@@ -156,6 +156,41 @@ class MapRoomIntegrationTest {
     }
 
     @Test
+    void theRoomSeesWhatTheEditorDoesBeforeItIsSaved() throws Exception {
+        share(bruno, "editor");
+        final Browser anaTab = open(ana);
+        final Browser brunoTab = open(bruno);
+        assertTrue(brunoTab.joined.contains("\"liveActions\":true"), brunoTab.joined);
+        for (final Browser tab : List.of(anaTab, brunoTab)) {
+            tab.subscribe("/topic/maps/" + mapId + "/actions");
+            tab.subscribe("/topic/maps/" + mapId + "/activity");
+        }
+
+        anaTab.send("activity", "{\"topics\":[3],\"editing\":3,\"text\":\"Draf\"}");
+        final String activity = brunoTab.await(m -> m.contains("\"editing\":3"));
+        assertTrue(activity.contains("\"text\":\"Draf\"") && activity.contains("\"personId\""), activity);
+
+        anaTab.send("action", "{\"copy\":\"c-1\",\"number\":7,\"base\":\"v1\",\"savedNumber\":6,\"action\":{\"name\":\"text\",\"ids\":[3]}}");
+        final String action = brunoTab.await(m -> m.contains("\"copy\":\"c-1\""));
+        assertTrue(action.contains("\"number\":7") && action.contains("\"savedNumber\":6") && action.contains("\"base\":\"v1\"") && action.contains("\"ids\":[3]"), action);
+
+        // Nobody else is listened to, nor an action that is not one.
+        brunoTab.send("action", "{\"copy\":\"forged\",\"number\":8,\"action\":{}}");
+        brunoTab.send("activity", "{\"topics\":[1],\"editing\":1,\"text\":\"forged\"}");
+        anaTab.send("action", "{\"copy\":\"forged <b>\",\"number\":8,\"action\":{}}");
+
+        final HttpHeaders headers = new HttpHeaders();
+        headers.set(ActionMark.HEADER, "c-1:7");
+        assertEquals(HttpStatus.NO_CONTENT, save(ana, "Saved", "", headers).getStatusCode());
+        final String saved = brunoTab.await(m -> m.contains("\"action\":\"c-1:7\""));
+        assertTrue(saved.contains("\"type\":\"saved\"") && saved.contains("\"version\":\"" + versionOf(ana) + "\""), saved);
+        headers.set(ActionMark.HEADER, "forged");
+        assertEquals(HttpStatus.NO_CONTENT, save(ana, "Again", "", headers).getStatusCode());
+        brunoTab.await(m -> m.contains("\"type\":\"saved\"") && m.contains("\"action\":null"));
+        assertTrue(brunoTab.seen.stream().noneMatch(m -> m.contains("forged")), brunoTab.seen.toString());
+    }
+
+    @Test
     void aViewerCanNotEditEvenAloneOnTheMap() throws Exception {
         share(bruno, "viewer");
         final Browser brunoTab = open(bruno);
@@ -285,11 +320,12 @@ class MapRoomIntegrationTest {
         assertEquals(HttpStatus.NO_CONTENT, published.getStatusCode(), published.getBody());
         assertTrue(connect(bruno, "/app/maps/" + mapId + "/room").closed.await(5, TimeUnit.SECONDS));
         assertTrue(connect(bruno, "/topic/maps/" + mapId).closed.await(5, TimeUnit.SECONDS));
+        assertTrue(connect(bruno, "/topic/maps/" + mapId + "/actions").closed.await(5, TimeUnit.SECONDS));
         assertEquals(HttpStatus.FORBIDDEN, save(bruno));
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"/topic/maps/*", "/topic/**", "/topic/maps/*/cursors", "/queue/a", "/user/topic/maps"})
+    @ValueSource(strings = {"/topic/maps/*", "/topic/**", "/topic/maps/*/actions", "/topic/maps/*/cursors", "/queue/a", "/user/topic/maps"})
     void otherSubscriptionsAreRefused(String destination) throws Exception {
         assertTrue(connect(ana, destination).closed.await(5, TimeUnit.SECONDS));
     }
