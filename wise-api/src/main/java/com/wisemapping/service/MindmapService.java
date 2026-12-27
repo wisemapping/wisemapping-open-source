@@ -25,6 +25,7 @@ import org.jetbrains.annotations.Nullable;
 import jakarta.validation.constraints.NotNull;
 import java.io.IOException;
 import java.util.List;
+import java.util.Optional;
 
 public interface MindmapService {
 
@@ -63,13 +64,19 @@ public interface MindmapService {
 
     boolean isMindmapPublic(int mapId);
 
+    /**
+     * What the account may do on a map shared with it, read from the database. Empty when the map does
+     * not exist or is not shared with the account: unlike {@link #hasPermissions}, a public map does not
+     * make everybody a member, nor does being the administrator.
+     */
+    @NotNull
+    Optional<MapMembership> findMembership(int accountId, int mapId);
+
     void revertChange(@NotNull Mindmap map, int historyId) throws WiseMappingException, IOException;
 
     MindMapHistory findMindmapHistory(int id, int hid) throws WiseMappingException;
 
     void updateCollaboration(@NotNull Collaborator collaborator, @NotNull Collaboration collaboration) throws WiseMappingException;
-
-    LockManager getLockManager();
 
     boolean isAdmin(@Nullable Account user);
 

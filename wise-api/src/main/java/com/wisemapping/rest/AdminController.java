@@ -669,10 +669,6 @@ public class AdminController {
         if (delegated.isPublic() != existingMap.isPublic()) {
             existingMap.setPublic(delegated.isPublic());
         }
-        // Lock functionality not implemented yet in Mindmap model
-        // if (delegated.isLocked() != existingMap.isLocked()) {
-        //     existingMap.setLocked(delegated.isLocked());
-        // }
 
         mindmapService.updateMindmap(existingMap, true);
         return new RestMap(existingMap);

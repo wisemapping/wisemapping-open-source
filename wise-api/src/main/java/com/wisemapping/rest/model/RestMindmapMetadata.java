@@ -37,9 +37,7 @@ import java.util.Calendar;
 @JsonIgnoreProperties(ignoreUnknown = true)
 public class RestMindmapMetadata {
     private String jsonProps;
-    private boolean locked;
     private String title;
-    private String isLockedBy;
 
     private String creatorFullName;
     private String role;
@@ -58,40 +56,33 @@ public class RestMindmapMetadata {
     public RestMindmapMetadata() {
     }
 
-    private RestMindmapMetadata(String title, String jsonProps, String creatorFullName, boolean locked, String isLockedBy, String role) {
+    private RestMindmapMetadata(String title, String jsonProps, String creatorFullName, String role) {
         this.jsonProps = jsonProps;
         this.title = title;
-        this.locked = locked;
-        this.isLockedBy = isLockedBy;
         this.creatorFullName = creatorFullName;
         this.role = role;
     }
 
-    public static RestMindmapMetadata create(Mindmap mindmap, Collaborator collaborator, String jsonProps,
-                                             boolean locked, String isLockedBy) {
-        return new RestMindmapMetadata(mindmap, collaborator, jsonProps, locked, isLockedBy);
+    public static RestMindmapMetadata create(Mindmap mindmap, Collaborator collaborator, String jsonProps) {
+        return new RestMindmapMetadata(mindmap, collaborator, jsonProps);
     }
 
-    public static RestMindmapMetadata createPrivate(Mindmap mindmap, Collaborator collaborator, String jsonProps,
-                                             boolean locked, String isLockedBy) {
-        return new RestMindmapMetadata(mindmap, collaborator, jsonProps, locked, isLockedBy);
+    public static RestMindmapMetadata createPrivate(Mindmap mindmap, Collaborator collaborator, String jsonProps) {
+        return new RestMindmapMetadata(mindmap, collaborator, jsonProps);
     }
 
-    public static RestMindmapMetadata createPublic(Mindmap mindmap, String jsonProps,
-                                                      boolean locked, String isLockedBy) {
+    public static RestMindmapMetadata createPublic(Mindmap mindmap, String jsonProps) {
         if (!mindmap.isPublic()) {
             throw new IllegalStateException("createPublic can only be called for public maps. Map with id " + mindmap.getId() + " is not public.");
         }
-        return new RestMindmapMetadata(mindmap, null, jsonProps, locked, isLockedBy);
+        return new RestMindmapMetadata(mindmap, null, jsonProps);
     }
 
-    private RestMindmapMetadata(Mindmap mindmap, Collaborator collaborator, String jsonProps, boolean locked, String isLockedBy) {
+    private RestMindmapMetadata(Mindmap mindmap, Collaborator collaborator, String jsonProps) {
         this(
                 mindmap.getTitle(),
                 jsonProps,
                 mindmap.getCreator() != null ? mindmap.getCreator().getFullName() : null,
-                locked,
-                isLockedBy,
                 resolveRole(mindmap, collaborator)
         );
 
@@ -130,29 +121,12 @@ public class RestMindmapMetadata {
         this.jsonProps = jsonProps;
     }
 
-    @JsonProperty("locked")
-    public boolean isLocked() {
-        return locked;
-    }
-
-    public void setLocked(boolean locked) {
-        this.locked = locked;
-    }
-
     public String getTitle() {
         return title;
     }
 
     public void setTitle(String title) {
         this.title = title;
-    }
-
-    public String getIsLockedBy() {
-        return isLockedBy;
-    }
-
-    public void setIsLockedBy(String isLockedBy) {
-        this.isLockedBy = isLockedBy;
     }
 
     public String getCreatorFullName() {

@@ -59,6 +59,7 @@ Layered Spring Boot app. Entry point: `com.wisemapping.Application`.
 - **`dao/`** — Repositories.
 - **`mindmap/`** — Mind-map XML domain (parsing/serializing the on-disk format, validated against `mindmap.xsd`).
 - **`scheduler/`** — `@Scheduled` jobs (history purge, inactive-user/inactive-map cleanup, spam batch).
+- **`collaboration/`** — The live room of each map: who is there, who edits, their cursors. STOMP over `/api/ws` (`WebSocketConfig`), with the JWT checked in the `CONNECT` frame and every destination checked by `StompSecurityInterceptor`. `MapRooms` holds the rules, in memory (single API instance). One account edits at a time: it takes the *seat*, which only restricts and never grants. Every endpoint that writes map content must check the EDITOR permission and then `takeSeatToSave`, and call `announceSaved` once saved (see `MindmapController`).
 - **`filter/`** — Servlet filters; `MindmapFilter` in `rest/` handles per-request map context for permission advice.
 - **`listener/`**, **`metrics/`** — JPA event listeners and Micrometer metrics; OTLP + Prometheus exporters are wired in `pom.xml`.
 - **`config/`** — `AppConfig` (top-level beans), `GlobalExceptionHandler` (consistent JSON error responses), `LdapProperties`.

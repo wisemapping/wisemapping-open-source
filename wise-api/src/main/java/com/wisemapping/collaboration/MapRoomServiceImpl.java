@@ -1,0 +1,183 @@
+/*
+ *    Copyright [2007-2025] [wisemapping]
+ *
+ *   Licensed under WiseMapping Public License, Version 1.0 (the "License").
+ *   It is basically the Apache License, Version 2.0 (the "License") plus the
+ *   "powered by wisemapping" text requirement on every single page;
+ *   you may not use this file except in compliance with the License.
+ *   You may obtain a copy of the license at
+ *
+ *       https://github.com/wisemapping/wisemapping-open-source/blob/main/LICENSE.md
+ *
+ *   Unless required by applicable law or agreed to in writing, software
+ *   distributed under the License is distributed on an "AS IS" BASIS,
+ *   WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ *   See the License for the specific language governing permissions and
+ *   limitations under the License.
+ */
+
+package com.wisemapping.collaboration;
+
+import com.wisemapping.collaboration.RoomMessages.CursorPosition;
+import com.wisemapping.collaboration.RoomMessages.Joined;
+import com.wisemapping.collaboration.RoomMessages.Saved;
+import com.wisemapping.exceptions.AccessDeniedSecurityException;
+import com.wisemapping.exceptions.MapBeingEditedException;
+import com.wisemapping.model.Account;
+import com.wisemapping.service.CollaboratorsChangedEvent;
+import com.wisemapping.service.MapMembership;
+import com.wisemapping.service.MindmapService;
+import jakarta.annotation.PostConstruct;
+import jakarta.annotation.PreDestroy;
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.messaging.simp.SimpMessagingTemplate;
+import org.springframework.scheduling.TaskScheduler;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.event.TransactionalEventListener;
+
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.Optional;
+import java.util.concurrent.ScheduledFuture;
+
+@Service("mapRoomService")
+public class MapRoomServiceImpl implements MapRoomService {
+    private static final Logger logger = LoggerFactory.getLogger(MapRoomServiceImpl.class);
+    private static final Duration EXPIRATION_PERIOD = Duration.ofSeconds(2);
+    private static final Duration PERMISSIONS_DELAY = Duration.ofMillis(300);
+
+    @Autowired
+    @Qualifier("mindmapService")
+    private MindmapService mindmapService;
+
+    @Autowired
+    private SimpMessagingTemplate messagingTemplate;
+
+    @Autowired
+    private StompConnections connections;
+
+    // The broker's own scheduler: the one of the @Scheduled jobs may be busy for hours.
+    @Autowired
+    @Qualifier("messageBrokerTaskScheduler")
+    private TaskScheduler taskScheduler;
+
+    private final MapRooms rooms = new MapRooms(Clock.systemUTC());
+
+    @Nullable
+    private ScheduledFuture<?> expiration;
+
+    @PostConstruct
+    void start() {
+        expiration = taskScheduler.scheduleWithFixedDelay(() -> {
+            rooms.expire();
+            announceChanges();
+        }, EXPIRATION_PERIOD);
+    }
+
+    @PreDestroy
+    void stop() {
+        if (expiration != null) {
+            expiration.cancel(false);
+        }
+    }
+
+    static String topicOf(int mapId) {
+        return "/topic/maps/" + mapId;
+    }
+
+    @Override
+    @NotNull
+    public Joined join(int mapId, @NotNull String sessionId, @NotNull Account account)
+            throws AccessDeniedSecurityException {
+        final MapMembership membership = mindmapService.findMembership(account.getId(), mapId)
+                .orElseThrow(() -> new AccessDeniedSecurityException(mapId, account));
+        final MapRooms.Entrance entrance = rooms.join(mapId, sessionId, account.getId(), account.getFullName(),
+                membership.canEdit());
+        announceChanges();
+
+        // Read again now that the seat is taken: the previous editor may have saved in between, and
+        // whoever edits next must start from that version.
+        final String lastModificationTime = mindmapService.findMembership(account.getId(), mapId)
+                .map(MapMembership::lastModificationTime)
+                .orElse(null);
+        return new Joined(entrance.personId(), entrance.cursorId(), entrance.presence(), lastModificationTime);
+    }
+
+    @Override
+    public void leave(int mapId, @NotNull String sessionId) {
+        rooms.leave(mapId, sessionId, true);
+        announceChanges();
+    }
+
+    @Override
+    public void disconnected(@NotNull String sessionId) {
+        rooms.roomsOf(sessionId).forEach(mapId -> rooms.leave(mapId, sessionId, false));
+        announceChanges();
+    }
+
+    @Override
+    public void claim(int mapId, @NotNull String sessionId, @NotNull Account account) {
+        final boolean canEdit = mindmapService.findMembership(account.getId(), mapId)
+                .map(MapMembership::canEdit)
+                .orElse(false);
+        if (!rooms.claim(mapId, sessionId, canEdit)) {
+            logger.debug("Seat of map {} not given to account {} (can edit: {})", mapId, account.getId(), canEdit);
+        }
+        announceChanges();
+    }
+
+    @Override
+    public void moveCursor(int mapId, @NotNull String sessionId, @NotNull CursorPosition position) {
+        rooms.moveCursor(mapId, sessionId, position)
+                .ifPresent(cursor -> messagingTemplate.convertAndSend(topicOf(mapId) + "/cursors", cursor));
+    }
+
+    @Override
+    public void takeSeatToSave(int mapId, @NotNull Account account) throws MapBeingEditedException {
+        final boolean taken = rooms.takeSeatToSave(mapId, account.getId(), account.getFullName());
+        announceChanges();
+        if (!taken) {
+            throw new MapBeingEditedException(mapId, account);
+        }
+    }
+
+    @Override
+    public void announceSaved(int mapId) {
+        messagingTemplate.convertAndSend(topicOf(mapId), new Saved());
+    }
+
+    /**
+     * A little later, on another thread: changing the role of a collaborator removes it and adds it
+     * again, and its database session still has the map as it was. Until then nothing can be saved
+     * without permission: every save checks it.
+     */
+    @TransactionalEventListener(fallbackExecution = true)
+    void collaboratorsChanged(@NotNull CollaboratorsChangedEvent event) {
+        taskScheduler.schedule(() -> updatePermissions(event.mapId()), Instant.now().plus(PERMISSIONS_DELAY));
+    }
+
+    /** Whoever can not edit the map any more loses the seat, and whoever has no access leaves the room. */
+    private void updatePermissions(int mapId) {
+        for (final int accountId : rooms.accountsIn(mapId)) {
+            final Optional<MapMembership> membership = mindmapService.findMembership(accountId, mapId);
+            if (membership.isPresent()) {
+                rooms.updatePermission(mapId, accountId, membership.get().canEdit());
+            } else {
+                // Leaving the room is not enough: the connection would still get what its topics send.
+                rooms.expel(mapId, accountId)
+                        .forEach(sessionId -> connections.close(sessionId, "The map is not shared with you any more"));
+            }
+        }
+        announceChanges();
+    }
+
+    private void announceChanges() {
+        rooms.takeChanges().forEach((mapId, presence) -> messagingTemplate.convertAndSend(topicOf(mapId), presence));
+    }
+}
