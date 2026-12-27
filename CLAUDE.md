@@ -175,5 +175,6 @@ To ensure cross-platform consistency and resolve encoding/case-sensitivity issue
 ## Documentation pointers
 
 - `doc/api-documentation/` — REST API reference + backend specifics (telemetry, OpenAPI).
+- `doc/concurrent-editing.md` — concurrent editing (rooms, STOMP, live saving): progress, rules agreed and next steps. Update it when a step ships or a decision changes.
 - `doc/oidc/README.md` — generic OpenID Connect login (Keycloak, Authentik, Okta...).
 - `doc/ldap/README.md` — LDAP setup. The `app.security.ldap` block in `application.yml` is heavily commented and is the source of truth.

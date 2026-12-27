@@ -69,7 +69,7 @@ All notable changes to the Wisemapping Frontend project are documented in this f
 - **Footer Refresh**: Updated the footer layout for better readability and consistent placement across pages
 - **Registration Layout**: Refreshed the registration page layout for a cleaner first-time signup experience
 - **SEO & Social Sharing Metadata**: Added `robots`, Open Graph and Twitter Card meta tags so shared WiseMapping links render rich previews on social platforms
-- **Live Collaboration on a Map**: The top bar shows an avatar for each person on the map, with a pencil on the one editing, and a short label when somebody joins or leaves. Everyone's cursor moves on the map with the same avatar and colour; pointing at an avatar highlights its cursor and clicking it centres the map there. Viewers get the editor's changes after each save, updating only the topics that changed, and can start editing once the editor leaves
+- **Live Collaboration on a Map**: The top bar shows an avatar for each person on the map, with a pencil on the one editing, and a short label when somebody joins or leaves. Everyone's cursor moves on the map with the same avatar and colour; pointing at an avatar highlights its cursor and clicking it centres the map there. While somebody else is on the map, each change is saved as soon as it is done and the viewers get it a moment later, updating only the topics that changed; they can start editing once the editor leaves
 - **Autosave While Typing**: Changes are saved at least every 30 seconds during continuous editing. Autosave used to wait for a 15-second pause, which might never come
 
 #### Bug Fixes
