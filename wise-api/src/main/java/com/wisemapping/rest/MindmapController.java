@@ -236,9 +236,13 @@ public class MindmapController {
     @PreAuthorize("isAuthenticated() and hasRole('ROLE_USER')")
     public void updateDocument(@RequestBody RestMindmap restMindmap, @PathVariable int id,
             @RequestParam(required = false) boolean minor,
+            @RequestHeader(name = MapVersion.HEADER, required = false) @Nullable String editedVersion,
             @RequestParam(required = false) @Nullable String base,
             @NotNull HttpServletResponse response) throws WiseMappingException, IOException {
 
+        // In a header, the address is always the same, and a browser on another origin asks for permission
+        // (a CORS preflight) once and not before each save. The first editors sent it as a parameter.
+        final String version = editedVersion != null ? editedVersion : base;
         final Account user = Utils.getUser(true);
         saveLimiter.check(user.getId());
         final Mindmap mindmap = findMindmapById(id);
@@ -251,9 +255,9 @@ public class MindmapController {
 
         // Both before taking the seat, which a refused save must not keep from the rest, and after it,
         // when nobody else can save any more.
-        checkIsLastVersion(id, base, user);
+        checkIsLastVersion(id, version, user);
         checkCanSaveContent(mindmap, user);
-        checkIsLastVersion(id, base, user);
+        checkIsLastVersion(id, version, user);
 
         // Update collaboration properties ...
         final CollaborationProperties collaborationProperties = mindmap.findCollaborationProperties(user);

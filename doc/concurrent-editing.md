@@ -18,7 +18,7 @@ protocol is in [the API documentation](api-documentation/README.md#live-room-of-
 - **Handover.** When the editor leaves and only one of the others may edit, that person becomes the editor and is
   told so. When several may, they see "Start editing", and the first click wins.
 - **Live changes.** With two or more people on the map, a change is saved when it is done and appears on the
-  other screens a moment later (about 0.3 s on a local machine). Alone, autosave works as before, after 15 s
+  other screens a moment later (about 0.8 s with 0.18 s of network round trip to the API). Alone, autosave works as before, after 15 s
   without changes and at most 30 s.
 - **Presence.** The top bar shows an avatar per person, with a pencil on the editor, and says who joins or leaves.
 - **Cursors.** Each person's pointer moves on the map in the colour of their avatar. A click on an avatar goes to it.
@@ -58,7 +58,8 @@ connection people fall behind by one version, not by a growing queue.
 
 **Nobody overwrites what they have not seen.** Each content of a map has a version (a hash of it). The API gives it
 with the map and with each save, and the editor sends back the one it started from. If somebody else has saved
-since, the save is refused with a 409 and the editor keeps the unsaved copy on screen. Between the tabs of one
+since, the save is refused with a 409 and the editor keeps the unsaved copy on screen. The version goes in a header:
+in the address, a browser would ask an API on another origin for permission before every save, one more round trip. Between the tabs of one
 person the last save wins.
 
 **Viewers do not reload.** The new version is compared with the map on screen and only the differences are
