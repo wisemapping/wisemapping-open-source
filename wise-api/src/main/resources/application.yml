@@ -198,8 +198,9 @@ logging:
 resilience4j:
   ratelimiter:
     instances:
+      # Saves of maps, for each account. A map shared with others is saved about once a second.
       mindmapUpdateLimiter:
-        limitForPeriod: 30
+        limitForPeriod: 10
         limitRefreshPeriod: 1s
         timeoutDuration: 0
       mindmapCreateLimiter:
@@ -381,6 +382,12 @@ app:
 
 # Behind reverse proxy configuration
 server:
+  # Only the maps: viewers download one after each save, and their XML shrinks about six times.
+  # Not JSON: the nginx of the Docker image rewrites URLs inside /app/config, which it can not do
+  # on a compressed response.
+  compression:
+    enabled: true
+    mime-types: application/xml
   tomcat:
     remoteip:
       remote-ip-header: x-forwarded-for

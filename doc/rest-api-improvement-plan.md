@@ -275,6 +275,10 @@ preserved by deliberately not adopting RFC-7807 `ProblemDetail` — and
 
 ### F2 — the admin "Locked" filter is dead on both sides, and the mock hides it
 
+**Done.** Map locks are gone from the API, replaced by the live room of each map
+(`com.wisemapping.collaboration`), and the frontend's Locked filter, column and
+field went with them. What follows is the finding as it was written.
+
 D1 is worse than the backend alone suggests:
 
 - `packages/webapp/src/components/admin-console/maps-page/` renders a **Locked**

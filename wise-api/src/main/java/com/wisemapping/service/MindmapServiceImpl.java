@@ -27,12 +27,12 @@ import org.jetbrains.annotations.Nullable;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.security.access.prepost.PostAuthorize;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
-import jakarta.annotation.PreDestroy;
 import java.io.UnsupportedEncodingException;
 import java.util.Calendar;
 import java.util.List;
@@ -51,11 +51,8 @@ public class MindmapServiceImpl
     private NotificationService notificationService;
     @Value("${app.admin.user}")
     private String adminUser;
-    final private LockManager lockManager;
-
-    public MindmapServiceImpl() {
-        this.lockManager = new LockManagerImpl(this);
-    }
+    @Autowired
+    private ApplicationEventPublisher eventPublisher;
 
     @Override
     public boolean hasPermissions(@Nullable Account user, int mapId, @NotNull CollaborationRole grantedRole) {
@@ -67,6 +64,24 @@ public class MindmapServiceImpl
     public boolean isMindmapPublic(int mapId) {
         final Mindmap map = mindmapManager.getMindmapById(mapId);
         return map != null && map.isPublic();
+    }
+
+    @Override
+    @NotNull
+    public Optional<MapMembership> findMembership(int accountId, int mapId) {
+        // Queried, not read from the collections of the map: in the request that changes the
+        // collaborators, the map may be loaded with the ones it had before.
+        final Collaboration collaboration = mindmapManager.findCollaboration(mapId, accountId);
+        if (collaboration == null) {
+            return Optional.empty();
+        }
+        return Optional.of(new MapMembership(collaboration.hasPermissions(CollaborationRole.EDITOR)));
+    }
+
+    @Override
+    @NotNull
+    public Optional<SavedVersion> findSavedVersion(int mapId) {
+        return mindmapManager.findSavedVersion(mapId);
     }
 
     @Override
@@ -174,6 +189,7 @@ public class MindmapServiceImpl
         // When you delete an object from hibernate you have to delete it from *all*
         // collections it exists in...
         mindMap.removedCollaboration(collaboration);
+        eventPublisher.publishEvent(new CollaboratorsChangedEvent(mindmap.getId()));
     }
 
     @Override
@@ -182,6 +198,7 @@ public class MindmapServiceImpl
         if (mindmap.getCreator().identityEquality(user)) {
             mindmapManager.removeHistoryByMindmapId(mindmap.getId());
             mindmapManager.removeMindmap(mindmap);
+            eventPublisher.publishEvent(new CollaboratorsChangedEvent(mindmap.getId()));
         } else {
             final Optional<Collaboration> collaboration = mindmap.findCollaboration(user);
             if (collaboration.isPresent()) {
@@ -195,6 +212,7 @@ public class MindmapServiceImpl
     public void removeMindmapAsAdmin(@NotNull Mindmap mindmap) {
         mindmapManager.removeHistoryByMindmapId(mindmap.getId());
         mindmapManager.removeMindmap(mindmap);
+        eventPublisher.publishEvent(new CollaboratorsChangedEvent(mindmap.getId()));
     }
 
     @Override
@@ -235,6 +253,7 @@ public class MindmapServiceImpl
         final boolean isNewCollaboration = (existingCollaboration == null);
         // Use DAO's find-or-create pattern to prevent constraint violations
         Collaboration collaboration = mindmapManager.findOrCreateCollaboration(mindmap, collaborator, role);
+        eventPublisher.publishEvent(new CollaboratorsChangedEvent(mindmap.getId()));
         // Send notification only for new collaborations
         if (isNewCollaboration) {
             final Account user = Utils.getUser();
@@ -309,24 +328,6 @@ public class MindmapServiceImpl
             throw new WiseMappingException("No enough permissions for this operation.");
         }
         mindmapManager.updateCollaboration(collaboration);
-    }
-
-    @Override
-    @NotNull
-    public LockManager getLockManager() {
-        return this.lockManager;
-    }
-
-    /**
-     * Cleanup method to properly shutdown the LockManager's scheduler when the
-     * service is destroyed.
-     * This prevents memory leaks from the scheduler thread.
-     */
-    @PreDestroy
-    public void destroy() {
-        if (lockManager instanceof LockManagerImpl) {
-            ((LockManagerImpl) lockManager).shutdown();
-        }
     }
 
     public void setMindmapManager(MindmapManager mindmapManager) {

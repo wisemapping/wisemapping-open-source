@@ -244,6 +244,20 @@ Place WiseMapping behind a reverse proxy (Traefik, Nginx, etc.) for SSL/HTTPS te
 
 - the original `Host` header (including port);
 - `X-Forwarded-Proto: https`. Without it, WiseMapping builds `http://` redirect URIs and OpenID Connect, Google and Facebook logins fail with a `redirect_uri` mismatch. Traefik and Caddy send it by default; with Nginx add `proxy_set_header X-Forwarded-Proto $scheme;`.
+- WebSocket connections to `/api/ws`, which show who else is on a map and their cursors. Traefik and Caddy forward them by default; with Nginx add:
+
+  ```nginx
+  location = /api/ws {
+    proxy_pass http://wisemapping:80;
+    proxy_http_version 1.1;
+    proxy_set_header Upgrade $http_upgrade;
+    proxy_set_header Connection "upgrade";
+    proxy_set_header Host $http_host;
+    proxy_set_header X-Forwarded-Proto $scheme;
+  }
+  ```
+
+  Without it maps still open and save, but nobody sees the others. Someone who opens a map that another person is editing finds out only when their save is refused.
 
 ## Troubleshooting
 

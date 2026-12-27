@@ -17,6 +17,7 @@
  */
 package com.wisemapping.config;
 
+import com.wisemapping.collaboration.WebSocketConfig;
 import com.wisemapping.filter.JwtAuthenticationFilter;
 import com.wisemapping.security.OAuth2AuthenticationSuccessHandler;
 import jakarta.servlet.http.HttpServletRequest;
@@ -136,6 +137,9 @@ public class AppConfig implements WebMvcConfigurer {
                         .requestMatchers("/api/restful/users/resetPasswordToken").permitAll()
                         .requestMatchers("/api/restful/users/activation").permitAll()
                         .requestMatchers("/api/restful/logout").permitAll()
+                        // Browsers can not send the token with a WebSocket handshake: it comes in the
+                        // first STOMP frame, which StompSecurityInterceptor checks.
+                        .requestMatchers(WebSocketConfig.ENDPOINT).permitAll()
                         .requestMatchers("/api/restful/admin/**").hasAnyRole("ADMIN")
                         .requestMatchers("/**").hasAnyRole("USER", "ADMIN")
                         .anyRequest().authenticated())

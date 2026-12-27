@@ -18,25 +18,10 @@
 
 package com.wisemapping.service;
 
-import com.wisemapping.exceptions.AccessDeniedSecurityException;
-import com.wisemapping.exceptions.LockException;
-import com.wisemapping.model.Mindmap;
-import com.wisemapping.model.Account;
-import org.jetbrains.annotations.NotNull;
-
-public interface LockManager {
-    boolean isLocked(@NotNull Mindmap mindmap);
-
-    LockInfo getLockInfo(@NotNull Mindmap mindmap);
-
-    void unlock(@NotNull Mindmap mindmap, @NotNull Account user) throws LockException, AccessDeniedSecurityException;
-
-    void unlockAll(@NotNull Account user) throws LockException, AccessDeniedSecurityException;
-
-    boolean isLockedBy(@NotNull Mindmap mindmap, @NotNull Account user);
-
-    long generateSession();
-
-    @NotNull
-    LockInfo lock(@NotNull Mindmap mindmap, @NotNull Account user) throws LockException, AccessDeniedSecurityException;
+/**
+ * An account's access to a map shared with it.
+ *
+ * @param canEdit whether its role on the map is owner or editor
+ */
+public record MapMembership(boolean canEdit) {
 }

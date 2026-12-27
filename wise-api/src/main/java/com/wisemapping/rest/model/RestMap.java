@@ -107,18 +107,6 @@ public class RestMap {
         return mindmap.isPublic();
     }
 
-    public boolean isLocked() {
-        // Mindmap model doesn't have lock functionality yet
-        // This would need to be implemented in the future
-        return false;
-    }
-
-    public String getLockedBy() {
-        // Mindmap model doesn't have lock functionality yet
-        // This would need to be implemented in the future
-        return null;
-    }
-
     public boolean isStarred() {
         // This would need to be determined by the current user's starred maps
         // For now, return false as we don't have user context here
@@ -134,12 +122,6 @@ public class RestMap {
     // Additional setters for testing and updates
     public void setPublic(boolean isPublic) {
         mindmap.setPublic(isPublic);
-    }
-
-    public void setLocked(boolean isLocked) {
-        // Mindmap model doesn't have lock functionality yet
-        // This would need to be implemented in the future
-        // No-op for now
     }
 
     public boolean isSpam() {

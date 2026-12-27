@@ -19,22 +19,21 @@ package com.wisemapping.util;
 
 import org.jetbrains.annotations.Nullable;
 
-import java.text.SimpleDateFormat;
+import java.time.Instant;
+import java.time.ZoneOffset;
+import java.time.format.DateTimeFormatter;
 import java.util.Date;
-import java.util.TimeZone;
 
 final public class TimeUtils
 {
-    private static final SimpleDateFormat sdf;
-    static {
-        sdf = new SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss");
-        sdf.setTimeZone(TimeZone.getTimeZone("UTC"));
-    }
+    // A DateTimeFormatter, not a SimpleDateFormat: it is shared by every request thread.
+    private static final DateTimeFormatter FORMATTER =
+            DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm:ss'Z'").withZone(ZoneOffset.UTC);
 
     public static String toISO8601(@Nullable Date date) {
         String result = "";
         if (date != null) {
-            result = sdf.format(date) + "Z";
+            result = FORMATTER.format(Instant.ofEpochMilli(date.getTime()));
         }
         return result;
     }

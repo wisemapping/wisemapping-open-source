@@ -17,6 +17,11 @@
  */
 package com.wisemapping.dao;
 
+import java.io.UncheckedIOException;
+import java.io.IOException;
+import com.wisemapping.util.ZipUtils;
+import com.wisemapping.service.SavedVersion;
+import com.wisemapping.service.MapVersion;
 import com.wisemapping.model.*;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.Query;
@@ -1068,6 +1073,23 @@ public class MindmapManagerImpl
         lastModQuery.setParameter("mindmapId", mindmapId);
         List<Calendar> results = lastModQuery.getResultList();
         return results.isEmpty() ? null : results.get(0);
+    }
+
+    @Override
+    @NotNull
+    public Optional<SavedVersion> findSavedVersion(int mindmapId) {
+        final TypedQuery<Object[]> query = entityManager.createQuery(
+                "SELECT x.zippedXml, e.id FROM com.wisemapping.model.Mindmap m " +
+                        "JOIN m.mindmapXml x LEFT JOIN m.lastEditor e WHERE m.id = :mindmapId",
+                Object[].class);
+        query.setParameter("mindmapId", mindmapId);
+        return query.getResultStream().findFirst().map(row -> {
+            try {
+                return new SavedVersion(MapVersion.of(ZipUtils.zipToBytes((byte[]) row[0])), (Integer) row[1]);
+            } catch (IOException e) {
+                throw new UncheckedIOException("The content of map " + mindmapId + " can not be read", e);
+            }
+        });
     }
 
     /**
