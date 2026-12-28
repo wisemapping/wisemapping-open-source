@@ -230,14 +230,14 @@ class MapRoomsTest {
         join("carla", CARLA, false);
         final Activity typing = new Activity(List.of(1), 1, "Text");
         for (final String other : List.of("bruno", "carla", "stranger")) {
-            assertTrue(rooms.admitAction(MAP, other).isEmpty(), other);
+            assertTrue(admitAction(other).isEmpty(), other);
             assertTrue(rooms.showActivity(MAP, other, typing).isEmpty(), other);
         }
-        assertTrue(rooms.admitAction(MAP, "ana").isPresent());
+        assertTrue(admitAction("ana").isPresent());
         assertEquals("Text", rooms.showActivity(MAP, "ana", typing).orElseThrow().text());
 
         rooms.updatePermission(MAP, ANA, false);
-        assertTrue(rooms.admitAction(MAP, "ana").isEmpty());
+        assertTrue(admitAction("ana").isEmpty());
         assertTrue(rooms.showActivity(MAP, "ana", typing).isEmpty());
     }
 
@@ -246,15 +246,15 @@ class MapRoomsTest {
         join("ana", ANA, true);
         final Activity typing = new Activity(null, 1, "Text");
         for (int i = 0; i < 300; i++) {
-            rooms.admitAction(MAP, "ana");
+            admitAction("ana");
             rooms.showActivity(MAP, "ana", typing);
         }
-        assertTrue(rooms.admitAction(MAP, "ana").isEmpty());
+        assertTrue(admitAction("ana").isEmpty());
         assertTrue(rooms.showActivity(MAP, "ana", typing).isEmpty());
         assertTrue(rooms.showActivity(MAP, "ana", new Activity(null, null, null)).isPresent(),
                 "The end of the typing always works");
         clock.advance(Duration.ofSeconds(1));
-        assertTrue(rooms.admitAction(MAP, "ana").isPresent());
+        assertTrue(admitAction("ana").isPresent());
     }
 
     @Test
@@ -291,15 +291,15 @@ class MapRoomsTest {
         assertTrue(presence.shared());
         assertEquals(List.of(2, 1, 1), presence.people().stream().map(Person::tabs).toList());
         for (final String tab : List.of("ana", "ana-2", "bruno")) {
-            assertTrue(rooms.admitAction(MAP, tab).isPresent(), tab);
+            assertTrue(admitAction(tab).isPresent(), tab);
         }
-        assertTrue(rooms.admitAction(MAP, "carla").isEmpty(), "A viewer never edits");
+        assertTrue(admitAction("carla").isEmpty(), "A viewer never edits");
         assertTrue(rooms.findEditor(MAP, "carla").isEmpty());
 
         assertFalse(rooms.takeSeatToSave(MAP, ANA, "Ana"), "Only the API saves it");
         assertFalse(rooms.claim(MAP, "bruno", true));
         assertEquals(Set.of("bruno"), rooms.updatePermission(MAP, BRUNO, false));
-        assertTrue(rooms.admitAction(MAP, "bruno").isEmpty());
+        assertTrue(admitAction("bruno").isEmpty());
 
         rooms.leave(MAP, "ana-2", true);
         rooms.leave(MAP, "bruno", true);
@@ -329,7 +329,7 @@ class MapRoomsTest {
         final Presence presence = join("ana", ANA, true);
         assertEquals(SeatState.HELD, presence.seat());
         assertNull(editor(presence), "The old page views the map");
-        assertTrue(rooms.admitAction(MAP, "ana").isEmpty());
+        assertTrue(admitAction("ana").isEmpty());
         assertTrue(rooms.wantsSharing(MAP));
     }
 
@@ -344,6 +344,33 @@ class MapRoomsTest {
         clock.advance(MapRooms.LEAVING_TIME);
         rooms.expire();
         assertEquals(0, rooms.size());
+    }
+
+    @Test
+    void askingForTopicsAndTheTextShownHaveALimit() {
+        join("ana", ANA, true);
+        int admitted = 0;
+        for (int i = 0; i < 200; i++) {
+            admitted += rooms.admitsLock(MAP, "ana") ? 1 : 0;
+        }
+        assertEquals(50, admitted);
+        assertFalse(rooms.admitsLock(MAP, "stranger"));
+
+        final Activity pasted = new Activity(null, 1, "x".repeat(MapRooms.MAX_SHOWN_TEXT * 3));
+        assertEquals(MapRooms.MAX_SHOWN_TEXT, rooms.showActivity(MAP, "ana", pasted).orElseThrow().text().length());
+    }
+
+    @Test
+    void theRoomsOfAnAccountAreThoseItIsInOrHasTheSeatOf() {
+        join("ana", ANA, true);
+        assertTrue(rooms.takeSeatToSave(2, ANA, "Ana"));
+        assertEquals(Set.of(MAP, 2), Set.copyOf(rooms.mapsOf(ANA)));
+        assertEquals(List.of(), rooms.mapsOf(BRUNO));
+    }
+
+    /** As the service does with each change. */
+    private Optional<MapRooms.Editor> admitAction(String tab) {
+        return rooms.findEditor(MAP, tab).filter(editor -> rooms.admitsAction(MAP, tab));
     }
 
     private Presence join(String tab, int account, boolean canEdit) {

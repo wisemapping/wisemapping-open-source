@@ -119,9 +119,59 @@ class HtmlContentValidatorTest {
         assertThrows(HtmlContentValidationException.class, () -> validator.validateHtmlContent(map), name);
     }
 
+    @org.junit.jupiter.params.ParameterizedTest(name = "blocks {0}")
+    @org.junit.jupiter.params.provider.CsvSource(delimiter = '|', quoteCharacter = '`', value = {
+            "script escaped in the text attribute | <note text='%3Cscript%3Ex()%3C/script%3E'/>",
+            "script escaped as UTF-16 | <note text='%u003Cscript%u003Ex()'/>",
+            "script written with references | <note>&lt;script&gt;x()&lt;/script&gt;</note>",
+            "event handler written with references | <note>&lt;p onclick='x()'&gt;a&lt;/p&gt;</note>",
+            "event handler in the text attribute | <note text='%3Cp%20onclick%3D%22x()%22%3E'/>",
+            "tag split between references and CDATA | <note>&lt;<![CDATA[script>x()]]></note>",
+            "script URL in the text attribute | <note text='%3Ca%20href%3D%22javascript%3Ax()%22%3Ea%3C/a%3E'/>",
+            "script URL with leading spaces | <note><![CDATA[<a href='  javascript:x()'>a</a>]]></note>",
+            "script URL without quotes | <note><![CDATA[<a href=javascript:x()>a</a>]]></note>",
+            "script URL after a > in another attribute | <note><![CDATA[<a title='a>b' href='jAvAscript:x()'>a</a>]]></note>",
+            "script URL in a style | <note><![CDATA[<p style='background:url(javascript:x())'>a</p>]]></note>",
+            "script URL in an unclosed tag | <note><![CDATA[<a href='javascript:x()']]></note>",
+            "vbscript URL | <note><![CDATA[<a href='vbscript:x()'>a</a>]]></note>",
+            "HTML in a data URL | <note><![CDATA[<a href='data:text/html,x'>a</a>]]></note>",
+            "script URL of a link | <link url='javascript:x()' urlType='url'/>",
+            "script URL of a link with a leading control character | <link url='&#9; javascript:x()'/>",
+            "hidden text written with references | <note>&lt;p style=&quot;display:none&quot;&gt;pills&lt;/p&gt;</note>"
+    })
+    void blocksWhatIsHiddenInTheWriting(String name, String content) {
+        final String xml = "<map name='m' version='tango'><topic central='true' text='a'>" + content + "</topic></map>";
+        assertEquals("SECURITY", assertThrows(HtmlContentValidationException.class,
+                () -> validator.validateMapXml(1, xml), name).getValidationType());
+    }
+
+    @Test
+    void blocksTheSameInADocumentThatCanNotBeRead() {
+        for (final String content : java.util.List.of("&lt;script&gt;x()", "%3Cscript%3Ex()", "java&#115;cript:x()")) {
+            final String broken = "<map><topic text='a'><note>" + content + "</note><broken></topic></map>";
+            assertThrows(HtmlContentValidationException.class, () -> validator.validateMapXml(1, broken), content);
+        }
+    }
+
+    @Test
+    void theLinksAreCountedInEachNote() {
+        final String link = "<a href='https://example.org'>a</a>";
+        final String nine = "<topic text='a'><note><![CDATA[" + link.repeat(9) + "]]></note></topic>";
+        final String map = "<map version='tango'><topic central='true' text='c'>%s</topic></map>";
+        assertDoesNotThrow(() -> validator.validateMapXml(1, String.format(map, nine.repeat(5))));
+        assertThrows(HtmlContentValidationException.class,
+                () -> validator.validateMapXml(1, String.format(map, nine + nine.replace("[CDATA[", "[CDATA[" + link))));
+    }
+
     @org.junit.jupiter.params.ParameterizedTest(name = "allows {0}")
     @org.junit.jupiter.params.provider.CsvSource(delimiter = '|', value = {
             "a topic about JavaScript | <topic central='true' text='Learn Java Script: basics'/>",
+            "a topic about JavaScript, with its colon | <topic central='true' text='JavaScript: basics'/>",
+            "a map about JavaScript | <topic central='true' text='a'><topic text='vbscript: and data:text/html'/></topic>",
+            "a note about JavaScript | <topic central='true' text='a'><note><![CDATA[<p>JavaScript: basics</p>]]></note></topic>",
+            "a plain note about JavaScript | <topic central='true' text='a'><note><![CDATA[JavaScript: basics]]></note></topic>",
+            "a link that names it | <topic central='true' text='a'><note><![CDATA[<a href='https://example.org/?q=javascript:x'>a</a>]]></note></topic>",
+            "an image | <topic central='true' text='a' image='80,43:https://example.org/a.png'/>",
             "a topic that discusses an img tag | <topic central='true' text='The &lt;img&gt; tag'/>",
             "text that looks like a handler outside a tag | <topic central='true' text='set online=true'/>",
             "a regular link in a note | <topic central='true' text='a'><note contentType='html'><![CDATA[<p>Read <a href='https://example.org' target='_blank'>online</a></p>]]></note></topic>",

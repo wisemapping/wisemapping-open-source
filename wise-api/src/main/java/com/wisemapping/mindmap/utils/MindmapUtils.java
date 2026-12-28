@@ -18,6 +18,7 @@
 
 package com.wisemapping.mindmap.utils;
 
+import com.wisemapping.mindmap.MapDocuments;
 import com.wisemapping.mindmap.model.MindmapData;
 import com.wisemapping.mindmap.model.Topic;
 import com.wisemapping.mindmap.model.MapModel;
@@ -32,8 +33,6 @@ import java.util.stream.Collectors;
  * This class provides common operations that can be performed on mindmaps.
  */
 public class MindmapUtils {
-    
-    private static final int MAX_SUPPORTED_NODES = 4000;
     
     /**
      * Validates the basic structure of mindmap XML content.
@@ -51,12 +50,8 @@ public class MindmapUtils {
             throw MindmapValidationException.invalidFormat(xmlContent);
         }
         
-        int numberOfTopics = xmlContent.split("<topic").length;
-        if (numberOfTopics == 0) {
-            throw MindmapValidationException.invalidFormat(xmlContent);
-        }
-        
-        if (numberOfTopics > MAX_SUPPORTED_NODES) {
+        final int numberOfTopics = MapDocuments.countTopics(xmlContent);
+        if (numberOfTopics > MapDocuments.MAX_TOPICS) {
             throw MindmapValidationException.tooBigMindmap(numberOfTopics);
         }
     }

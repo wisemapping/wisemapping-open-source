@@ -25,6 +25,7 @@ import com.wisemapping.collaboration.RoomMessages.Lock;
 import com.wisemapping.collaboration.RoomMessages.LockKind;
 import com.wisemapping.collaboration.RoomMessages.LockRequest;
 import com.wisemapping.collaboration.RoomMessages.Locks;
+import com.wisemapping.collaboration.RoomMessages.Reason;
 import com.wisemapping.collaboration.RoomMessages.Refusal;
 import com.wisemapping.mindmap.live.ActionType;
 import com.wisemapping.mindmap.live.LiveMindmap;
@@ -47,6 +48,7 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicLong;
+import java.util.stream.Stream;
 
 /**
  * A map while several tabs have it open: the API keeps it in memory, plays on it the changes of everybody in the
@@ -64,6 +66,10 @@ final class LiveMap {
     static final Duration LOCK_TIME = Duration.ofSeconds(90);
     /** The changes that somebody who comes back after a cut may have missed. With more, they download the map. */
     static final int MAX_LOG = 300;
+    /** And about how many characters: one change may be many topics, pasted at once. */
+    static final int MAX_LOG_SIZE = 1_000_000;
+    /** About what each id, or other small thing, of a change takes. */
+    private static final int ITEM_SIZE = 20;
     private static final int MAX_LOCKED_TOPICS = 200;
 
     private static final AtomicLong LAST_EPOCH = new AtomicLong();
@@ -81,6 +87,7 @@ final class LiveMap {
     private long epoch;
     private long seq;
     private final Deque<Action> log = new ArrayDeque<>();
+    private long logSize;
     /** The last number accepted of each copy. */
     private final Map<String, Long> accepted = new HashMap<>();
 
@@ -103,13 +110,19 @@ final class LiveMap {
 
     /** Starts another order, from what the database has now. */
     void restart(@NotNull String xml, @NotNull String savedVersion) throws UnsupportedMapException {
-        mindmap = LiveMindmap.parse(String.valueOf(mapId), xml).normalized();
+        final LiveMindmap saved = LiveMindmap.parse(String.valueOf(mapId), xml).normalized();
+        if (!saved.isWithinLimits()) {
+            // Nothing done to it could be saved.
+            throw new UnsupportedMapException("It has too many topics, or too deep");
+        }
+        mindmap = saved;
         version = savedVersion;
         // Higher than any of before a restart of the API too.
         epoch = LAST_EPOCH.updateAndGet(last -> Math.max(last + 1, clock.millis()));
         seq = 0;
         savedSeq = 0;
         log.clear();
+        logSize = 0;
         accepted.clear();
         firstUnsaved = null;
         lastChange = null;
@@ -166,28 +179,41 @@ final class LiveMap {
         return number <= accepted.getOrDefault(copy, 0L);
     }
 
+    /** An accepted change, unless it is of long ago. */
+    @NotNull
+    Optional<Action> findAccepted(@NotNull String copy, long number) {
+        return log.stream().filter(action -> action.number() == number && action.copy().equals(copy)).findFirst();
+    }
+
     /**
      * Plays a change on the map.
      *
      * @return the change with its place, or empty when it can not be done now: somebody works on that
      * @throws UnsupportedMapException when it is not a change that this map can have
+     * @throws ChangeRefusedException  when the map could not be saved with it
      */
     @NotNull
     Optional<Action> play(@NotNull String sessionId, int accountId, @NotNull String copy, long number,
-                          @NotNull MapAction action) throws UnsupportedMapException {
+                          @NotNull MapAction action) throws UnsupportedMapException, ChangeRefusedException {
         if (!action.isConsistent()) {
             throw new IllegalArgumentException("Not what " + action.type() + " does");
         }
         if (isLocked(sessionId, action)) {
             return Optional.empty();
         }
-        mindmap = mindmap.play(action);
+        final LiveMindmap changed = mindmap.play(action);
+        if (!changed.isWithinLimits()) {
+            // Nothing that anybody did after it could be saved either.
+            throw new ChangeRefusedException(Reason.SIZE, "Too many topics, or too deep");
+        }
+        mindmap = changed;
         seq++;
         final Action result = new Action(copy, number, epoch, seq, action);
         accepted.put(copy, number);
         log.addLast(result);
-        if (log.size() > MAX_LOG) {
-            log.removeFirst();
+        logSize += sizeOf(action);
+        while (log.size() > MAX_LOG || logSize > MAX_LOG_SIZE) {
+            logSize -= sizeOf(log.removeFirst().action());
         }
         lastEditorId = accountId;
         lastChange = clock.instant();
@@ -195,6 +221,22 @@ final class LiveMap {
             firstUnsaved = lastChange;
         }
         return Optional.of(result);
+    }
+
+    /** About how much memory it takes, in characters. */
+    private static long sizeOf(@NotNull MapAction action) {
+        final long items = action.changed().size() + action.added().size() + action.removed().size()
+                + action.floating().size() + action.collapsed().size()
+                + action.children().stream().mapToLong(change -> change.after().size() + change.before().size()).sum()
+                + action.features().stream().mapToLong(change -> change.places().size()).sum();
+        final long signs = action.features().stream()
+                .flatMap(change -> change.removed().stream())
+                .flatMap(sign -> sign.attributes().values().stream())
+                .mapToLong(value -> value == null ? 0 : value.length())
+                .sum();
+        final long relationships = Stream.concat(action.relationships().removed().stream(),
+                action.relationships().changed().stream()).mapToLong(String::length).sum();
+        return action.part().length() + items * ITEM_SIZE + signs + relationships;
     }
 
     /** {@code lockOfChange} of TopicLock.ts. */

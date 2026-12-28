@@ -32,6 +32,13 @@ public interface MindmapService {
     @Nullable
     Mindmap findMindmapById(int id);
 
+    /**
+     * The map as the database has it now, also when the request loaded it before. For whoever changes its content:
+     * somebody else may have saved it since then. What was set on the map loaded before is lost.
+     */
+    @Nullable
+    Mindmap reloadMindmapById(int id);
+
     @NotNull
     List<Mindmap> findMindmapsByUser(@NotNull Account user);
 
@@ -66,7 +73,7 @@ public interface MindmapService {
 
     /**
      * What the account may do on a map shared with it, read from the database. Empty when the map does
-     * not exist or is not shared with the account: unlike {@link #hasPermissions}, a public map does not
+     * not exist or is not shared with the account, and when the account is suspended or not active: unlike {@link #hasPermissions}, a public map does not
      * make everybody a member, nor does being the administrator.
      */
     @NotNull

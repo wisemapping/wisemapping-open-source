@@ -23,6 +23,7 @@ import com.wisemapping.exceptions.InvalidMindmapException;
 import com.wisemapping.exceptions.WiseMappingException;
 import com.wisemapping.util.ZipUtils;
 import org.hibernate.annotations.BatchSize;
+import org.hibernate.annotations.DynamicUpdate;
 import org.hibernate.annotations.Fetch;
 import org.hibernate.annotations.FetchMode;
 import org.hibernate.annotations.Formula;
@@ -42,6 +43,8 @@ import java.util.*;
 
 @Entity
 @Table(name = "mindmap")
+// Only what changed: a save of the content must not put back whether the map was public when it was read.
+@DynamicUpdate
 @NamedQueries({
     @NamedQuery(
         name = "Mindmap.findPublicMindmaps",
