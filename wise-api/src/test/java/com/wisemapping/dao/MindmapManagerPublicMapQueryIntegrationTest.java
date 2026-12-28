@@ -272,7 +272,7 @@ class MindmapManagerPublicMapQueryIntegrationTest {
                 SpamStrategyType.NLP_CLASSIFIER, currentVersion);
 
         final Set<Integer> ids = new java.util.HashSet<>(
-                mindmapManager.findMindmapIdsNeedingSpamDetection(copyOf(cutoff), currentVersion, -1, ALL));
+                mindmapManager.findMindmapIdsNeedingSpamDetection(copyOf(cutoff), currentVersion, Integer.MAX_VALUE, ALL));
 
         assertTrue(ids.contains(neverScanned.getId()), "a public map with no spam-info row needs detection");
         assertTrue(ids.contains(staleScan.getId()), "a public map scanned at an older version needs a rescan");
@@ -309,13 +309,13 @@ class MindmapManagerPublicMapQueryIntegrationTest {
         assertEquals(baseline + 3, count,
                 "only the unscanned, the stale and the automatically marked map should have moved the count");
         assertEquals(count,
-                mindmapManager.findMindmapIdsNeedingSpamDetection(copyOf(cutoff), currentVersion, -1, ALL).size(),
+                mindmapManager.findMindmapIdsNeedingSpamDetection(copyOf(cutoff), currentVersion, Integer.MAX_VALUE, ALL).size(),
                 "the count must agree with the size of the unpaged find");
     }
 
     @Test
-    @DisplayName("findMindmapIdsNeedingSpamDetection() treats the cutoff as inclusive (>=) and pages by ascending id")
-    void findMindmapIdsNeedingSpamDetectionCutoffIsInclusiveAndPagesById() {
+    @DisplayName("findMindmapIdsNeedingSpamDetection() treats the cutoff as inclusive (>=) and pages from the newest map")
+    void findMindmapIdsNeedingSpamDetectionCutoffIsInclusiveAndPagesFromTheNewest() {
         final int currentVersion = 2;
         final Account creator = persistAccount(entityManager, "needs-spam-boundary");
 
@@ -325,7 +325,7 @@ class MindmapManagerPublicMapQueryIntegrationTest {
                 wholeSecondsDaysAgo(1));
 
         final Set<Integer> atBoundary = new java.util.HashSet<>(mindmapManager
-                .findMindmapIdsNeedingSpamDetection(copyOf(boundary), currentVersion, -1, ALL));
+                .findMindmapIdsNeedingSpamDetection(copyOf(boundary), currentVersion, Integer.MAX_VALUE, ALL));
         assertTrue(atBoundary.contains(onBoundary.getId()),
                 "a map created exactly on the cutoff must be included - the comparison is >=");
         assertTrue(atBoundary.contains(afterBoundary.getId()), "a newer map must also be included");
@@ -333,17 +333,16 @@ class MindmapManagerPublicMapQueryIntegrationTest {
         final Calendar justAfter = copyOf(boundary);
         justAfter.add(Calendar.SECOND, 1);
         assertFalse(new java.util.HashSet<>(mindmapManager
-                        .findMindmapIdsNeedingSpamDetection(justAfter, currentVersion, -1, ALL))
+                        .findMindmapIdsNeedingSpamDetection(justAfter, currentVersion, Integer.MAX_VALUE, ALL))
                         .contains(onBoundary.getId()),
                 "one second past its creation time the boundary map must drop out");
 
         final List<Integer> first = mindmapManager
-                .findMindmapIdsNeedingSpamDetection(copyOf(boundary), currentVersion, -1, 1);
-        assertEquals(1, first.size(), "a limit of 1 must return a single row");
+                .findMindmapIdsNeedingSpamDetection(copyOf(boundary), currentVersion, Integer.MAX_VALUE, 1);
+        assertEquals(List.of(afterBoundary.getId()), first, "the first page must hold the newest map");
         final List<Integer> second = mindmapManager
                 .findMindmapIdsNeedingSpamDetection(copyOf(boundary), currentVersion, first.get(0), 1);
-        assertEquals(1, second.size(), "at least two maps match, so the page after the first id must return a row");
-        assertTrue(second.get(0) > first.get(0), "pages must follow ascending ids");
+        assertEquals(List.of(onBoundary.getId()), second, "the next page must hold the map created before it");
     }
 
     // ---------------------------------------------------------------- helpers

@@ -27,6 +27,7 @@ import jakarta.persistence.EntityManager;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InOrder;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -35,6 +36,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 
 import java.util.Calendar;
 import java.util.Collections;
+import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.*;
@@ -131,7 +133,7 @@ class SpamDetectionBatchServiceUnitTest {
         // Arrange
         when(mindmapManager.countMindmapsNeedingSpamDetection(any(Calendar.class), anyInt())).thenReturn(1L);
         // Only the first page has a map, as the database would answer once it is scanned
-        when(mindmapManager.findMindmapIdsNeedingSpamDetection(any(Calendar.class), anyInt(), eq(-1), anyInt()))
+        when(mindmapManager.findMindmapIdsNeedingSpamDetection(any(Calendar.class), anyInt(), eq(Integer.MAX_VALUE), anyInt()))
                 .thenReturn(Collections.singletonList(testMindmap.getId()));
         when(spamDetectionService.detectSpam(testMindmap, "batch_scan")).thenReturn(
             com.wisemapping.service.spam.SpamDetectionResult.notSpam());
@@ -144,22 +146,24 @@ class SpamDetectionBatchServiceUnitTest {
     }
 
     @Test
-    void testProcessPublicMapsSpamDetection_PagesByIdUntilNoMapsAreLeft() {
-        // Scanned maps leave the result set, so each page must start after the last id, not at an offset.
-        testMindmap.setId(7);
-        when(mindmapManager.countMindmapsNeedingSpamDetection(any(Calendar.class), anyInt())).thenReturn(1L);
-        when(mindmapManager.findMindmapIdsNeedingSpamDetection(any(Calendar.class), anyInt(), eq(-1), anyInt()))
-                .thenReturn(Collections.singletonList(testMindmap.getId()));
-        when(mindmapManager.findMindmapIdsNeedingSpamDetection(any(Calendar.class), anyInt(), eq(7), anyInt()))
-                .thenReturn(Collections.emptyList());
+    void testProcessPublicMapsSpamDetection_PagesFromTheNewestMapUntilNoneAreLeft() {
+        // Scanned maps leave the result set, so each page must go on below the last id, not at an offset.
+        when(mindmapManager.countMindmapsNeedingSpamDetection(any(Calendar.class), anyInt())).thenReturn(3L);
+        when(mindmapManager.findMindmapIdsNeedingSpamDetection(any(Calendar.class), anyInt(), anyInt(), anyInt()))
+                .thenReturn(List.of(9, 7), List.of(4), List.of());
         when(spamDetectionService.detectSpam(testMindmap, "batch_scan")).thenReturn(
             com.wisemapping.service.spam.SpamDetectionResult.notSpam());
 
         spamDetectionBatchService.processPublicMapsSpamDetection();
 
-        verify(mindmapManager, times(1)).findMindmapIdsNeedingSpamDetection(any(Calendar.class), anyInt(), eq(-1), anyInt());
-        verify(mindmapManager, times(1)).findMindmapIdsNeedingSpamDetection(any(Calendar.class), anyInt(), eq(7), anyInt());
-        verify(mindmapManager, times(1)).updateMindmapSpamInfo(any(MindmapSpamInfo.class));
+        final InOrder order = inOrder(mindmapManager);
+        order.verify(mindmapManager).findMindmapIdsNeedingSpamDetection(any(Calendar.class), anyInt(), eq(Integer.MAX_VALUE), anyInt());
+        order.verify(mindmapManager).getMindmapById(9);
+        order.verify(mindmapManager).getMindmapById(7);
+        order.verify(mindmapManager).findMindmapIdsNeedingSpamDetection(any(Calendar.class), anyInt(), eq(7), anyInt());
+        order.verify(mindmapManager).getMindmapById(4);
+        order.verify(mindmapManager).findMindmapIdsNeedingSpamDetection(any(Calendar.class), anyInt(), eq(4), anyInt());
+        verify(mindmapManager, times(3)).updateMindmapSpamInfo(any(MindmapSpamInfo.class));
     }
 
     @Test
@@ -186,7 +190,7 @@ class SpamDetectionBatchServiceUnitTest {
             com.wisemapping.service.spam.SpamDetectionResult.spam("Test spam", "Test details", com.wisemapping.model.SpamStrategyType.CONTACT_INFO));
 
         // Act
-        SpamDetectionBatchService.BatchResult result = spamDetectionBatchService.processBatch(cutoffDate, 0, 10);
+        SpamDetectionBatchService.BatchResult result = spamDetectionBatchService.processBatch(cutoffDate, Integer.MAX_VALUE, 10);
 
         // Assert
         assertNotNull(result);
@@ -206,7 +210,7 @@ class SpamDetectionBatchServiceUnitTest {
             com.wisemapping.service.spam.SpamDetectionResult.notSpam());
 
         // Act
-        SpamDetectionBatchService.BatchResult result = spamDetectionBatchService.processBatch(cutoffDate, 0, 10);
+        SpamDetectionBatchService.BatchResult result = spamDetectionBatchService.processBatch(cutoffDate, Integer.MAX_VALUE, 10);
 
         // Assert
         assertNotNull(result);
@@ -225,7 +229,7 @@ class SpamDetectionBatchServiceUnitTest {
         when(spamDetectionService.detectSpam(testMindmap, "batch_scan")).thenThrow(new RuntimeException("Spam detection error"));
 
         // Act
-        SpamDetectionBatchService.BatchResult result = spamDetectionBatchService.processBatch(cutoffDate, 0, 10);
+        SpamDetectionBatchService.BatchResult result = spamDetectionBatchService.processBatch(cutoffDate, Integer.MAX_VALUE, 10);
 
         // Assert
         assertNotNull(result);
@@ -242,7 +246,7 @@ class SpamDetectionBatchServiceUnitTest {
                 .thenReturn(Collections.singletonList(testMindmap.getId()));
         when(mindmapManager.getMindmapById(testMindmap.getId())).thenReturn(null);
 
-        SpamDetectionBatchService.BatchResult result = spamDetectionBatchService.processBatch(cutoffDate, 0, 10);
+        SpamDetectionBatchService.BatchResult result = spamDetectionBatchService.processBatch(cutoffDate, Integer.MAX_VALUE, 10);
 
         assertEquals(0, result.processedCount);
         assertEquals(testMindmap.getId(), result.lastId);
@@ -308,7 +312,7 @@ class SpamDetectionBatchServiceUnitTest {
             com.wisemapping.service.spam.SpamDetectionResult.notSpam());
 
         // Act
-        SpamDetectionBatchService.BatchResult result = spamDetectionBatchService.processBatch(cutoffDate, 0, 10);
+        SpamDetectionBatchService.BatchResult result = spamDetectionBatchService.processBatch(cutoffDate, Integer.MAX_VALUE, 10);
 
         // Assert
         assertNotNull(result);
@@ -328,7 +332,7 @@ class SpamDetectionBatchServiceUnitTest {
                 .thenReturn(Collections.emptyList()); // No mindmaps returned because version >= current
 
         // Act
-        SpamDetectionBatchService.BatchResult result = spamDetectionBatchService.processBatch(cutoffDate, 0, 10);
+        SpamDetectionBatchService.BatchResult result = spamDetectionBatchService.processBatch(cutoffDate, Integer.MAX_VALUE, 10);
 
         // Assert
         assertNotNull(result);
