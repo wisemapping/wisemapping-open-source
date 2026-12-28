@@ -131,7 +131,7 @@ http://localhost:8080/api/restful
 
 One account edits a map at a time. An endpoint that writes the content of a map (`PUT /maps/{id}/document`, `PUT /maps/{id}/document/xml`, `PUT /maps/{id}` with `xml`, `POST /maps/{id}/history/{hid}`) answers `409 Conflict` while somebody else is editing it. If nobody is, the save makes the caller the editor for two minutes.
 
-`GET /maps/{id}/document/xml` and `PUT /maps/{id}/document` answer with the version of the content in the `X-Map-Version` header (`version` in `GET /maps/{id}/metadata?xml=true`). Send it back in the same header of `PUT /maps/{id}/document`: the save is refused with `409 Conflict` if another account changed the map after that version. Without it nothing is checked. The `base` query parameter does the same, for older clients.
+`GET /maps/{id}/document/xml` and `PUT /maps/{id}/document` answer with the version of the content in the `X-Map-Version` header (`version` in `GET /maps/{id}/metadata?xml=true`). Send it back in the same header of `PUT /maps/{id}/document`: the save is refused with `409 Conflict` if another account changed the map after that version. Without it nothing is checked. The `base` query parameter does the same, for older clients. `X-Map-Action: <copy>:<number>` tells the last change of the editor that the save has, for the live room below.
 
 #### Live room of a map (STOMP)
 
@@ -139,14 +139,18 @@ The people who have a map open share a room over STOMP on the WebSocket `/api/ws
 
 | Frame | Destination | Purpose |
 |-------|-------------|---------|
-| SUBSCRIBE | `/topic/maps/{id}` | `presence` (who is there, who edits) and `saved` events |
+| SUBSCRIBE | `/topic/maps/{id}` | `presence` (who is there, who edits) and `saved` events. `saved` has the `version` and the last `action` of the save, when they are known |
 | SUBSCRIBE | `/topic/maps/{id}/cursors` | Cursor positions, in map coordinates |
-| SUBSCRIBE | `/app/maps/{id}/room` | Join. Replies once with the caller's ids, the presence, the `version` of the map's content and whether the caller saved it (`savedByMe`). Subscribe to the two topics first, so that nothing is missed |
+| SUBSCRIBE | `/topic/maps/{id}/actions` | Finished changes of the editor, before they are saved |
+| SUBSCRIBE | `/topic/maps/{id}/activity` | What the editor is doing: selected topics, text being typed |
+| SUBSCRIBE | `/app/maps/{id}/room` | Join. Replies once with the caller's ids, the presence, the `version` of the map's content and whether the caller saved it (`savedByMe`). Subscribe to the first two topics before it, so that nothing is missed, and to `actions` and `activity` after it, only if it has `liveActions: true`: a server closes the connection on a topic it does not know |
 | SEND | `/app/maps/{id}/cursor` | The caller's cursor: `{"x": 10, "y": 20}`, or nulls when it is off the map |
+| SEND | `/app/maps/{id}/action` | A change: `{"copy": "c1", "number": 7, "action": {...}, "base": "<version>", "savedNumber": 6}`. `base` is a saved version that has the changes of that copy up to `savedNumber`. Ignored unless the caller is the editor |
+| SEND | `/app/maps/{id}/activity` | `{"topics": [3], "editing": 3, "text": "Dra"}`, with nulls when nothing is typed. Ignored unless the caller is the editor |
 | SEND | `/app/maps/{id}/claim` | Become the editor, if nobody is and the caller has the editor role |
 | SEND | `/app/maps/{id}/leave` | Leave the room |
 
-The first collaborator with the editor role to enter becomes the editor; a viewer never does. Presence messages carry a growing `version`: ignore one older than the last received. Rooms live in the memory of the API, so they need a single API instance.
+The first collaborator with the editor role to enter becomes the editor; a viewer never does. Presence messages carry a growing `version`: ignore one older than the last received. A message over 16 KB closes the connection. The API passes an action on without reading it: whoever receives it must check it. Rooms live in the memory of the API, so they need a single API instance.
 
 ### Collaboration
 

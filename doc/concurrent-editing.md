@@ -9,17 +9,20 @@ protocol is in [the API documentation](api-documentation/README.md#live-room-of-
 
 | Step | What a user gets | State |
 | :--- | :--- | :--- |
-| 1 | One person edits, the rest watch live and see each other's cursors | Built and merged to `develop` in both repositories. Not released |
-| 2 | Several people edit the same map at once | Not started. See [Next](#next) |
+| 1 | One person edits, the rest watch live and see each other's cursors | Released |
+| 2 | Each change shows as it is done, with the topic the editor works on and the text as it is typed | Built. Not released |
+| 3 | Several people edit the same map at once | Not started. See [Next](#next) |
 
 ## What works now
 
 - **One editor at a time.** The first person to enter who may edit the map becomes its editor. The others view it.
 - **Handover.** When the editor leaves and only one of the others may edit, that person becomes the editor and is
   told so. When several may, they see "Start editing", and the first click wins.
-- **Live changes.** With two or more people on the map, a change is saved when it is done and appears on the
-  other screens a moment later (about 0.8 s with 0.18 s of network round trip to the API). Alone, autosave works as before, after 15 s
-  without changes and at most 30 s.
+- **Live changes.** With two or more people on the map, a change appears on the other screens as soon as it is
+  done, and is saved right after. It takes 0.18 s with 0.18 s of network round trip to the API; it was 0.78 s when it
+  waited for the save. Alone, autosave works as before, after 15 s without changes and at most 30 s.
+- **What the editor is doing.** The topic they have selected has a frame in their colour, and the text shows as it is
+  typed, with their name. Escape brings the old text back.
 - **Presence.** The top bar shows an avatar per person, with a pencil on the editor, and says who joins or leaves.
 - **Cursors.** Each person's pointer moves on the map in the colour of their avatar. A click on an avatar goes to it.
 - **No lost work.** An editor who loses the connection and finds that somebody else changed the map keeps
@@ -50,7 +53,35 @@ protocol is in [the API documentation](api-documentation/README.md#live-room-of-
  pointer ───────────── STOMP ────────▶  room of the map ── STOMP ──▶ draws the cursor
 ```
 
-STOMP carries who is there, the cursors and the "saved" notice. The map itself still travels over REST, whole.
+### The three types of event
+
+| Type | What it is | Saved? | If it is lost |
+| :--- | :--- | :--- | :--- |
+| Edition action | A finished change: a text, a new topic, a move, a colour | By the save that follows | The next save corrects it |
+| Save action | "The map was saved, up to action N". The viewer downloads the map over REST and compares | Yes. It is the truth | The next save, or entering again |
+| Visualization event | What the editor is doing: pointer, selected topics, text being typed | Never | The next one replaces it |
+
+```
+ editor's browser                       API                          viewer's browser
+ ────────────────                       ───                          ────────────────
+ select, type ── activity ───────────▶  checks seat ── activity ───▶ frame, text being typed
+ finish ──────── action 7 ───────────▶  checks seat ── action 7 ───▶ applies it at once
+       └──────── PUT (up to 7) ──────▶  saves ──────── saved (7) ──▶ downloads, compares, corrects
+```
+
+**An action tells the result, not the command.** It has the topics that changed as they are saved, in the XML of a
+map, and where they hang from. It is read with the same loader and the same checks as a map. The viewer applies it to
+its copy of the editor's map, and the canvas is updated as with a save.
+
+**Actions are numbered** in each open copy of the editor. A viewer applies one only right after the one before it.
+With one missing, it waits for a save that has it: each save says its last action and its version. When a save is
+behind what a viewer shows, the later actions are added to it before drawing, so nothing goes back.
+
+**Not sent, only saved:** undo and redo, notes (the API checks their HTML as it saves them), and anything over 12 KB,
+such as a large paste. They show with the save, as before.
+
+**Typing is not an action.** Each character is a visualization event: it is drawn on the canvas, and not on the
+viewer's copy of the map. The action comes once, when the text is finished.
 
 **Saves do not pile up.** The editor sends one save at a time, at most one a second. Changes made meanwhile are
 not queued: a single save follows with the map as it is then. A viewer does the same with downloads. On a slow
@@ -73,6 +104,9 @@ download is compressed: 46 KB instead of 285 KB for that map.
 | Edit or view, refresh, leaving | `webapp`, `src/classes/collaboration/` (`MapSession` decides) |
 | Avatars, cursors, notice | `editor`, `src/components/collaboration/`. It knows nothing about STOMP |
 | Live saving | `editor`, `setLiveSaving` in `src/classes/model/editor` |
+| Which actions a viewer has and needs | `webapp`, `ActionLog` in the same folder |
+| Frame and text being typed | `editor`, `ActivityLayer` in the same folder; `Designer.showTyping` in `mindplot` |
+| Describing and playing an action | `mindplot`, `src/components/remote/RemoteAction.ts` |
 | Applying the differences | `mindplot`, `Designer.applyRemoteChanges` and `MindmapDiff` |
 
 ## Limits
@@ -83,16 +117,20 @@ download is compressed: 46 KB instead of 285 KB for that map.
   Large maps with many viewers are the first place where this will hurt.
 - **Up to 10 saves a second for each account** (`mindmapUpdateLimiter` in `application.yml`). A shared map uses about
   one. The limit used to be 30 a second for everybody together.
+- **Typing sends about 5 messages a second** to each viewer. Not measured with many of them.
+- **Unfinished text is visible** to everybody on the map while it is typed.
 - **An API client that sends no version is not checked** for overwriting. Our editor always sends it.
 - **A reverse proxy must let WebSockets through** on `/api/ws`. See [the Docker notes](../distribution/app/README.md).
-- **The API is released before the frontend.** The new frontend works with the old API, without the live room.
-  The old frontend works with the new API.
+- **The API is released before the frontend.** The new frontend works with the old API, without the live room
+  or without the live actions: the API tells in its answer to entering whether it has them. The old frontend works with the new API.
 
 ## Checks
 
 Covered by automated tests: the seat rules, the permissions, a real STOMP client against the API, the comparison
-of every sample map, the cursors through zoom and pan. Checked by hand with three accounts on a local
-installation: entering, cursors, live changes, reload, handover, and a viewer's save refused.
+of every sample map, a viewer that only gets the actions of random editing on every sample map, the cursors and the
+frame through zoom and pan. Checked by hand with three accounts on a local
+installation: entering, also while the editor types, cursors, live changes, reload, handover, cut connections, and a
+viewer's save refused.
 
 Still to check before a release:
 
@@ -105,9 +143,9 @@ Still to check before a release:
 
 To decide together, in the order that seems most useful:
 
-1. **Send the change, not the map.** The editor sends each action (text changed, topic moved) over STOMP and the
-   rest apply it. Faster, much lighter, and the base for step 2.
-2. **Several editors at once.** Needs a rule for two changes to the same topic. The simplest is that the last one
+1. **Several editors at once.** Needs a rule for two changes to the same topic. The simplest is that the last one
    wins per topic. Undo must then only undo your own changes.
-3. **Show what each person has selected**, so two people do not work on the same topic by accident.
-4. **Several API instances**, if the load asks for it.
+2. **Show what each person has selected**, not only the editor, so two people do not work on the same topic by accident.
+3. **Save less often.** With the actions, the whole map would not have to be saved and downloaded after each change.
+4. **Send undo and redo** as actions too.
+5. **Several API instances**, if the load asks for it.
