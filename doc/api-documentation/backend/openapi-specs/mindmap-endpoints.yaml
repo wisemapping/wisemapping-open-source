@@ -204,6 +204,13 @@ paths:
           schema:
             type: string
           description: Version of the content that was edited. Without it, overwriting is not checked
+        - name: X-Map-Action
+          in: header
+          required: false
+          schema:
+            type: string
+            pattern: '^[A-Za-z0-9-]{1,40}:\d{1,12}$'
+          description: The last change of the editor that this save has, as `copy:number`. It is passed on to the live room of the map
         - name: base
           in: query
           required: false

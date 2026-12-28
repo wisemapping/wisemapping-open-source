@@ -18,6 +18,8 @@
 
 package com.wisemapping.collaboration;
 
+import com.wisemapping.collaboration.RoomMessages.Action;
+import com.wisemapping.collaboration.RoomMessages.Activity;
 import com.wisemapping.collaboration.RoomMessages.Cursor;
 import com.wisemapping.collaboration.RoomMessages.CursorPosition;
 import com.wisemapping.collaboration.RoomMessages.Joined;
@@ -109,7 +111,7 @@ public class MapRoomServiceImpl implements MapRoomService {
             final Optional<SavedVersion> saved = mindmapService.findSavedVersion(mapId);
             return new Joined(entered.personId(), entered.cursorId(), entered.presence(),
                     saved.map(SavedVersion::version).orElse(null),
-                    saved.map(version -> version.isSavedBy(account.getId())).orElse(false));
+                    saved.map(version -> version.isSavedBy(account.getId())).orElse(false), true);
         });
     }
 
@@ -142,6 +144,20 @@ public class MapRoomServiceImpl implements MapRoomService {
     }
 
     @Override
+    public void showAction(int mapId, @NotNull String sessionId, @NotNull Action action) {
+        final boolean valid = ActionMark.isCopy(action.copy()) && action.number() > 0 && action.action() != null;
+        if (valid && rooms.admitAction(mapId, sessionId)) {
+            messagingTemplate.convertAndSend(topicOf(mapId) + "/actions", action);
+        }
+    }
+
+    @Override
+    public void showActivity(int mapId, @NotNull String sessionId, @NotNull Activity activity) {
+        rooms.showActivity(mapId, sessionId, activity)
+                .ifPresent(shown -> messagingTemplate.convertAndSend(topicOf(mapId) + "/activity", shown));
+    }
+
+    @Override
     public void takeSeatToSave(int mapId, @NotNull Account account) throws MapBeingEditedException {
         final boolean taken = rooms.takeSeatToSave(mapId, account.getId(), account.getFullName());
         announceChanges();
@@ -151,8 +167,8 @@ public class MapRoomServiceImpl implements MapRoomService {
     }
 
     @Override
-    public void announceSaved(int mapId) {
-        messagingTemplate.convertAndSend(topicOf(mapId), new Saved());
+    public void announceSaved(int mapId, @Nullable String action, @Nullable String version) {
+        messagingTemplate.convertAndSend(topicOf(mapId), new Saved(ActionMark.parse(action), version));
     }
 
     /**
