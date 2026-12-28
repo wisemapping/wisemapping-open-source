@@ -44,7 +44,7 @@ WiseMapping provides a comprehensive set of features for creating, managing and 
 
 - **Role-based sharing**: Invite collaborators per map as owner, editor or viewer, enforced by map-level permission checks on every request
 - **Edit locking**: A map being edited is locked so concurrent sessions cannot overwrite each other's work
-- **Publish & embed**: Make a map publicly readable and embed it into web pages, blogs and documentation
+- **Share by link & embed**: Let anyone with the link view a map, and embed it into web pages, blogs and documentation
 - **Organisation**: Colour-coded labels, starred maps, filtered views (all, owned, shared, starred, public, by label), duplicate, rename, bulk delete, and per-map info
 
 ### 🔐 Accounts & administration
