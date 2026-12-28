@@ -39,6 +39,7 @@ import org.springframework.stereotype.Service;
  * - User account activations
  * - Mindmap creation
  * - Spam detection
+ * - Maps processed by the scheduled jobs
  * 
  * Uses Micrometer MeterRegistry which can export to OpenTelemetry without auto-instrumentation.
  */
@@ -71,6 +72,7 @@ public class MetricsService {
     private static final String INACTIVE_USERS_DRY_RUN_CANDIDATES = "wisemapping.api.inactive_users.dry_run_candidates";
     private static final String INACTIVE_MINDMAPS_MIGRATED = "wisemapping.api.inactive_mindmaps.migrated";
     private static final String INACTIVE_MINDMAPS_USERS_PROCESSED = "wisemapping.api.inactive_mindmaps.users_processed";
+    private static final String JOB_MAPS_PROCESSED = "wisemapping.api.jobs.maps.processed";
     
     /**
      * Track a user login event
@@ -414,6 +416,26 @@ public class MetricsService {
                         usersProcessed, mindmapsMigrated);
         } catch (Exception e) {
             logger.warn("Failed to track inactive mindmap migration metrics: {}", e.getMessage());
+        }
+    }
+
+    /**
+     * Track a map that a scheduled job has finished with. It is called map by map, so a run that stops halfway
+     * still counts what it did.
+     * @param job The job (e.g., "spam_detection", "history_cleanup", "inactive_mindmap_migration")
+     * @param result What the job did with the map (e.g., "clean", "migrated", "failed"); a fixed set for each job
+     */
+    public void trackJobMapProcessed(@NotNull String job, @NotNull String result) {
+        if (!telemetryEnabled) return;
+        try {
+            Counter.builder(JOB_MAPS_PROCESSED)
+                    .description("Total number of maps processed by the scheduled jobs")
+                    .tag("job", job)
+                    .tag("result", result)
+                    .register(meterRegistry)
+                    .increment();
+        } catch (Exception e) {
+            logger.warn("Failed to track map processed by job {}: {}", job, e.getMessage());
         }
     }
 

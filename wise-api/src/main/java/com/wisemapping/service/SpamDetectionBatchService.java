@@ -38,6 +38,7 @@ import java.util.List;
 public class SpamDetectionBatchService {
 
     private static final Logger logger = LoggerFactory.getLogger(SpamDetectionBatchService.class);
+    private static final String JOB_NAME = "spam_detection";
     private static final int MIN_BATCH_SIZE = 1;
     private static final int MAX_BATCH_SIZE = 500;
 
@@ -182,12 +183,15 @@ public class SpamDetectionBatchService {
 
                 // Always update spam info to track processing version
                 String spamDescription = spamResult.isSpam() ? spamResult.getDetails() : null;
-                updateSpamInfo(mindmap, spamTypeCode, spamDescription);
+                final boolean saved = updateSpamInfo(mindmap, spamTypeCode, spamDescription);
                 processedCount++;
+                final String result = spamResult.isSpam() ? "spam" : "clean";
+                metricsService.trackJobMapProcessed(JOB_NAME, saved ? result : "failed");
             } catch (Exception e) {
                 // The map keeps its current state and is scanned again by the next run.
                 logger.warn("Error scanning mindmap {} for spam: {}", id, e.getMessage(), e);
                 processedCount++;
+                metricsService.trackJobMapProcessed(JOB_NAME, "failed");
             }
         }
 
@@ -197,8 +201,10 @@ public class SpamDetectionBatchService {
     /**
      * Helper method to update spam info for a mindmap
      * Handles both new and existing MindmapSpamInfo entities
+     *
+     * @return false if it could not be saved: the next run scans the map again
      */
-    protected void updateSpamInfo(Mindmap mindmap, @Nullable SpamStrategyType spamTypeCode,
+    protected boolean updateSpamInfo(Mindmap mindmap, @Nullable SpamStrategyType spamTypeCode,
             @Nullable String description) {
         try {
             // Avoid touching the lazy spamInfo association on Mindmap; only pass the ID to
@@ -221,9 +227,11 @@ public class SpamDetectionBatchService {
             }
 
             mindmapManager.updateMindmapSpamInfo(spamInfo);
+            return true;
         } catch (Exception updateException) {
             logger.debug("Failed to update spam info for mindmap '{}' (ID: {}): {}",
                     mindmap.getTitle(), mindmap.getId(), updateException.getMessage(), updateException);
+            return false;
         }
     }
 
