@@ -328,8 +328,9 @@ public class MindmapManagerImpl
     }
 
     /**
-     * Keeps in the history what a save is about to replace. Editors save by themselves all the time, so only one
-     * version every {@link #HISTORY_INTERVAL} is kept, and always the last one of before a pause that long.
+     * Keeps in the history what a save is about to replace. Editors save by themselves all the time, so while
+     * they do only one version every {@link #HISTORY_INTERVAL} is kept. How a map was left before a pause that
+     * long is always kept: it is what somebody finished, however short the session was.
      *
      * @param always whether it is kept in any case
      */
@@ -347,9 +348,9 @@ public class MindmapManagerImpl
                 .setMaxResults(1)
                 .getResultList();
         if (!last.isEmpty()) {
-            final long elapsed = previous.savedAt().getTimeInMillis()
-                    - ((Calendar) last.getFirst()[1]).getTimeInMillis();
-            if (elapsed < HISTORY_INTERVAL.toMillis() && !always) {
+            final boolean isDue = isIntervalBetween((Calendar) last.getFirst()[1], previous.savedAt());
+            final boolean endsSession = isIntervalBetween(previous.savedAt(), mindMap.getLastModificationTime());
+            if (!isDue && !endsSession && !always) {
                 return;
             }
             final MindMapHistory entry = entityManager.find(MindMapHistory.class, last.getFirst()[0]);
@@ -363,6 +364,10 @@ public class MindmapManagerImpl
         history.setEditor(editorOrCreator(previous.editor(), mindMap));
         history.setMindmapId(mindMap.getId());
         entityManager.persist(history);
+    }
+
+    private static boolean isIntervalBetween(@NotNull Calendar from, @NotNull Calendar to) {
+        return to.getTimeInMillis() - from.getTimeInMillis() >= HISTORY_INTERVAL.toMillis();
     }
 
     @Override

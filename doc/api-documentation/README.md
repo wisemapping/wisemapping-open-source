@@ -136,7 +136,7 @@ One account edits a map at a time. An endpoint that writes the content of a map 
 
 `GET /maps/{id}/document/xml` and `PUT /maps/{id}/document` answer with the version of the content in the `X-Map-Version` header (`version` in `GET /maps/{id}/metadata?xml=true`). Send it back in the same header of `PUT /maps/{id}/document`: the save is refused with `409 Conflict` if the map changed after that version, whoever did it, unless the map already has exactly the content that is sent. Read the map again, and save on top of it. Without it nothing is checked. The `base` query parameter does the same, for older clients. While several people edit the map (see the live room below) the API keeps it: this `PUT` is refused with `409 Conflict`, and `GET /maps/{id}/document/xml` has the last change of the map it returns in the `X-Map-Sequence: <epoch>:<seq>` header.
 
-The previous version goes to the history of the map before a save when its last entry is more than 10 minutes old, when the save has `minor=false`, or when an old version takes its place.
+The previous version goes to the history of the map before a save when its last entry is more than 10 minutes old, when the map had not changed for 10 minutes, when the save has `minor=false`, or when an old version takes its place.
 
 A map has at most 4,000 topics, and 500 levels when several people edit it. Each note has at most 10,000 characters by default and fewer than 10 links.
 

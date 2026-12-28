@@ -22,7 +22,8 @@ protocol is in [the API documentation](api-documentation/README.md#live-room-of-
   see who it is and can not change that topic. Everything else on the map stays free.
 - **The map saves itself.** There is no Save button, menu entry or shortcut. The top bar says "Saving…", "Saved" or
   "Not saved, retrying".
-- **Versions by themselves.** The API keeps the previous version in the history when the last entry is over 10 minutes old,
+- **Versions by themselves.** The API keeps the previous version in the history when the last entry is over 10 minutes old
+  or nobody had changed the map for 10 minutes,
   and always when an old version takes its place.
 - **Presence and cursors.** The top bar shows an avatar per person and says who joins or leaves. Each pointer moves on
   the map in the colour of its avatar. A click on an avatar goes to it.
