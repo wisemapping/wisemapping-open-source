@@ -36,6 +36,13 @@ public interface MindmapManager {
     @Nullable
     Mindmap getMindmapById(int mindmapId);
 
+    /**
+     * The map as the database has it now. The session of a request keeps the one it read first, also after somebody
+     * else saved it. Everything that the session had is detached: what was set and not saved is lost.
+     */
+    @Nullable
+    Mindmap reloadMindmap(int id);
+
     Mindmap getMindmapByTitle(final String name, final Account user);
 
     void addCollaborator(Collaborator collaborator);

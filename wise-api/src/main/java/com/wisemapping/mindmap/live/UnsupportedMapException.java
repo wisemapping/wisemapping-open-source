@@ -22,7 +22,7 @@ import org.jetbrains.annotations.NotNull;
 
 /** The document can not be edited by the API: it is damaged, or older than what it knows. */
 public class UnsupportedMapException extends Exception {
-    UnsupportedMapException(@NotNull String message) {
+    public UnsupportedMapException(@NotNull String message) {
         super(message);
     }
 

@@ -68,7 +68,11 @@ class MapRooms {
     private static final int MAX_ACTIONS_PER_SECOND = 300;
     /** A browser sends about five a second. */
     private static final int MAX_ACTIVITIES_PER_SECOND = 15;
+    /** Somebody asks for a topic when they start to write or to drag, and while they drag it over others. */
+    private static final int MAX_LOCKS_PER_SECOND = 50;
     private static final int MAX_SELECTED_TOPICS = 200;
+    /** Of the text being typed, that is shown to the rest. */
+    static final int MAX_SHOWN_TEXT = 12_000;
     /** More tabs than a map has open at once: each one gives the ids of its new topics from its own share. */
     static final int ID_SLOTS = 1024;
 
@@ -178,6 +182,18 @@ class MapRooms {
         return result;
     }
 
+    /** Every room with somebody. */
+    @NotNull
+    synchronized Set<Integer> mapIds() {
+        return new HashSet<>(rooms.keySet());
+    }
+
+    /** The rooms that an account is in, or has the seat of. */
+    @NotNull
+    synchronized List<Integer> mapsOf(int accountId) {
+        return rooms.keySet().stream().filter(mapId -> accountsIn(mapId).contains(accountId)).toList();
+    }
+
     /** Asks for the seat, with what the account may do on the map now. */
     synchronized boolean claim(int mapId, @NotNull String sessionId, boolean canEdit) {
         final Room room = rooms.get(mapId);
@@ -281,11 +297,23 @@ class MapRooms {
                 member.id, member.tabs.get(sessionId).cursorId));
     }
 
-    /** The same, to take a change from it. */
-    @NotNull
-    synchronized Optional<Editor> admitAction(int mapId, @NotNull String sessionId) {
-        return findEditor(mapId, sessionId).filter(editor -> rooms.get(mapId).members.get(editor.accountId())
-                .tabs.get(sessionId).actions.admits(clock.instant()));
+    /** Whether one more change of an editor is let through. */
+    synchronized boolean admitsAction(int mapId, @NotNull String sessionId) {
+        final Tab tab = tabOf(mapId, sessionId);
+        return tab != null && tab.actions.admits(clock.instant());
+    }
+
+    /** Whether one more request to work on something is. */
+    synchronized boolean admitsLock(int mapId, @NotNull String sessionId) {
+        final Tab tab = tabOf(mapId, sessionId);
+        return tab != null && tab.locks.admits(clock.instant());
+    }
+
+    @Nullable
+    private Tab tabOf(int mapId, @NotNull String sessionId) {
+        final Room room = rooms.get(mapId);
+        final Integer accountId = room != null ? room.accountOf(sessionId) : null;
+        return accountId == null ? null : room.members.get(accountId).tabs.get(sessionId);
     }
 
     /**
@@ -314,11 +342,15 @@ class MapRooms {
                 .toList();
     }
 
-    /** From now on everybody edits the map, or, when it is not shared, whoever takes the seat. */
-    synchronized void setShared(int mapId, boolean shared) {
+    /**
+     * From now on everybody edits the map, or, when it is not shared, whoever takes the seat.
+     *
+     * @return whether it was not so already
+     */
+    synchronized boolean setShared(int mapId, boolean shared) {
         final Room room = rooms.get(mapId);
         if (room == null || room.shared == shared) {
-            return;
+            return false;
         }
         room.shared = shared;
         room.seat = null;
@@ -329,6 +361,7 @@ class MapRooms {
                     .findFirst()
                     .ifPresent(entry -> takeSeat(room, entry.getKey(), entry.getValue().name));
         }
+        return true;
     }
 
     /** The activity to show to the room, or empty when it is to be dropped. */
@@ -345,8 +378,9 @@ class MapRooms {
         }
         final List<Integer> topics = activity.topics() == null ? List.of()
                 : activity.topics().stream().filter(Objects::nonNull).limit(MAX_SELECTED_TOPICS).toList();
-        return Optional.of(new ShownActivity(tab.cursorId, editor.id, topics, activity.editing(),
-                activity.editing() != null ? activity.text() : null));
+        final String text = activity.editing() == null || activity.text() == null ? null
+                : activity.text().substring(0, Math.min(activity.text().length(), MAX_SHOWN_TEXT));
+        return Optional.of(new ShownActivity(tab.cursorId, editor.id, topics, activity.editing(), text));
     }
 
     /** Who is connected with the session, when that tab may change the map now. */
@@ -532,32 +566,13 @@ class MapRooms {
         private final Rate cursors = new Rate(MAX_CURSORS_PER_SECOND);
         private final Rate actions = new Rate(MAX_ACTIONS_PER_SECOND);
         private final Rate activities = new Rate(MAX_ACTIVITIES_PER_SECOND);
+        private final Rate locks = new Rate(MAX_LOCKS_PER_SECOND);
         private final boolean shares;
         private final int idSlot;
 
         Tab(boolean shares, int idSlot) {
             this.shares = shares;
             this.idSlot = idSlot;
-        }
-    }
-
-    /** How many messages of a kind are let through each second. */
-    private static final class Rate {
-        private final int limit;
-        private long second;
-        private int count;
-
-        Rate(int limit) {
-            this.limit = limit;
-        }
-
-        boolean admits(@NotNull Instant now) {
-            if (now.getEpochSecond() != second) {
-                second = now.getEpochSecond();
-                count = 0;
-            }
-            count++;
-            return count <= limit;
         }
     }
 

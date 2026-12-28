@@ -29,10 +29,14 @@ import com.wisemapping.model.Account;
 import com.wisemapping.security.UserDetails;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.event.EventListener;
+import org.springframework.messaging.MessagingException;
 import org.springframework.messaging.handler.annotation.DestinationVariable;
 import org.springframework.messaging.handler.annotation.Header;
+import org.springframework.messaging.handler.annotation.MessageExceptionHandler;
 import org.springframework.messaging.handler.annotation.MessageMapping;
 import org.springframework.messaging.handler.annotation.Payload;
 import org.springframework.messaging.simp.SimpMessageHeaderAccessor;
@@ -48,12 +52,16 @@ import java.util.regex.Pattern;
 /** The STOMP messages of the map rooms. {@link StompSecurityInterceptor} has checked who sends them. */
 @Controller
 public class MapRoomController {
+    private static final Logger logger = LoggerFactory.getLogger(MapRoomController.class);
 
     @Autowired
     private MapRoomService mapRoomService;
 
     @Autowired
     private MapHashes mapHashes;
+
+    @Autowired
+    private StompConnections connections;
 
     /**
      * What a tab tells when it joins, in headers of its frame: that it can edit along with others, and, when it
@@ -128,6 +136,26 @@ public class MapRoomController {
     public void leave(@DestinationVariable String id,
                       @Header(SimpMessageHeaderAccessor.SESSION_ID_HEADER) String sessionId) {
         mapHashes.idOf(id).ifPresent(mapId -> mapRoomService.leave(mapId, sessionId));
+    }
+
+    @MessageExceptionHandler
+    public void refused(@NotNull AccessDeniedSecurityException e,
+                        @Header(SimpMessageHeaderAccessor.SESSION_ID_HEADER) String sessionId) {
+        connections.close(sessionId, "The map is not shared with you any more");
+    }
+
+    /** A message that can not be read is of a browser that does not behave: it gets nothing. */
+    @MessageExceptionHandler
+    public void unreadable(@NotNull MessagingException e) {
+        logger.debug("STOMP message ignored: {}", e.getMessage());
+    }
+
+    /** Such as when the database does not answer. Without this, the browser would wait for ever. */
+    @MessageExceptionHandler
+    public void failed(@NotNull RuntimeException e,
+                       @Header(SimpMessageHeaderAccessor.SESSION_ID_HEADER) String sessionId) {
+        logger.error("A message of a map room could not be attended", e);
+        connections.drop(sessionId);
     }
 
     @EventListener

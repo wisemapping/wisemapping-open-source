@@ -259,6 +259,13 @@ public class MindmapManagerImpl
     }
 
     @Override
+    @Nullable
+    public Mindmap reloadMindmap(int id) {
+        entityManager.clear();
+        return getMindmapById(id);
+    }
+
+    @Override
     public Mindmap getMindmapByTitle(final String title, final Account user) {
         // Use Criteria API with JOIN FETCH to explicitly load Account creator (not
         // Collaborator proxy)
@@ -307,8 +314,10 @@ public class MindmapManagerImpl
         // Handle spam info separately using native SQL to prevent duplicate key
         // violations
         MindmapSpamInfo spamInfo = mindMap.getSpamInfo();
-        if (spamInfo != null) {
+        // Not when nothing of it changed: a save would put back what it was when the map was read.
+        if (spamInfo != null && spamInfo.isChanged()) {
             updateMindmapSpamInfo(spamInfo);
+            spamInfo.markStored();
         }
         // Before a history entry of what is saved now, what it replaces would be lost.
         keepPrevious(mindMap, saveHistory);
@@ -330,24 +339,28 @@ public class MindmapManagerImpl
             // Something else of the map changes, such as its title.
             return;
         }
-        final List<MindMapHistory> last = entityManager.createQuery(
-                        "SELECT h FROM com.wisemapping.model.MindMapHistory h WHERE h.mindmapId = :mindmapId "
-                                + "ORDER BY h.creationTime DESC, h.id DESC", MindMapHistory.class)
+        // Without its content, which most saves do not need.
+        final List<Object[]> last = entityManager.createQuery(
+                        "SELECT h.id, h.creationTime FROM com.wisemapping.model.MindMapHistory h "
+                                + "WHERE h.mindmapId = :mindmapId ORDER BY h.creationTime DESC, h.id DESC", Object[].class)
                 .setParameter("mindmapId", mindMap.getId())
                 .setMaxResults(1)
                 .getResultList();
         if (!last.isEmpty()) {
             final long elapsed = previous.savedAt().getTimeInMillis()
-                    - last.getFirst().getCreationTime().getTimeInMillis();
-            final boolean isRecent = elapsed < HISTORY_INTERVAL.toMillis();
-            if ((isRecent && !always) || Arrays.equals(last.getFirst().getZippedXml(), previous.zippedXml())) {
+                    - ((Calendar) last.getFirst()[1]).getTimeInMillis();
+            if (elapsed < HISTORY_INTERVAL.toMillis() && !always) {
+                return;
+            }
+            final MindMapHistory entry = entityManager.find(MindMapHistory.class, last.getFirst()[0]);
+            if (entry != null && Arrays.equals(entry.getZippedXml(), previous.zippedXml())) {
                 return;
             }
         }
         final MindMapHistory history = new MindMapHistory();
         history.setZippedXml(previous.zippedXml());
         history.setCreationTime(previous.savedAt());
-        history.setEditor(previous.editor());
+        history.setEditor(editorOrCreator(previous.editor(), mindMap));
         history.setMindmapId(mindMap.getId());
         entityManager.persist(history);
     }
@@ -1073,11 +1086,17 @@ public class MindmapManagerImpl
         return query.getSingleResult();
     }
 
+    /** Who saved a version may have deleted their account, and a history entry needs somebody. */
+    @NotNull
+    private static Account editorOrCreator(@Nullable Account editor, @NotNull Mindmap mindMap) {
+        return editor != null ? editor : mindMap.getCreator();
+    }
+
     private void saveHistory(@NotNull final Mindmap mindMap) {
         final MindMapHistory history = new MindMapHistory();
         history.setZippedXml(mindMap.getZippedXml());
         history.setCreationTime(Calendar.getInstance());
-        history.setEditor(mindMap.getLastEditor());
+        history.setEditor(editorOrCreator(mindMap.getLastEditor(), mindMap));
         history.setMindmapId(mindMap.getId());
         entityManager.persist(history);
     }

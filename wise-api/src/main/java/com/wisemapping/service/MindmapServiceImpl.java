@@ -33,6 +33,8 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import java.io.UnsupportedEncodingException;
 import java.util.Calendar;
 import java.util.List;
@@ -73,6 +75,10 @@ public class MindmapServiceImpl
         // collaborators, the map may be loaded with the ones it had before.
         final Collaboration collaboration = mindmapManager.findCollaboration(mapId, accountId);
         if (collaboration == null) {
+            return Optional.empty();
+        }
+        final Account account = userService.getUserBy(accountId);
+        if (account == null || account.isSuspended() || !account.isActive()) {
             return Optional.empty();
         }
         return Optional.of(new MapMembership(collaboration.hasPermissions(CollaborationRole.EDITOR)));
@@ -152,6 +158,13 @@ public class MindmapServiceImpl
     public Mindmap findLegacyMindmap(int mapId) {
         final Mindmap mindmap = mindmapManager.getMindmapById(mapId);
         return mindmap != null && mindmap.isLegacyId() ? mindmap : null;
+    }
+
+    @Override
+    @Nullable
+    @PostAuthorize("hasPermission(returnObject, 'READ')")
+    public Mindmap reloadMindmapById(int mapId) {
+        return mindmapManager.reloadMindmap(mapId);
     }
 
     @NotNull
@@ -270,15 +283,29 @@ public class MindmapServiceImpl
         // Check if collaboration already exists BEFORE creating it
         final Collaboration existingCollaboration = mindmapManager.findCollaboration(mindmap.getId(),
                 collaborator.getId());
-        final boolean isNewCollaboration = (existingCollaboration == null);
+        // Read before the next step, which changes the role in place: the labels and the star of the person stay.
+        final boolean isChanged = existingCollaboration == null || existingCollaboration.getRole() != role;
         // Use DAO's find-or-create pattern to prevent constraint violations
-        Collaboration collaboration = mindmapManager.findOrCreateCollaboration(mindmap, collaborator, role);
+        final Collaboration collaboration = mindmapManager.findOrCreateCollaboration(mindmap, collaborator, role);
         eventPublisher.publishEvent(new CollaboratorsChangedEvent(mindmap.getId()));
-        // Send notification only for new collaborations
-        if (isNewCollaboration) {
+        if (isChanged) {
             final Account user = Utils.getUser();
-            notificationService.newCollaboration(collaboration, mindmap, user, message);
+            afterCommit(() -> notificationService.newCollaboration(collaboration, mindmap, user, message));
         }
+    }
+
+    /** The mail server may take seconds, and until the commit nobody else sees the change nor can change the map. */
+    private static void afterCommit(@NotNull Runnable task) {
+        if (!TransactionSynchronizationManager.isSynchronizationActive()) {
+            task.run();
+            return;
+        }
+        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+            @Override
+            public void afterCommit() {
+                task.run();
+            }
+        });
     }
 
     private void validateCollaborationRequest(@NotNull Mindmap mindmap, @NotNull String email,
@@ -317,7 +344,7 @@ public class MindmapServiceImpl
             throws WiseMappingException {
         final MindMapHistory history = mindmapManager.getHistory(historyId);
         if (history == null || history.getMindmapId() != mindmap.getId()) {
-            throw new MapCouldNotFoundException("History could not be found for mapid=" + mindmap.getId() + ",hid=" + historyId);
+            throw new MapCouldNotFoundException("History could not be found. Id:" + historyId);
         }
         mindmap.setZippedXml(history.getZippedXml());
         updateMindmap(mindmap, true);

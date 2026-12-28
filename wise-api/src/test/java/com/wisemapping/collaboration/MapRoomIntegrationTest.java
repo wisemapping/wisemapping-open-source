@@ -19,11 +19,15 @@
 package com.wisemapping.collaboration;
 
 import com.wisemapping.config.AppConfig;
+import com.wisemapping.dao.MindmapManager;
+import com.wisemapping.mindmap.MapDocuments;
+import com.wisemapping.model.Mindmap;
 import com.wisemapping.rest.model.RestCollaboration;
 import com.wisemapping.rest.model.RestCollaborationList;
 import com.wisemapping.rest.model.RestUser;
 import com.wisemapping.security.JwtTokenUtil;
 import com.wisemapping.security.UserDetailsService;
+import com.wisemapping.service.MailerService;
 import com.wisemapping.service.MapVersion;
 import com.wisemapping.service.MindmapService;
 import com.wisemapping.service.UserService;
@@ -40,6 +44,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.client.TestRestTemplate;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.context.ApplicationContext;
+import org.springframework.dao.QueryTimeoutException;
 import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
@@ -47,14 +52,21 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.messaging.MessageDeliveryException;
 import org.springframework.messaging.simp.stomp.StompCommand;
 import org.springframework.messaging.simp.stomp.StompFrameHandler;
 import org.springframework.messaging.simp.stomp.StompHeaders;
 import org.springframework.messaging.simp.stomp.StompSession;
 import org.springframework.messaging.simp.stomp.StompSessionHandlerAdapter;
+import org.springframework.messaging.support.ExecutorSubscribableChannel;
 import org.springframework.scheduling.TaskScheduler;
 import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.socket.WebSocketHttpHeaders;
 import org.springframework.web.socket.client.standard.StandardWebSocketClient;
 import org.springframework.web.socket.messaging.WebSocketStompClient;
@@ -62,21 +74,34 @@ import org.springframework.web.socket.messaging.WebSocketStompClient;
 import java.lang.reflect.Type;
 import java.net.URI;
 import java.nio.charset.StandardCharsets;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.BlockingQueue;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Predicate;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.doCallRealMethod;
+import static org.mockito.Mockito.doThrow;
 
 /** The rooms as a browser sees them: STOMP over a real WebSocket, next to the REST API. */
-@SpringBootTest(classes = {AppConfig.class}, properties = "app.collaboration.alone-seconds=1", webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
+@SpringBootTest(classes = {AppConfig.class}, properties = {"app.collaboration.alone-seconds=1",
+        // Readers do not wait for writers, as in the databases of production.
+        "spring.datasource.url=jdbc:hsqldb:mem:rooms-${random.uuid};sql.names=false;sql.regular_names=false;hsqldb.tx=mvcc"},
+        webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @ActiveProfiles("test")
 @DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_CLASS)
 class MapRoomIntegrationTest {
@@ -91,10 +116,22 @@ class MapRoomIntegrationTest {
     private UserDetailsService userDetailsService;
     @Autowired
     private UserService userService;
-    @Autowired
+    @MockitoSpyBean(name = "mindmapService")
     private MindmapService mindmapService;
-    @Autowired
+    @MockitoSpyBean
     private LiveMapStore liveMapStore;
+    @MockitoBean
+    private MailerService mailerService;
+    @Autowired
+    private LiveMaps liveMaps;
+    @Autowired
+    private MapRoomServiceImpl mapRoomService;
+    @Autowired
+    private MindmapManager mindmapManager;
+    @Autowired
+    private JdbcTemplate jdbc;
+    @Autowired
+    private PlatformTransactionManager transactionManager;
     @Autowired
     private ApplicationContext context;
 
@@ -105,6 +142,8 @@ class MapRoomIntegrationTest {
     private RestUser ana;
     private RestUser bruno;
     private String mapId;
+    /** Its id in the database, which only the API knows. */
+    private int mapNumber;
 
     @BeforeEach
     void createMap() {
@@ -125,10 +164,7 @@ class MapRoomIntegrationTest {
                 new HttpEntity<>(xml, headers), String.class);
         final String location = created.getHeaders().getFirst(HttpHeaders.LOCATION);
         mapId = location.substring(location.lastIndexOf('/') + 1);
-    }
-
-    private int idOfMap() {
-        return mindmapService.findMapId(mapId).orElseThrow();
+        mapNumber = mindmapService.findMapId(mapId).orElseThrow();
     }
 
     @AfterEach
@@ -193,8 +229,8 @@ class MapRoomIntegrationTest {
 
         final String saved = anaTab.await(m -> m.contains("\"type\":\"saved\"") && m.contains("\"seq\":2"));
         assertTrue(savedXml().contains("From Bruno"), saved);
-        assertTrue(saved.contains(mindmapService.findSavedVersion(idOfMap()).orElseThrow().version()), saved);
-        assertTrue(mindmapService.findSavedVersion(idOfMap()).orElseThrow()
+        assertTrue(saved.contains(mindmapService.findSavedVersion(mapNumber).orElseThrow().version()), saved);
+        assertTrue(mindmapService.findSavedVersion(mapNumber).orElseThrow()
                 .isSavedBy(userService.getUserBy(bruno.getEmail()).getId()));
 
         brunoTab.send("leave", "{}");
@@ -210,7 +246,7 @@ class MapRoomIntegrationTest {
         final Browser brunoTab = openSharing(bruno);
         final long epoch = epochOf(brunoTab.joined);
         brunoTab.send("action", action("b-1", 1, epoch, LiveMapTest.text(1, "forged")));
-        brunoTab.await(m -> m.contains("\"rejected\":true"));
+        brunoTab.await(m -> m.contains("\"rejected\":true") && m.contains("\"reason\":\"permission\""));
         brunoTab.send("lock", "{\"request\":1,\"kind\":\"TEXT\",\"topics\":[1]}");
         brunoTab.send("activity", "{\"topics\":[1],\"editing\":1,\"text\":\"forged\"}");
         brunoTab.send("save", "{}");
@@ -231,7 +267,7 @@ class MapRoomIntegrationTest {
         brunoTab.send("lock", "{\"request\":4,\"kind\":\"TEXT\",\"topics\":[1]}");
         anaTab.await(m -> m.contains("\"type\":\"locks\"") && m.contains("\"kind\":\"TEXT\""));
         anaTab.send("action", action("a-1", 1, epoch, LiveMapTest.text(1, "Not now")));
-        anaTab.await(m -> m.contains("\"rejected\":true"));
+        anaTab.await(m -> m.contains("\"rejected\":true") && m.contains("\"reason\":\"locked\""));
 
         share(bruno, "viewer");
         anaTab.await(m -> m.contains("\"type\":\"locks\"") && m.contains("\"locks\":[]"));
@@ -313,7 +349,7 @@ class MapRoomIntegrationTest {
     }
 
     private String savedXml() throws Exception {
-        return liveMapStore.load(idOfMap()).orElseThrow().xml();
+        return liveMapStore.load(mapNumber).orElseThrow().xml();
     }
 
     /** The ids, from the newest one. */
@@ -379,8 +415,12 @@ class MapRoomIntegrationTest {
         assertTrue(brunoAgain.joined.contains("\"editor\":\"Bruno Test\""), brunoAgain.joined);
         assertTrue(brunoAgain.joined.contains("\"savedByMe\":true"), brunoAgain.joined);
 
-        // Between the tabs of an account the last save wins, and a client that sends no version is not checked.
-        assertEquals(HttpStatus.NO_CONTENT, save(bruno, "Bruno's other tab", first).getStatusCode());
+        // Nor from another tab of the same account: it does not have what this one saved.
+        assertEquals(HttpStatus.CONFLICT, save(bruno, "Bruno's other tab", first).getStatusCode());
+        assertEquals(second, versionOf(ana));
+        // The same content again is a save whose answer was lost. A client that sends no version is not checked.
+        assertEquals(HttpStatus.NO_CONTENT, save(bruno, "Bruno's", first).getStatusCode());
+        assertEquals(HttpStatus.NO_CONTENT, save(bruno));
         brunoAgain.send("leave", "{}");
         anaTab.await(m -> m.contains("\"seat\":\"FREE\""));
         assertEquals(HttpStatus.NO_CONTENT, save(ana));
@@ -391,7 +431,7 @@ class MapRoomIntegrationTest {
         share(bruno, "editor");
         final String first = versionOf(ana);
         assertEquals(HttpStatus.OK, change(ana, Change.XML));
-        assertEquals(HttpStatus.NO_CONTENT, save(ana, "Again", first).getStatusCode());
+        assertEquals(HttpStatus.NO_CONTENT, save(ana, "Again", versionOf(ana)).getStatusCode());
         final String second = versionOf(ana);
         assertNotEquals(first, second);
         open(ana).send("leave", "{}");
@@ -488,6 +528,286 @@ class MapRoomIntegrationTest {
         account.setSuspended(true);
         userService.updateUser(account);
         assertRefused("Bearer " + token);
+    }
+
+    @Test
+    void aChangeThatDoesNotFitIsRefusedAndTheRestIsSaved() throws Exception {
+        final StringBuilder xml = new StringBuilder("<map version=\"tango\"><topic central=\"true\" id=\"1\" text=\"c\">");
+        for (int i = 2; i <= MapDocuments.MAX_TOPICS; i++) {
+            xml.append("<topic order=\"").append(i - 2).append("\" id=\"").append(i).append("\" text=\"t\"/>");
+        }
+        liveMapStore.save(mapNumber, xml.append("</topic></map>").toString(), null, versionOf(ana));
+        share(bruno, "editor");
+        final Browser anaTab = openSharing(ana);
+        final Browser brunoTab = openSharing(bruno);
+        final long epoch = epochOf(brunoTab.joined);
+        anaTab.send("action", action("a-1", 1, epoch, LiveMapTest.add(5000, 1)));
+        anaTab.await(m -> m.contains("\"rejected\":true") && m.contains("\"reason\":\"size\""));
+        anaTab.send("action", action("a-1", 2, epoch, LiveMapTest.text(1, "%3Cscript%3E")
+                .replace("text=", "url=\\\"javascript:x()\\\" text=")));
+        anaTab.await(m -> m.contains("\"rejected\":true") && m.contains("\"reason\":\"content\""));
+        brunoTab.send("action", action("b-1", 1, epoch, LiveMapTest.text(1, "Of after")));
+        anaTab.await(m -> m.contains("\"type\":\"saved\"") && m.contains("\"seq\":1"));
+        assertTrue(savedXml().contains("Of after"));
+
+        // Its answer was lost: it gets it again, and it is not played twice.
+        brunoTab.await(m -> m.contains("Of after"));
+        brunoTab.send("action", action("b-1", 1, epoch, LiveMapTest.text(1, "Of after")));
+        assertTrue(brunoTab.await(m -> m.contains("Of after")).contains("\"seq\":1"));
+    }
+
+    @Test
+    void whatEverybodyDidIsKeptWhenAnOldVersionTakesItsPlace() throws Exception {
+        share(bruno, "editor");
+        save(ana, "Second", "", new HttpHeaders());
+        final Browser anaTab = openSharing(ana);
+        final Browser brunoTab = openSharing(bruno);
+        anaTab.send("action", action("a-1", 1, epochOf(brunoTab.joined), LiveMapTest.text(1, "Last work")));
+        brunoTab.await(m -> m.contains("Last work"));
+        assertEquals(HttpStatus.NO_CONTENT, as(bruno).exchange("/api/restful/maps/" + mapId + "/history/"
+                + history().getFirst(), HttpMethod.POST, new HttpEntity<>(new HttpHeaders()), String.class).getStatusCode());
+        assertTrue(savedXml().contains("Biology"));
+        assertTrue(isInHistory("Last work"));
+    }
+
+    private boolean isInHistory(String text) {
+        return history().stream().anyMatch(id -> as(ana).getForEntity("/api/restful/maps/" + mapId + "/" + id
+                + "/document/xml", String.class).getBody().contains(text));
+    }
+
+    @Test
+    void aTabOfBeforeTheSharingDoesNotUndoWhatTheRestDid() throws Exception {
+        share(bruno, "editor");
+        final String before = versionOf(ana);
+        final Browser anaTab = openSharing(ana);
+        final Browser brunoTab = openSharing(bruno);
+        final long epoch = epochOf(brunoTab.joined);
+        brunoTab.send("action", action("b-1", 1, epoch, LiveMapTest.add(50, 1)));
+        anaTab.await(m -> m.contains("addTopics"));
+        // The last change is hers, so what the API saves has her account.
+        anaTab.send("action", action("a-1", 1, epoch, LiveMapTest.text(1, "Of Ana")));
+        anaTab.await(m -> m.contains("\"type\":\"saved\"") && m.contains("\"seq\":2"));
+        brunoTab.send("leave", "{}");
+        anaTab.await(m -> m.contains("live-ended"));
+
+        assertEquals(HttpStatus.CONFLICT, save(ana, "Old tab", before).getStatusCode());
+        assertTrue(savedXml().contains("id=\"50\""));
+    }
+
+    @Test
+    void aMapWhoseLastEditorIsGoneIsStillSaved() throws Exception {
+        share(bruno, "editor");
+        jdbc.update("update mindmap set last_editor_id = 999999 where id = ?", mapNumber);
+        assertEquals(HttpStatus.NO_CONTENT, save(ana));
+        jdbc.update("update mindmap set last_editor_id = 999999 where id = ?", mapNumber);
+        jdbc.update("delete from mindmap_history where mindmap_id = ?", mapNumber);
+        final Browser anaTab = openSharing(ana);
+        final Browser brunoTab = openSharing(bruno);
+        anaTab.send("action", action("a-1", 1, epochOf(brunoTab.joined), LiveMapTest.text(1, "Live")));
+        brunoTab.await(m -> m.contains("\"type\":\"saved\"") && m.contains("\"seq\":1"));
+        assertTrue(savedXml().contains("Live"));
+        assertEquals(1, history().size());
+    }
+
+    @Test
+    void aSaveDoesNotPutBackWhoCanSeeTheMap() {
+        final TransactionTemplate transaction = new TransactionTemplate(transactionManager);
+        jdbc.update("update mindmap set public = true where id = ?", mapNumber);
+        transaction.executeWithoutResult(status -> {
+            final Mindmap mindmap = mindmapManager.getMindmapById(mapNumber);
+            // Meanwhile, its owner makes it private.
+            final HttpHeaders headers = new HttpHeaders();
+            headers.setContentType(MediaType.APPLICATION_JSON);
+            assertEquals(HttpStatus.NO_CONTENT, CompletableFuture.supplyAsync(() -> as(ana).exchange(
+                    "/api/restful/maps/" + mapId + "/publish", HttpMethod.PUT,
+                    new HttpEntity<>("{\"isPublic\":false}", headers), String.class).getStatusCode()).join());
+            // The save changes the content and not the row of the map, for which it would wait.
+            mindmap.setUnzipXml(XML.getBytes(StandardCharsets.UTF_8));
+            mindmapManager.updateMindmap(mindmap, false);
+        });
+        assertEquals(false, jdbc.queryForObject("select public from mindmap where id = ?", Boolean.class, mapNumber));
+    }
+
+    @Test
+    void whatChangedAMapBehindItsRoomIsKeptInTheHistory() throws Exception {
+        share(bruno, "editor");
+        final String version = versionOf(ana);
+        assertEquals(HttpStatus.NO_CONTENT, save(ana, "From outside", version).getStatusCode());
+        liveMapStore.save(mapNumber, XML, null, version);
+        assertTrue(isInHistory("From outside"));
+    }
+
+    @Test
+    void aSuspendedAccountLeavesAtOnce() throws Exception {
+        share(bruno, "editor");
+        final Browser anaTab = openSharing(ana);
+        final Browser brunoTab = openSharing(bruno);
+        final var account = userService.getUserBy(bruno.getEmail());
+        account.setSuspended(true);
+        userService.updateUser(account);
+        assertTrue(brunoTab.closed.await(5, TimeUnit.SECONDS));
+        assertTrue(brunoTab.refused, "It is not to come back");
+        anaTab.await(m -> m.contains("\"presence\"") && !m.contains("Bruno Test"));
+    }
+
+    @Test
+    void whoIsOnAMapIsCheckedAgainFromTimeToTime() throws Exception {
+        share(bruno, "editor");
+        open(ana);
+        final Browser brunoTab = open(bruno);
+        // By something that tells nobody.
+        jdbc.update("delete from collaboration where mindmap_id = ? and role_id <> 0", mapNumber);
+        mapRoomService.updateAllPermissions();
+        assertTrue(brunoTab.closed.await(5, TimeUnit.SECONDS));
+    }
+
+    @Test
+    void aCheckOfThePermissionsThatFailsIsTriedAgain() throws Exception {
+        share(bruno, "editor");
+        final Browser brunoTab = open(bruno);
+        doThrow(new QueryTimeoutException("No answer")).doCallRealMethod()
+                .when(mindmapService).findMembership(anyInt(), eq(mapNumber));
+        share(bruno, "viewer");
+        brunoTab.await(m -> m.contains("\"canEdit\":false"));
+    }
+
+    @Test
+    void aNewRoleKeepsThePersonOnTheMapWithTheirStar() throws Exception {
+        share(bruno, "viewer");
+        final HttpHeaders headers = new HttpHeaders();
+        headers.setContentType(MediaType.TEXT_PLAIN);
+        final String starred = "/api/restful/maps/" + mapId + "/starred";
+        as(bruno).exchange(starred, HttpMethod.PUT, new HttpEntity<>("true", headers), String.class);
+        openSharing(ana);
+        final Browser brunoTab = openSharing(bruno);
+        final AtomicReference<String> seenByOthers = new AtomicReference<>();
+        doAnswer(call -> {
+            // As another connection sees it while the mail is on its way.
+            seenByOthers.set(CompletableFuture.supplyAsync(() -> String.valueOf(mindmapService
+                    .findMembership(userService.getUserBy(bruno.getEmail()).getId(), mapNumber))).join());
+            Thread.sleep(800);
+            return null;
+        }).when(mailerService).sendEmail(any(), eq(bruno.getEmail()), any(), any(), any());
+        share(bruno, "editor");
+        assertEquals("Optional[MapMembership[canEdit=true]]", seenByOthers.get());
+        brunoTab.await(m -> m.contains("\"canEdit\":true") && !m.contains("\"canEdit\":false"));
+        assertFalse(brunoTab.closed.await(500, TimeUnit.MILLISECONDS));
+        assertEquals("true", as(bruno).getForEntity(starred, String.class).getBody());
+    }
+
+    @Test
+    void aBrowserThatCouldNotBeAttendedConnectsAgain() throws Exception {
+        share(bruno, "editor");
+        doThrow(new QueryTimeoutException("No answer")).when(mindmapService).findMembership(anyInt(), eq(mapNumber));
+        final Browser checked = connect(bruno, "/topic/maps/" + mapId);
+        assertTrue(checked.closed.await(5, TimeUnit.SECONDS));
+        assertFalse(checked.refused, "An ERROR frame is final for a browser");
+
+        doCallRealMethod().when(mindmapService).findMembership(anyInt(), eq(mapNumber));
+        doThrow(new QueryTimeoutException("No answer")).when(mindmapService).findSavedVersion(mapNumber);
+        final Browser joining = connect(bruno, "/app/maps/" + mapId + "/room");
+        assertTrue(joining.closed.await(5, TimeUnit.SECONDS));
+        assertFalse(joining.refused);
+
+        doCallRealMethod().when(mindmapService).findSavedVersion(mapNumber);
+        assertTrue(open(bruno).joined.contains("Bruno Test"));
+    }
+
+    @Test
+    void aBrowserThatAsksTooMuchIsRefused() throws Exception {
+        final Browser browser = connect(ana, "/topic/maps/" + mapId);
+        for (int i = 0; i < 70 && !browser.refused; i++) {
+            try {
+                browser.subscribe("/topic/maps/" + mapId);
+            } catch (IllegalStateException | MessageDeliveryException e) {
+                break;
+            }
+        }
+        assertTrue(browser.closed.await(5, TimeUnit.SECONDS));
+        assertTrue(browser.refused);
+    }
+
+    @Test
+    void everybodyLeavesASharedMapThatIsDeleted() throws Exception {
+        share(bruno, "editor");
+        final Browser anaTab = openSharing(ana);
+        final Browser brunoTab = openSharing(bruno);
+        // As the jobs that archive the maps of an account do.
+        jdbc.update("delete from mindmap where id = ?", mapNumber);
+        anaTab.send("action", action("a-1", 1, epochOf(brunoTab.joined), LiveMapTest.text(1, "Lost")));
+        assertTrue(anaTab.closed.await(5, TimeUnit.SECONDS));
+        assertTrue(brunoTab.closed.await(5, TimeUnit.SECONDS));
+        assertTrue(anaTab.refused && brunoTab.refused);
+        assertFalse(liveMaps.sharedMaps().contains(mapId));
+    }
+
+    @Test
+    void aSaveThatFailsIsTriedAgainLessAndLess() throws Exception {
+        share(bruno, "editor");
+        final Browser anaTab = openSharing(ana);
+        final Browser brunoTab = openSharing(bruno);
+        final AtomicInteger tries = new AtomicInteger();
+        doAnswer(call -> {
+            tries.incrementAndGet();
+            throw new QueryTimeoutException("No answer");
+        }).when(liveMapStore).save(eq(mapNumber), any(), any(), any());
+        anaTab.send("action", action("a-1", 1, epochOf(brunoTab.joined), LiveMapTest.text(1, "At last")));
+        brunoTab.await(m -> m.contains("At last"));
+        Thread.sleep(3500);
+        assertTrue(tries.get() >= 2 && tries.get() <= 3, "Tries: " + tries.get());
+        doCallRealMethod().when(liveMapStore).save(eq(mapNumber), any(), any(), any());
+        brunoTab.await(m -> m.contains("\"type\":\"saved\"") && m.contains("\"seq\":1"));
+        assertTrue(savedXml().contains("At last"));
+    }
+
+    @Test
+    void nobodyWaitsForeverForAMapThatIsBusy() throws Exception {
+        final CountDownLatch busy = new CountDownLatch(1);
+        final CountDownLatch done = new CountDownLatch(1);
+        final CompletableFuture<Void> other = CompletableFuture.runAsync(() -> {
+            try {
+                liveMaps.change(mapNumber, isShared -> {
+                    busy.countDown();
+                    try {
+                        done.await(30, TimeUnit.SECONDS);
+                    } catch (InterruptedException e) {
+                        Thread.currentThread().interrupt();
+                    }
+                });
+            } catch (Exception e) {
+                throw new IllegalStateException(e);
+            }
+        });
+        assertTrue(busy.await(5, TimeUnit.SECONDS));
+        final long start = System.nanoTime();
+        assertTrue(save(ana).is5xxServerError());
+        assertTrue(Duration.ofNanos(System.nanoTime() - start).toSeconds() < 15);
+        done.countDown();
+        other.join();
+        assertEquals(HttpStatus.NO_CONTENT, save(ana));
+    }
+
+    @Test
+    void onlyWhoSharesAMapSeesTheEmailsOfTheRest() {
+        share(bruno, "viewer");
+        jdbc.update("update mindmap set public = true where id = ?", mapNumber);
+        final String collabs = "/api/restful/maps/" + mapId + "/collabs";
+        final RestUser carla = user("Carla");
+        assertEquals(HttpStatus.OK, as(carla).getForEntity("/api/restful/maps/" + mapId + "/document/xml",
+                String.class).getStatusCode());
+        final ResponseEntity<String> refused = as(carla).getForEntity(collabs, String.class);
+        assertEquals(HttpStatus.FORBIDDEN, refused.getStatusCode());
+        assertFalse(refused.getBody().contains(bruno.getEmail()));
+        assertTrue(as(bruno).getForEntity(collabs, String.class).getBody().contains(ana.getEmail()));
+        assertTrue(as(ana).getForEntity(collabs, String.class).getBody().contains(bruno.getEmail()));
+    }
+
+    @Test
+    void theMessagesHaveTheirOwnThreads() {
+        assertSame(context.getBean("clientInboundThreads"),
+                context.getBean("clientInboundChannel", ExecutorSubscribableChannel.class).getExecutor());
+        assertSame(context.getBean("clientOutboundThreads"),
+                context.getBean("clientOutboundChannel", ExecutorSubscribableChannel.class).getExecutor());
     }
 
     @Test
@@ -618,6 +938,8 @@ class MapRoomIntegrationTest {
         private final BlockingQueue<String> messages = new LinkedBlockingQueue<>();
         private final List<String> seen = new ArrayList<>();
         private volatile StompSession session;
+        /** With an ERROR frame. */
+        private volatile boolean refused;
         private String joined;
 
         void connect(@Nullable String authorization) {
@@ -675,6 +997,11 @@ class MapRoomIntegrationTest {
             if (session != null && session.isConnected()) {
                 session.disconnect();
             }
+        }
+
+        @Override
+        public void handleFrame(@NotNull StompHeaders headers, @Nullable Object payload) {
+            refused = true;
         }
 
         @Override

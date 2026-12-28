@@ -21,6 +21,7 @@ package com.wisemapping.dao;
 import com.wisemapping.model.*;
 import com.wisemapping.security.DefaultPasswordEncoderFactories;
 import com.wisemapping.security.LegacyPasswordEncoder;
+import com.wisemapping.service.AccountClosedEvent;
 import com.wisemapping.service.InactiveMindmapMigrationService;
 import com.wisemapping.service.MetricsService;
 import jakarta.persistence.EntityManager;
@@ -36,6 +37,7 @@ import org.jetbrains.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Repository;
@@ -64,6 +66,8 @@ public class UserManagerImpl
     private InactiveMindmapMigrationService inactiveMindmapMigrationService;
     @Autowired
     private MetricsService metricsService;
+    @Autowired
+    private ApplicationEventPublisher eventPublisher;
 
     public UserManagerImpl() {
     }
@@ -212,6 +216,7 @@ public class UserManagerImpl
         entityManager.flush();
 
         entityManager.remove(user);
+        eventPublisher.publishEvent(new AccountClosedEvent(user.getId()));
     }
 
     @Transactional
@@ -260,6 +265,9 @@ public class UserManagerImpl
         
         if (suspendedChanged || activationChanged) {
             evictAccountCache(accountId);
+        }
+        if (mergedUser.isSuspended()) {
+            eventPublisher.publishEvent(new AccountClosedEvent(accountId));
         }
     }
 
@@ -572,6 +580,7 @@ public class UserManagerImpl
         
         // Evict from cache to ensure suspension status is immediately reflected
         evictAccountCache(user.getId());
+        eventPublisher.publishEvent(new AccountClosedEvent(user.getId()));
     }
 
     @Override

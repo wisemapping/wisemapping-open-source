@@ -18,6 +18,7 @@
 
 package com.wisemapping.mindmap.live;
 
+import com.wisemapping.mindmap.MapDocuments;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -105,6 +106,20 @@ public final class LiveMindmap {
             putInOrder(topic);
         }));
         return result;
+    }
+
+    /** Whether it can be saved: it has no more topics, nor deeper, than a map may. */
+    public boolean isWithinLimits() {
+        List<LiveTopic> level = branches;
+        int topics = 0;
+        for (int depth = 0; !level.isEmpty(); depth++) {
+            topics += level.size();
+            if (depth >= MapDocuments.MAX_DEPTH || topics > MapDocuments.MAX_TOPICS) {
+                return false;
+            }
+            level = level.stream().flatMap(topic -> topic.children().stream()).toList();
+        }
+        return true;
     }
 
     /** The topic, and those under it, by id. Empty when it is not there. */
