@@ -79,8 +79,8 @@ class TutorialTemplateMessagesTest {
             Locale.forLanguageTag("ar"), Locale.forLanguageTag("de"), Locale.forLanguageTag("en"),
             Locale.forLanguageTag("es"), Locale.forLanguageTag("fr"), Locale.forLanguageTag("hi"),
             Locale.forLanguageTag("it"), Locale.forLanguageTag("ja"), Locale.forLanguageTag("pt"),
-            Locale.forLanguageTag("ru"), Locale.forLanguageTag("uk"), Locale.forLanguageTag("zh-CN"),
-            Locale.forLanguageTag("zh"));
+            Locale.forLanguageTag("ru"), Locale.forLanguageTag("uk"), Locale.forLanguageTag("vi"),
+            Locale.forLanguageTag("zh-CN"), Locale.forLanguageTag("zh"));
 
     private static ResourceBundleMessageSource messageSource() {
         final ResourceBundleMessageSource source = new ResourceBundleMessageSource();
