@@ -60,7 +60,7 @@
     </xs:simpleContent>
   </xs:complexType>
 
-  <!-- Link type definition -->
+  <!-- Link type definition: with urlType "map", the url is the id of a map of this server -->
   <xs:complexType name="LinkType">
     <xs:attribute name="url" type="xs:anyURI" use="required"/>
     <xs:attribute name="urlType" type="wm:UrlType" use="optional"/>
@@ -157,6 +157,7 @@
       <xs:enumeration value="url"/>
       <xs:enumeration value="email"/>
       <xs:enumeration value="file"/>
+      <xs:enumeration value="map"/>
     </xs:restriction>
   </xs:simpleType>
 
