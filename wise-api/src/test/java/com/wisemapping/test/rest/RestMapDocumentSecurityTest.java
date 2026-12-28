@@ -71,7 +71,7 @@ class RestMapDocumentSecurityTest {
     @Test
     @DisplayName("Map XML is served as an inert download")
     void documentIsNotRenderable() {
-        final int mapId = createMap();
+        final String mapId = createMap();
 
         final ResponseEntity<String> response = owner.exchange(BASE_REST_URL + "/maps/" + mapId + "/document/xml",
                 HttpMethod.GET, new HttpEntity<>(headers(MediaType.APPLICATION_XML)), String.class);
@@ -87,7 +87,7 @@ class RestMapDocumentSecurityTest {
     @Test
     @DisplayName("PUT /maps/{id} rejects XML the document endpoint would reject")
     void updatePropertiesValidatesXml() {
-        final int mapId = createMap();
+        final String mapId = createMap();
         final String body = "{\"xml\":\"" + SCRIPT_MAP + "\"}";
 
         final ResponseEntity<String> response = owner.exchange(BASE_REST_URL + "/maps/" + mapId,
@@ -99,13 +99,13 @@ class RestMapDocumentSecurityTest {
         assertThat(stored.getBody()).doesNotContain("script");
     }
 
-    private int createMap() {
+    private String createMap() {
         final ResponseEntity<String> response = owner.exchange(
                 BASE_REST_URL + "/maps?title=DocumentSecurity" + System.nanoTime(), HttpMethod.POST,
                 new HttpEntity<>(null, headers(MediaType.APPLICATION_XML)), String.class);
         assertThat(response.getStatusCode().is2xxSuccessful()).as(response.getBody()).isTrue();
         final String path = response.getHeaders().getLocation().getPath();
-        return Integer.parseInt(path.substring(path.lastIndexOf('/') + 1));
+        return path.substring(path.lastIndexOf('/') + 1);
     }
 
     @NotNull

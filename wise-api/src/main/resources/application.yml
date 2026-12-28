@@ -89,6 +89,13 @@ spring:
           cache:
             provider: org.ehcache.jsr107.EhcacheCachingProvider
             uri: classpath:ehcache.xml
+  # The schema: Flyway runs at startup the scripts of db/migration/<database> that the database lacks.
+  flyway:
+    locations: classpath:db/migration/{vendor}
+    # A database from before Flyway has the schema of V1: it is taken as that, and gets the ones after.
+    baseline-on-migrate: true
+    baseline-version: 1
+  # Only the seed data (data-<platform>.sql): the schema is Flyway's.
   sql:
     init:
       mode: always

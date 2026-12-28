@@ -104,7 +104,7 @@ class MapRoomIntegrationTest {
 
     private RestUser ana;
     private RestUser bruno;
-    private int mapId;
+    private String mapId;
 
     @BeforeEach
     void createMap() {
@@ -124,7 +124,11 @@ class MapRoomIntegrationTest {
         final ResponseEntity<String> created = as(ana).exchange("/api/restful/maps?title=Shared", HttpMethod.POST,
                 new HttpEntity<>(xml, headers), String.class);
         final String location = created.getHeaders().getFirst(HttpHeaders.LOCATION);
-        mapId = Integer.parseInt(location.substring(location.lastIndexOf('/') + 1));
+        mapId = location.substring(location.lastIndexOf('/') + 1);
+    }
+
+    private int idOfMap() {
+        return mindmapService.findMapId(mapId).orElseThrow();
     }
 
     @AfterEach
@@ -189,8 +193,8 @@ class MapRoomIntegrationTest {
 
         final String saved = anaTab.await(m -> m.contains("\"type\":\"saved\"") && m.contains("\"seq\":2"));
         assertTrue(savedXml().contains("From Bruno"), saved);
-        assertTrue(saved.contains(mindmapService.findSavedVersion(mapId).orElseThrow().version()), saved);
-        assertTrue(mindmapService.findSavedVersion(mapId).orElseThrow()
+        assertTrue(saved.contains(mindmapService.findSavedVersion(idOfMap()).orElseThrow().version()), saved);
+        assertTrue(mindmapService.findSavedVersion(idOfMap()).orElseThrow()
                 .isSavedBy(userService.getUserBy(bruno.getEmail()).getId()));
 
         brunoTab.send("leave", "{}");
@@ -309,7 +313,7 @@ class MapRoomIntegrationTest {
     }
 
     private String savedXml() throws Exception {
-        return liveMapStore.load(mapId).orElseThrow().xml();
+        return liveMapStore.load(idOfMap()).orElseThrow().xml();
     }
 
     /** The ids, from the newest one. */

@@ -77,8 +77,9 @@ paths:
           in: path
           required: true
           schema:
-            type: integer
-          description: Mindmap ID
+            type: string
+            pattern: '^[0-9a-f]{32}$'
+          description: Mindmap ID (its hash)
       responses:
         '200':
           description: Mindmap details retrieved successfully
@@ -103,8 +104,9 @@ paths:
           in: path
           required: true
           schema:
-            type: integer
-          description: Mindmap ID
+            type: string
+            pattern: '^[0-9a-f]{32}$'
+          description: Mindmap ID (its hash)
         - name: minor
           in: query
           required: false
@@ -138,8 +140,9 @@ paths:
           in: path
           required: true
           schema:
-            type: integer
-          description: Mindmap ID
+            type: string
+            pattern: '^[0-9a-f]{32}$'
+          description: Mindmap ID (its hash)
       responses:
         '204':
           description: Mindmap deleted successfully
@@ -149,6 +152,34 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+
+  /maps/legacy/{number}:
+    get:
+      tags:
+        - Mindmaps
+      summary: Get the ID of a mindmap from the number in an old link
+      description: Mindmaps created before their ID was a hash have links with the number they have in the database
+      security: []
+      parameters:
+        - name: number
+          in: path
+          required: true
+          schema:
+            type: integer
+          description: Number in the old link
+      responses:
+        '200':
+          description: The mindmap is one the caller can see
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  id:
+                    type: string
+                    pattern: '^[0-9a-f]{32}$'
+        '403':
+          description: No old mindmap with that number, or not one the caller can see
 
   /maps/{id}/metadata:
     get:
@@ -162,8 +193,9 @@ paths:
           in: path
           required: true
           schema:
-            type: integer
-          description: Mindmap ID
+            type: string
+            pattern: '^[0-9a-f]{32}$'
+          description: Mindmap ID (its hash)
       responses:
         '200':
           description: Mindmap metadata retrieved successfully
@@ -189,8 +221,9 @@ paths:
           in: path
           required: true
           schema:
-            type: integer
-          description: Mindmap ID
+            type: string
+            pattern: '^[0-9a-f]{32}$'
+          description: Mindmap ID (its hash)
         - name: minor
           in: query
           required: false
@@ -239,8 +272,9 @@ paths:
           in: path
           required: true
           schema:
-            type: integer
-          description: Mindmap ID
+            type: string
+            pattern: '^[0-9a-f]{32}$'
+          description: Mindmap ID (its hash)
       responses:
         '200':
           description: Mindmap XML retrieved successfully
@@ -272,8 +306,9 @@ paths:
           in: path
           required: true
           schema:
-            type: integer
-          description: Mindmap ID
+            type: string
+            pattern: '^[0-9a-f]{32}$'
+          description: Mindmap ID (its hash)
       requestBody:
         required: true
         content:
@@ -298,8 +333,9 @@ paths:
           in: path
           required: true
           schema:
-            type: integer
-          description: Mindmap ID
+            type: string
+            pattern: '^[0-9a-f]{32}$'
+          description: Mindmap ID (its hash)
       requestBody:
         required: true
         content:
@@ -322,8 +358,9 @@ paths:
           in: path
           required: true
           schema:
-            type: integer
-          description: Mindmap ID
+            type: string
+            pattern: '^[0-9a-f]{32}$'
+          description: Mindmap ID (its hash)
       requestBody:
         required: true
         content:
@@ -346,8 +383,9 @@ paths:
           in: path
           required: true
           schema:
-            type: integer
-          description: Mindmap ID
+            type: string
+            pattern: '^[0-9a-f]{32}$'
+          description: Mindmap ID (its hash)
       requestBody:
         required: true
         content:
@@ -379,8 +417,9 @@ paths:
           in: path
           required: true
           schema:
-            type: integer
-          description: Mindmap ID
+            type: string
+            pattern: '^[0-9a-f]{32}$'
+          description: Mindmap ID (its hash)
       responses:
         '200':
           description: Starred status retrieved successfully
@@ -400,8 +439,9 @@ paths:
           in: path
           required: true
           schema:
-            type: integer
-          description: Mindmap ID
+            type: string
+            pattern: '^[0-9a-f]{32}$'
+          description: Mindmap ID (its hash)
       requestBody:
         required: true
         content:
@@ -425,8 +465,9 @@ paths:
           in: path
           required: true
           schema:
-            type: integer
-          description: Mindmap ID
+            type: string
+            pattern: '^[0-9a-f]{32}$'
+          description: Mindmap ID (its hash)
       responses:
         '200':
           description: Mindmap history retrieved successfully
@@ -446,8 +487,9 @@ paths:
           in: path
           required: true
           schema:
-            type: integer
-          description: Mindmap ID
+            type: string
+            pattern: '^[0-9a-f]{32}$'
+          description: Mindmap ID (its hash)
         - name: hid
           in: path
           required: true
@@ -469,8 +511,9 @@ paths:
           in: path
           required: true
           schema:
-            type: integer
-          description: Mindmap ID
+            type: string
+            pattern: '^[0-9a-f]{32}$'
+          description: Mindmap ID (its hash)
         - name: hid
           in: path
           required: true
@@ -497,7 +540,8 @@ paths:
           in: path
           required: true
           schema:
-            type: integer
+            type: string
+            pattern: '^[0-9a-f]{32}$'
           description: Source mindmap ID
       requestBody:
         required: true
@@ -562,8 +606,9 @@ components:
       type: object
       properties:
         id:
-          type: integer
-          description: Unique mindmap identifier
+          type: string
+          pattern: '^[0-9a-f]{32}$'
+          description: Mindmap identifier (its hash)
         title:
           type: string
           description: Mindmap title

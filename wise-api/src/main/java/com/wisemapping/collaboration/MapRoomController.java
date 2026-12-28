@@ -52,6 +52,9 @@ public class MapRoomController {
     @Autowired
     private MapRoomService mapRoomService;
 
+    @Autowired
+    private MapHashes mapHashes;
+
     /**
      * What a tab tells when it joins, in headers of its frame: that it can edit along with others, and, when it
      * comes back after a cut, its copy of the map and where it was, as {@code epoch:seq}.
@@ -64,11 +67,14 @@ public class MapRoomController {
     /** Not answered when the connection has ended meanwhile. */
     @SubscribeMapping("/maps/{id}/room")
     @Nullable
-    public Joined join(@DestinationVariable int id,
+    public Joined join(@DestinationVariable String id,
                        @Header(SimpMessageHeaderAccessor.SESSION_ID_HEADER) String sessionId,
                        SimpMessageHeaderAccessor headers,
                        Principal principal) throws AccessDeniedSecurityException {
-        return mapRoomService.join(id, sessionId, accountOf(principal), arrivalOf(headers)).orElse(null);
+        final Account account = accountOf(principal);
+        final int mapId = mapHashes.idOf(id)
+                .orElseThrow(() -> new AccessDeniedSecurityException("Map could not be found. Id:" + id));
+        return mapRoomService.join(mapId, sessionId, account, arrivalOf(headers)).orElse(null);
     }
 
     @NotNull
@@ -84,44 +90,44 @@ public class MapRoomController {
     }
 
     @MessageMapping("/maps/{id}/cursor")
-    public void moveCursor(@DestinationVariable int id,
+    public void moveCursor(@DestinationVariable String id,
                            @Header(SimpMessageHeaderAccessor.SESSION_ID_HEADER) String sessionId,
                            @Payload CursorPosition position) {
-        mapRoomService.moveCursor(id, sessionId, position);
+        mapHashes.idOf(id).ifPresent(mapId -> mapRoomService.moveCursor(mapId, sessionId, position));
     }
 
     @MessageMapping("/maps/{id}/action")
-    public void play(@DestinationVariable int id,
+    public void play(@DestinationVariable String id,
                      @Header(SimpMessageHeaderAccessor.SESSION_ID_HEADER) String sessionId,
                      @Payload ActionRequest action) {
-        mapRoomService.play(id, sessionId, action);
+        mapHashes.idOf(id).ifPresent(mapId -> mapRoomService.play(mapId, sessionId, action));
     }
 
     @MessageMapping("/maps/{id}/lock")
-    public void lock(@DestinationVariable int id,
+    public void lock(@DestinationVariable String id,
                      @Header(SimpMessageHeaderAccessor.SESSION_ID_HEADER) String sessionId,
                      @Payload LockRequest request) {
-        mapRoomService.lock(id, sessionId, request);
+        mapHashes.idOf(id).ifPresent(mapId -> mapRoomService.lock(mapId, sessionId, request));
     }
 
     @MessageMapping("/maps/{id}/activity")
-    public void showActivity(@DestinationVariable int id,
+    public void showActivity(@DestinationVariable String id,
                              @Header(SimpMessageHeaderAccessor.SESSION_ID_HEADER) String sessionId,
                              @Payload Activity activity) {
-        mapRoomService.showActivity(id, sessionId, activity);
+        mapHashes.idOf(id).ifPresent(mapId -> mapRoomService.showActivity(mapId, sessionId, activity));
     }
 
     @MessageMapping("/maps/{id}/claim")
-    public void claim(@DestinationVariable int id,
+    public void claim(@DestinationVariable String id,
                       @Header(SimpMessageHeaderAccessor.SESSION_ID_HEADER) String sessionId,
                       Principal principal) {
-        mapRoomService.claim(id, sessionId, accountOf(principal));
+        mapHashes.idOf(id).ifPresent(mapId -> mapRoomService.claim(mapId, sessionId, accountOf(principal)));
     }
 
     @MessageMapping("/maps/{id}/leave")
-    public void leave(@DestinationVariable int id,
+    public void leave(@DestinationVariable String id,
                       @Header(SimpMessageHeaderAccessor.SESSION_ID_HEADER) String sessionId) {
-        mapRoomService.leave(id, sessionId);
+        mapHashes.idOf(id).ifPresent(mapId -> mapRoomService.leave(mapId, sessionId));
     }
 
     @EventListener

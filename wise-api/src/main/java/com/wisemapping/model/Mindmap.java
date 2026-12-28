@@ -66,6 +66,14 @@ public class Mindmap implements Serializable {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private int id;
 
+    /** What the map is known by outside the API, which never shows its id: see {@link MapHash}. */
+    @Column(name = "map_hash", unique = true, updatable = false, length = 32)
+    private String hash;
+
+    /** Whether it is from when maps were known by their id: the links with it still open the map. */
+    @Column(name = "legacy_id", nullable = false, updatable = false)
+    private boolean legacyId;
+
     @Column(name = "creation_date")
     private Calendar creationTime;
 
@@ -124,6 +132,13 @@ public class Mindmap implements Serializable {
     private Account storedEditor;
 
     public Mindmap() {
+    }
+
+    @PrePersist
+    void created() {
+        if (hash == null) {
+            hash = MapHash.create();
+        }
     }
 
     @PostLoad
@@ -361,6 +376,23 @@ public class Mindmap implements Serializable {
 
     public void setId(int id) {
         this.id = id;
+    }
+
+    /** Null until the map is saved for the first time. */
+    public String getHash() {
+        return hash;
+    }
+
+    public void setHash(@Nullable String hash) {
+        this.hash = hash;
+    }
+
+    public boolean isLegacyId() {
+        return legacyId;
+    }
+
+    public void setLegacyId(boolean legacyId) {
+        this.legacyId = legacyId;
     }
 
     public String getTitle() {

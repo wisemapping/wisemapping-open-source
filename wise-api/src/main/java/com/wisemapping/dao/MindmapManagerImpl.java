@@ -1118,6 +1118,24 @@ public class MindmapManagerImpl
 
     @Override
     @NotNull
+    public Optional<Integer> findMindmapId(@NotNull String hash) {
+        return entityManager.createQuery(
+                        "SELECT m.id FROM com.wisemapping.model.Mindmap m WHERE m.hash = :hash", Integer.class)
+                .setParameter("hash", hash)
+                .getResultStream().findFirst();
+    }
+
+    @Override
+    @NotNull
+    public Optional<String> findMindmapHash(int mindmapId) {
+        return entityManager.createQuery(
+                        "SELECT m.hash FROM com.wisemapping.model.Mindmap m WHERE m.id = :mindmapId", String.class)
+                .setParameter("mindmapId", mindmapId)
+                .getResultStream().findFirst();
+    }
+
+    @Override
+    @NotNull
     public Optional<SavedVersion> findSavedVersion(int mindmapId) {
         final TypedQuery<Object[]> query = entityManager.createQuery(
                 "SELECT x.zippedXml, e.id FROM com.wisemapping.model.Mindmap m " +

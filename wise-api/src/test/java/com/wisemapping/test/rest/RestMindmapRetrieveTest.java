@@ -93,7 +93,7 @@ public class RestMindmapRetrieveTest {
 
         final JsonNode body = objectMapper.readTree(Objects.requireNonNull(response.getBody()));
         assertEquals(title, body.path("title").asText(), "The title must round-trip");
-        assertTrue(body.path("id").asInt() > 0, "The map id must be populated");
+        assertTrue(body.path("id").asText().matches("[0-9a-f]{32}"), "The id must be the hash: " + body.path("id"));
         assertEquals(user.getEmail(), body.path("creator").asText(), "creator must be the account that created it");
         assertEquals(user.getEmail(), body.path("owner").asText(), "owner must be the account that created it");
         assertFalse(body.path("public").asBoolean(), "A freshly created map must not be public");

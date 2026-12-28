@@ -72,6 +72,20 @@ public interface MindmapService {
     @NotNull
     Optional<MapMembership> findMembership(int accountId, int mapId);
 
+    /**
+     * The id of the map with that hash, which is what the rest of the API works with. It says nothing
+     * about the map: whoever asks for it must check the permissions on the id.
+     */
+    @NotNull
+    Optional<Integer> findMapId(@NotNull String hash);
+
+    /** The map an old link names by its id. Access is denied when the map was created after links stopped doing it. */
+    Mindmap findLegacyMindmap(int mapId);
+
+    /** What a map is known by outside the API. */
+    @NotNull
+    Optional<String> findMapHash(int mapId);
+
     /** What is saved now: read from the database, not from a map loaded before. Empty without a map. */
     @NotNull
     Optional<SavedVersion> findSavedVersion(int mapId);

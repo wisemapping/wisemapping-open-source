@@ -130,6 +130,7 @@ public class AppConfig implements WebMvcConfigurer {
                         .requestMatchers("/api/restful/authenticate").permitAll()
                         .requestMatchers("/api/restful/users", "/api/restful/users/").permitAll()
                         .requestMatchers("/api/restful/app/config").permitAll()
+                        .requestMatchers("/api/restful/maps/legacy/*").permitAll()
                         .requestMatchers("/api/restful/maps/*/metadata").permitAll()
                         .requestMatchers("/api/restful/maps/*/document/xml").permitAll()
                         .requestMatchers("/api/restful/maps/*/document/xml-pub").permitAll()

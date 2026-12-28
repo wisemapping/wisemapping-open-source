@@ -18,6 +18,9 @@
 
 package com.wisemapping.test.rest;
 
+import com.wisemapping.service.MindmapService;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Qualifier;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.wisemapping.config.AppConfig;
@@ -50,6 +53,10 @@ public class AdminControllerTest {
     private static final String REGULAR_PASSWORD = "password";
 
     private TestRestTemplate restTemplate;
+    @Autowired
+    @Qualifier("mindmapService")
+    private MindmapService mindmapService;
+
     @LocalServerPort
     private int port;
     private final ObjectMapper objectMapper = new ObjectMapper();
@@ -358,7 +365,7 @@ public class AdminControllerTest {
         final String mapId = location.substring(location.lastIndexOf('/') + 1);
 
         final ResponseEntity<String> deleted = restTemplate.withBasicAuth(ADMIN_USER, ADMIN_PASSWORD)
-                .exchange("/api/restful/admin/maps/" + mapId, HttpMethod.DELETE,
+                .exchange("/api/restful/admin/maps/" + mindmapService.findMapId(mapId).orElseThrow(), HttpMethod.DELETE,
                         new HttpEntity<>(new HttpHeaders()), String.class);
         assertEquals(HttpStatus.NO_CONTENT, deleted.getStatusCode(), "Body: " + deleted.getBody());
 

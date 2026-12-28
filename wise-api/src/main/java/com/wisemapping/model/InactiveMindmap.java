@@ -42,6 +42,10 @@ public class InactiveMindmap implements Serializable {
     @Column(name = "original_mindmap_id")
     private int originalMindmapId;
 
+    /** Kept to give it back to the map if it is restored. Null in those archived before maps had one. */
+    @Column(name = "map_hash", length = 32)
+    private String hash;
+
     @Column(name = "creation_date")
     private Calendar creationTime;
 
@@ -85,6 +89,7 @@ public class InactiveMindmap implements Serializable {
 
     public InactiveMindmap(Mindmap originalMindmap, String migrationReason) {
         this.originalMindmapId = originalMindmap.getId();
+        this.hash = originalMindmap.getHash();
         this.creationTime = originalMindmap.getCreationTime();
         this.lastModificationTime = originalMindmap.getLastModificationTime();
         this.creator = originalMindmap.getCreator();
@@ -112,6 +117,14 @@ public class InactiveMindmap implements Serializable {
 
     public void setOriginalMindmapId(int originalMindmapId) {
         this.originalMindmapId = originalMindmapId;
+    }
+
+    public String getHash() {
+        return hash;
+    }
+
+    public void setHash(String hash) {
+        this.hash = hash;
     }
 
     public Calendar getCreationTime() {

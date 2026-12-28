@@ -18,6 +18,7 @@
 
 package com.wisemapping.mindmap.live;
 
+import com.wisemapping.model.MapHash;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -44,6 +45,7 @@ public record LiveFeature(@NotNull String type, @NotNull Map<String, String> att
     private static final Pattern NUMBER = Pattern.compile("[+-]?(\\d+\\.?\\d*|\\.\\d+)([eE][+-]?\\d+)?");
     private static final Pattern DAY = Pattern.compile("\\d{4}-\\d{2}-\\d{2}");
     private static final String MAP_LINK = "map";
+    private static final Pattern MAP_ID = Pattern.compile(MapHash.REGEX + "|[0-9]{1,10}");
 
     static boolean isSupported(@NotNull String type) {
         return switch (type) {
@@ -79,11 +81,14 @@ public record LiveFeature(@NotNull String type, @NotNull Map<String, String> att
         return new LiveFeature(type, result);
     }
 
-    /** LinkModel.ts. The url of a map of this server is made an id by the editor, which knows the address. */
+    /**
+     * LinkModel.ts. The url of a map of this server is made the hash of the map by the editor, which knows the
+     * address. Those made before maps had one have its id.
+     */
     private static void putLink(@NotNull Map<String, String> result, @NotNull Map<String, String> given) {
         final String url = required(given.get("url"), LINK);
-        if (MAP_LINK.equals(given.get("urlType")) && url.matches("[0-9]+")) {
-            result.put("url", url.replaceFirst("^0+(?=.)", ""));
+        if (MAP_LINK.equals(given.get("urlType")) && MAP_ID.matcher(url).matches()) {
+            result.put("url", url);
             result.put("urlType", MAP_LINK);
             return;
         }

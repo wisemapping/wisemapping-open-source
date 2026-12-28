@@ -208,7 +208,7 @@ public class RestMindmapControllerTest {
     @Test
     public void unknownMapIsForbidden() {
         final TestRestTemplate restTemplate = this.restTemplate.withBasicAuth(user.getEmail(), user.getPassword());
-        final ResponseEntity<String> response = restTemplate.exchange("/api/restful/maps/" + Integer.MAX_VALUE + "/collabs", HttpMethod.GET,
+        final ResponseEntity<String> response = restTemplate.exchange("/api/restful/maps/" + "0".repeat(32) + "/collabs", HttpMethod.GET,
                 new HttpEntity<>(createHeaders(MediaType.APPLICATION_JSON)), String.class);
         assertEquals(HttpStatus.FORBIDDEN, response.getStatusCode(), "Body: " + response.getBody());
     }
@@ -741,7 +741,7 @@ public class RestMindmapControllerTest {
         final List<RestMindmapInfo> mindmapsInfo = fetchMaps(requestHeaders, template).getMindmapsInfo();
         return mindmapsInfo
                 .stream()
-                .filter(m -> m.getId() == Integer.parseInt(mapId))
+                .filter(m -> m.getId().equals(mapId))
                 .findAny();
     }
 
@@ -996,7 +996,7 @@ public class RestMindmapControllerTest {
         final String title2 = "Batch delete map 2";
         addNewMap(restTemplate, title2);
 
-        final String maps = fetchMaps(requestHeaders, restTemplate).getMindmapsInfo().stream().map(map -> String.valueOf(map.getId())).collect(Collectors.joining(","));
+        final String maps = fetchMaps(requestHeaders, restTemplate).getMindmapsInfo().stream().map(map -> map.getId()).collect(Collectors.joining(","));
 
         final ResponseEntity<String> exchange = restTemplate.exchange("/api/restful/maps/batch?ids=" + maps, HttpMethod.DELETE, null, String.class);
         assertTrue(exchange.getStatusCode().is2xxSuccessful(), "Status code:" + exchange.getStatusCode() + " - " + exchange.getBody());

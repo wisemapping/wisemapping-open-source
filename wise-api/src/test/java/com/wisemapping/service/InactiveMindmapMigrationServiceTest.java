@@ -382,6 +382,8 @@ public class InactiveMindmapMigrationServiceTest {
         originalMindmap.setPublic(true);
         mindmapManager.saveMindmap(originalMindmap);
         entityManager.flush();
+        final String hash = originalMindmap.getHash();
+        assertNotNull(hash);
 
         // Migrate to inactive
         inactiveMindmapMigrationService.processInactiveMindmapMigration();
@@ -406,6 +408,7 @@ public class InactiveMindmapMigrationServiceTest {
         
         assertNotNull(detailedRestoredMindmap, "Should find the detailed mindmap");
         assertEquals("Important description", detailedRestoredMindmap.getDescription());
+        assertEquals(hash, detailedRestoredMindmap.getHash(), "The links of the map must open it again");
         assertTrue(detailedRestoredMindmap.isPublic());
         assertEquals(inactiveUser1.getId(), detailedRestoredMindmap.getCreator().getId());
         assertEquals(inactiveUser1.getId(), detailedRestoredMindmap.getLastEditor().getId());

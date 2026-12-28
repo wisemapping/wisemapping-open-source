@@ -73,6 +73,9 @@ public class MapRoomServiceImpl implements MapRoomService {
     private SimpMessagingTemplate messagingTemplate;
 
     @Autowired
+    private MapHashes mapHashes;
+
+    @Autowired
     private StompConnections connections;
 
     @Autowired
@@ -105,7 +108,7 @@ public class MapRoomServiceImpl implements MapRoomService {
             @Override
             public void tell(int mapId, @NotNull Object message) {
                 final boolean isAction = message instanceof Action || message instanceof Rejected;
-                messagingTemplate.convertAndSend(topicOf(mapId) + (isAction ? "/actions" : ""), message);
+                send(mapId, isAction ? "/actions" : "", message);
             }
         });
         expiration = taskScheduler.scheduleWithFixedDelay(() -> {
@@ -123,8 +126,10 @@ public class MapRoomServiceImpl implements MapRoomService {
         liveMaps.stop();
     }
 
-    static String topicOf(int mapId) {
-        return "/topic/maps/" + mapId;
+    /** Sends a message to those who have the map open. */
+    private void send(int mapId, @NotNull String topic, @NotNull Object message) {
+        mapHashes.hashOf(mapId).ifPresent(
+                hash -> messagingTemplate.convertAndSend("/topic/maps/" + hash + topic, message));
     }
 
     @Override
@@ -197,7 +202,7 @@ public class MapRoomServiceImpl implements MapRoomService {
     @Override
     public void showActivity(int mapId, @NotNull String sessionId, @NotNull Activity activity) {
         rooms.showActivity(mapId, sessionId, activity)
-                .ifPresent(shown -> messagingTemplate.convertAndSend(topicOf(mapId) + "/activity", shown));
+                .ifPresent(shown -> send(mapId, "/activity", shown));
     }
 
     @Override
@@ -232,7 +237,7 @@ public class MapRoomServiceImpl implements MapRoomService {
     }
 
     private void announceSaved(int mapId, @Nullable String version) {
-        messagingTemplate.convertAndSend(topicOf(mapId), new Saved(version, 0, 0));
+        send(mapId, "", new Saved(version, 0, 0));
     }
 
     /**
@@ -269,10 +274,10 @@ public class MapRoomServiceImpl implements MapRoomService {
     }
 
     private void showCursor(int mapId, @NotNull Cursor cursor) {
-        messagingTemplate.convertAndSend(topicOf(mapId) + "/cursors", cursor);
+        send(mapId, "/cursors", cursor);
     }
 
     private void announceChanges() {
-        rooms.takeChanges().forEach((mapId, presence) -> messagingTemplate.convertAndSend(topicOf(mapId), presence));
+        rooms.takeChanges().forEach((mapId, presence) -> send(mapId, "", presence));
     }
 }

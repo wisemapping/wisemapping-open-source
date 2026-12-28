@@ -38,10 +38,10 @@ Default seed credentials in dev: `test@wisemapping.org` / `test`.
 
 ## Configuration model
 
-`wise-api/src/main/resources/application.yml` holds defaults for every feature. Don't edit it for environment-specific values — override via Spring's external config (`--spring.config.additional-location=...`) or environment variables. Example overlays live in `config/database/` (e.g. `app-postgresql.yaml`).
+`wise-api/src/main/resources/application.yml` holds defaults for every feature. Don't edit it for environment-specific values — override via Spring's external config (`--spring.config.additional-location=...`) or environment variables. Example overlays live in `distribution/app-*/app.yml`.
 
 Key namespaces (read `application.yml` before changing behavior):
-- `spring.datasource` — defaults to embedded HSQLDB. Switch to `postgresql`/`mysql`/`mariadb` by overriding driver/url/username/password; the matching `schema-*.sql` and `data-*.sql` under `src/main/resources/` are auto-applied. Reference overlays live under `distribution/app-{postgresql,mysql,mariadb}/app.yml`.
+- `spring.datasource` — defaults to embedded HSQLDB. Switch to `postgresql`/`mysql`/`mariadb` by overriding driver/url/username/password; Flyway applies the matching `db/migration/<database>` scripts, and `spring.sql.init.platform` picks the `data-*.sql` seed. Reference overlays live under `distribution/app-{postgresql,mysql,mariadb}/app.yml`.
 - `spring.security.oauth2.client` — Google/Facebook OAuth2, plus a generic OpenID Connect provider under the registration id `oidc` (see `doc/oidc/README.md`); client IDs/secrets are expected to be supplied via overlay. Configuring `oidc` disables database email/password login, self-registration and password reset by design (`LocalLoginPolicy`), so every login goes through the identity provider.
 - `spring.ldap` + `app.security.ldap` — LDAP auth (see `doc/ldap/README.md`). Disabled by default.
 - `app.jwt` — JWT signing key + expiration (used by `JwtTokenUtil`, `JwtAuthController`).
@@ -145,7 +145,12 @@ Patterns observed across the existing code — match them when adding new files.
 
 **Validation** — input validation belongs in `validator/` (`@Component`-based validators like `MapInfoValidator`, `HtmlContentValidator`). Throw `ValidationException` / `HtmlContentValidationException` with a `MSG_KEY` rather than returning error strings.
 
-**SQL & schema** — schema lives in `schema-{hsqldb,mysql,mariadb,postgresql}.sql` and seed data in `data-*.sql`. A schema change must be applied to **all four** dialect files; CI runs against HSQLDB but production is PostgreSQL. `schema-mariadb.sql` / `data-mariadb.sql` should normally be kept in lockstep with the MySQL variants.
+**SQL & schema** — the schema is managed by **Flyway**, and only by it: nobody runs SQL by hand on a database, and Hibernate never changes one (`ddl-auto` is `none` or `validate`). At startup the API runs the scripts of `src/main/resources/db/migration/{hsqldb,postgresql,mysql,mariadb}/` that the database lacks. Seed data is in `data-*.sql`. For every schema change:
+- **Add a new script** `V<next number>__<what_it_does>.sql`, with the same number and name in **all four** folders; CI runs against HSQLDB but production is PostgreSQL. The MariaDB one is normally the same as the MySQL one.
+- **Never edit, rename or delete a script that has been released** (`V1` is the schema from before Flyway): Flyway checks their checksums, and the API does not start on a database that ran the old text. A correction is another script.
+- **Every change can be rolled back**: the version before the change must work, reading and writing, on the changed database, so that going back is only deploying it again, with no SQL and no lost data. So a script only **adds**: a new column is nullable or has a default, as the old version does not write it. What the new version stops using (a column, a table, a value) stays, and is dropped, renamed, narrowed or made `NOT NULL` by **another script in a later release**, when nobody would go back to a version that needs it. To rename or change the type of a column: add the new one and write both, then in the later release drop the old one. Rows the old version writes after a rollback must be completed when the new one comes back (`afterMigrate__map_hash.sql`). The same goes for what is stored inside a column, such as the map XML: a version first learns to read a new form, and only the next one writes it.
+- **Migrate the data in the same script** (`V2__map_hash.sql` is an example), so that the new version works on a database with content as soon as it starts. MySQL and MariaDB can not roll back DDL: keep each script small.
+- **Try it on a database with content** of PostgreSQL, MySQL and MariaDB (their images in Docker), start the previous version of the API on the result, and cover both in `SchemaMigrationTest`.
 
 ### Database Standards & Type Mappings
 To ensure cross-platform consistency and resolve encoding/case-sensitivity issues (ref: Issue #69), follow these standards:
@@ -170,7 +175,7 @@ To ensure cross-platform consistency and resolve encoding/case-sensitivity issue
 **Documenting changes** — a change is not done until it is documented.
 - **Changelog**: every functional change (feature, bug fix, security fix, breaking change, behavior or configuration change an operator would notice) adds an entry under `## [Unreleased]` → `### 🔧 Backend (wisemapping-open-source)` in `CHANGELOG.md`, in the matching `Security & Privacy` / `Features` / `Bug Fixes` / `Maintenance` subsection. Follow the existing style: a bold title, then what changed and why it matters to users or operators. Pure refactors and test-only changes need no entry. Use the `update-changelog` skill to regenerate the section before a release.
 - **Docs**: a change to configuration, deployment or authentication updates the doc that owns the topic (`doc/<topic>/README.md`, `distribution/<variant>/README.md`, the comments in `application.yml`). Keep one source per topic and link to it rather than copying it. `distribution/app/README.md` is the Docker Hub page: keep it short, link to the repo with absolute GitHub URLs, and paste it to Docker Hub by hand at release (no workflow syncs it).
-- **Breaking changes** (removed features, config keys, data migrations) also need upgrade instructions in the changelog entry.
+- **Breaking changes** (removed features, config keys, migrations that need something from the operator) also need upgrade instructions in the changelog entry.
 
 ## The map model is a copy of the frontend's
 

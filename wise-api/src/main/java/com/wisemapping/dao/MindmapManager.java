@@ -293,6 +293,14 @@ public interface MindmapManager {
     @Nullable
     Calendar getMindmapLastModificationTime(int mindmapId);
 
+    /** The id of the mindmap with that hash. */
+    @NotNull
+    Optional<Integer> findMindmapId(@NotNull String hash);
+
+    /** The hash of a mindmap. */
+    @NotNull
+    Optional<String> findMindmapHash(int mindmapId);
+
     /**
      * What is saved of a mindmap now, and by whom. Always queried: a mindmap that is already loaded in
      * the session may be older.

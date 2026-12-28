@@ -51,9 +51,6 @@ public class RestMindmapInfo {
     @JsonIgnore
     private Set<RestLabel> restLabels;
 
-    @JsonIgnore
-    private int mapId = -1;
-
     private final Collaborator collaborator;
 
     private String cachedCreationTime;
@@ -133,16 +130,13 @@ public class RestMindmapInfo {
         this.restLabels = restLabels;
     }
 
-    public int getId() {
-        int result = this.mapId;
-        if (mapId == -1) {
-            result = mindmap.getId();
-        }
-        return result;
+    /** The hash of the map: its id in the database is never shown. */
+    public String getId() {
+        return mindmap.getHash();
     }
 
-    public void setId(int id) {
-        this.mapId = id;
+    public void setId(String id) {
+        mindmap.setHash(id);
     }
 
     public String getCreator() {

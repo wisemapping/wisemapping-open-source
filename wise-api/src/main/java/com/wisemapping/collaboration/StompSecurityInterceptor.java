@@ -18,6 +18,7 @@
 
 package com.wisemapping.collaboration;
 
+import com.wisemapping.model.MapHash;
 import com.wisemapping.security.JwtAuthenticator;
 import com.wisemapping.security.UserDetails;
 import com.wisemapping.service.MindmapService;
@@ -59,8 +60,10 @@ public class StompSecurityInterceptor implements ChannelInterceptor {
     private static final Logger logger = LoggerFactory.getLogger(StompSecurityInterceptor.class);
 
     private static final Pattern SUBSCRIPTION = Pattern
-            .compile("/topic/maps/(\\d{1,9})(?:/(?:cursors|actions|activity))?|/app/maps/(\\d{1,9})/room");
-    private static final Pattern MESSAGE = Pattern.compile("/app/maps/\\d{1,9}/(?:cursor|action|activity|lock|claim|leave)");
+            .compile("/topic/maps/(" + MapHash.REGEX + ")(?:/(?:cursors|actions|activity))?|/app/maps/("
+                    + MapHash.REGEX + ")/room");
+    private static final Pattern MESSAGE = Pattern
+            .compile("/app/maps/" + MapHash.REGEX + "/(?:cursor|action|activity|lock|claim|leave)");
 
     // Lazy: the channels these frames go through are built before the persistence beans.
     @Autowired
@@ -71,6 +74,9 @@ public class StompSecurityInterceptor implements ChannelInterceptor {
     @Lazy
     @Qualifier("mindmapService")
     private MindmapService mindmapService;
+
+    @Autowired
+    private MapHashes mapHashes;
 
     @Autowired
     private StompConnections connections;
@@ -131,8 +137,10 @@ public class StompSecurityInterceptor implements ChannelInterceptor {
         if (!matcher.matches()) {
             throw new AccessDeniedException("Destination not allowed");
         }
-        final int mapId = Integer.parseInt(matcher.group(1) != null ? matcher.group(1) : matcher.group(2));
-        if (mindmapService.findMembership(user.getUserId(), mapId).isEmpty()) {
+        final boolean isMember = mapHashes.findId(matcher.group(1) != null ? matcher.group(1) : matcher.group(2))
+                .flatMap(mapId -> mindmapService.findMembership(user.getUserId(), mapId))
+                .isPresent();
+        if (!isMember) {
             throw new AccessDeniedException("The map is not shared with the user");
         }
     }

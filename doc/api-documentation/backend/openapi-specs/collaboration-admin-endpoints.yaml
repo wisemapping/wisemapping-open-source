@@ -14,8 +14,9 @@ paths:
           in: path
           required: true
           schema:
-            type: integer
-          description: Mindmap ID
+            type: string
+            pattern: '^[0-9a-f]{32}$'
+          description: Mindmap ID (its hash)
       responses:
         '200':
           description: Collaborators retrieved successfully
@@ -34,8 +35,9 @@ paths:
           in: path
           required: true
           schema:
-            type: integer
-          description: Mindmap ID
+            type: string
+            pattern: '^[0-9a-f]{32}$'
+          description: Mindmap ID (its hash)
       requestBody:
         required: true
         content:
@@ -56,8 +58,9 @@ paths:
           in: path
           required: true
           schema:
-            type: integer
-          description: Mindmap ID
+            type: string
+            pattern: '^[0-9a-f]{32}$'
+          description: Mindmap ID (its hash)
       requestBody:
         required: true
         content:
@@ -78,8 +81,9 @@ paths:
           in: path
           required: true
           schema:
-            type: integer
-          description: Mindmap ID
+            type: string
+            pattern: '^[0-9a-f]{32}$'
+          description: Mindmap ID (its hash)
         - name: email
           in: query
           required: true
@@ -171,8 +175,9 @@ paths:
           in: path
           required: true
           schema:
-            type: integer
-          description: Mindmap ID
+            type: string
+            pattern: '^[0-9a-f]{32}$'
+          description: Mindmap ID (its hash)
       requestBody:
         required: true
         content:
@@ -195,8 +200,9 @@ paths:
           in: path
           required: true
           schema:
-            type: integer
-          description: Mindmap ID
+            type: string
+            pattern: '^[0-9a-f]{32}$'
+          description: Mindmap ID (its hash)
         - name: lid
           in: path
           required: true
@@ -488,7 +494,7 @@ paths:
           required: true
           schema:
             type: integer
-          description: Mindmap ID
+          description: Number of the mindmap in the database
       responses:
         '200':
           description: Mindmap retrieved successfully
@@ -510,7 +516,7 @@ paths:
           required: true
           schema:
             type: integer
-          description: Mindmap ID
+          description: Number of the mindmap in the database
       requestBody:
         required: true
         content:
@@ -538,7 +544,7 @@ paths:
           required: true
           schema:
             type: integer
-          description: Mindmap ID
+          description: Number of the mindmap in the database
       responses:
         '204':
           description: Mindmap deleted successfully
@@ -557,7 +563,7 @@ paths:
           required: true
           schema:
             type: integer
-          description: Mindmap ID
+          description: Number of the mindmap in the database
       responses:
         '200':
           description: Mindmap XML retrieved successfully
@@ -581,7 +587,7 @@ paths:
           required: true
           schema:
             type: integer
-          description: Mindmap ID
+          description: Number of the mindmap in the database
       requestBody:
         required: true
         content:
@@ -723,7 +729,11 @@ components:
       properties:
         id:
           type: integer
-          description: Unique mindmap identifier
+          description: Number of the mindmap in the database
+        hash:
+          type: string
+          pattern: '^[0-9a-f]{32}$'
+          description: ID the mindmap has everywhere else
         title:
           type: string
           description: Mindmap title
