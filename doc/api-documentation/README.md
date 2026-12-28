@@ -131,7 +131,9 @@ http://localhost:8080/api/restful
 
 One account edits a map at a time. An endpoint that writes the content of a map (`PUT /maps/{id}/document`, `PUT /maps/{id}/document/xml`, `PUT /maps/{id}` with `xml`, `POST /maps/{id}/history/{hid}`) answers `409 Conflict` while somebody else is editing it. If nobody is, the save makes the caller the editor for two minutes.
 
-`GET /maps/{id}/document/xml` and `PUT /maps/{id}/document` answer with the version of the content in the `X-Map-Version` header (`version` in `GET /maps/{id}/metadata?xml=true`). Send it back in the same header of `PUT /maps/{id}/document`: the save is refused with `409 Conflict` if another account changed the map after that version. Without it nothing is checked. The `base` query parameter does the same, for older clients. `X-Map-Action: <copy>:<number>` tells the last change of the editor that the save has, for the live room below.
+`GET /maps/{id}/document/xml` and `PUT /maps/{id}/document` answer with the version of the content in the `X-Map-Version` header (`version` in `GET /maps/{id}/metadata?xml=true`). Send it back in the same header of `PUT /maps/{id}/document`: the save is refused with `409 Conflict` if another account changed the map after that version. Without it nothing is checked. The `base` query parameter does the same, for older clients. While several people edit the map (see the live room below) the API keeps it: this `PUT` is refused with `409 Conflict`, and `GET /maps/{id}/document/xml` has the last change of the map it returns in the `X-Map-Sequence: <epoch>:<seq>` header.
+
+The previous version goes to the history of the map before a save when its last entry is more than 10 minutes old, or when the save has `minor=false`.
 
 #### Live room of a map (STOMP)
 
@@ -139,18 +141,31 @@ The people who have a map open share a room over STOMP on the WebSocket `/api/ws
 
 | Frame | Destination | Purpose |
 |-------|-------------|---------|
-| SUBSCRIBE | `/topic/maps/{id}` | `presence` (who is there, who edits) and `saved` events. `saved` has the `version` and the last `action` of the save, when they are known |
+| SUBSCRIBE | `/topic/maps/{id}` | What happens on the map, by `type`: see the next table |
+| SUBSCRIBE | `/topic/maps/{id}/actions` | Each accepted change: `{"copy", "number", "epoch", "seq", "action"}`. One that was not accepted: `{"copy", "number", "rejected": true}` |
+| SUBSCRIBE | `/topic/maps/{id}/activity` | What each one is doing: selected topics, text being typed |
 | SUBSCRIBE | `/topic/maps/{id}/cursors` | Cursor positions, in map coordinates |
-| SUBSCRIBE | `/topic/maps/{id}/actions` | Finished changes of the editor, before they are saved |
-| SUBSCRIBE | `/topic/maps/{id}/activity` | What the editor is doing: selected topics, text being typed |
-| SUBSCRIBE | `/app/maps/{id}/room` | Join. Replies once with the caller's ids, the presence, the `version` of the map's content and whether the caller saved it (`savedByMe`). Subscribe to the first two topics before it, so that nothing is missed, and to `actions` and `activity` after it, only if it has `liveActions: true`: a server closes the connection on a topic it does not know |
+| SUBSCRIBE | `/app/maps/{id}/room` | Join. Replies once: see below. Subscribe to the topics before it, so that nothing is missed |
+| SEND | `/app/maps/{id}/action` | A change: `{"copy": "c1", "number": 7, "epoch": 3, "action": {...}}`. Only while the map is live |
+| SEND | `/app/maps/{id}/lock` | Works on some topics: `{"request": 4, "kind": "TEXT", "topics": [3], "target": null}`. `kind` is `TEXT`, `NOTE`, `LINK` or `DRAG`; `target` is where they are dragged to. Without `kind`, on none. Send it again at least every 90 s while it lasts |
+| SEND | `/app/maps/{id}/activity` | `{"topics": [3], "editing": 3, "text": "Dra"}`, with nulls when nothing is typed |
 | SEND | `/app/maps/{id}/cursor` | The caller's cursor: `{"x": 10, "y": 20}`, or nulls when it is off the map |
-| SEND | `/app/maps/{id}/action` | A change: `{"copy": "c1", "number": 7, "action": {...}, "base": "<version>", "savedNumber": 6}`. `base` is a saved version that has the changes of that copy up to `savedNumber`. Ignored unless the caller is the editor |
-| SEND | `/app/maps/{id}/activity` | `{"topics": [3], "editing": 3, "text": "Dra"}`, with nulls when nothing is typed. Ignored unless the caller is the editor |
-| SEND | `/app/maps/{id}/claim` | Become the editor, if nobody is and the caller has the editor role |
+| SEND | `/app/maps/{id}/claim` | Become the editor, when only one can edit, nobody does and the caller has the editor role |
 | SEND | `/app/maps/{id}/leave` | Leave the room |
 
-The first collaborator with the editor role to enter becomes the editor; a viewer never does. Presence messages carry a growing `version`: ignore one older than the last received. A message over 16 KB closes the connection. The API passes an action on without reading it: whoever receives it must check it. Rooms live in the memory of the API, so they need a single API instance.
+| `type` | Purpose |
+|--------|---------|
+| `presence` | Who is there. `shared` tells that everybody who can edit does. Otherwise one person does, the one with `editing` |
+| `live` | The API keeps the map from now on: `epoch`, `seq`, and the `version` in the database it starts from |
+| `live-ended` | It does not any more. Everything up to `seq` is saved as `version` |
+| `saved` | The database has the map up to `seq`, as `version`. `epoch` is 0 when a browser saved it |
+| `locks` | Everything being worked on, by whom, and the `refused` request, if any |
+
+**Joining.** The `SUBSCRIBE` to the room takes these headers: `shares: true` (the page can edit along with others; without it one person edits at a time), `copy` (a name for this open copy of the map, up to 40 letters, digits and dashes) and, after a cut, `position: <epoch>:<seq>` (the last change it has). The reply has the caller's `personId` and `cursorId`, the `presence`, the `version` of the map in the database and, for the ids of new topics, `idSlot` and `idSlots`: the ids given by a tab leave the rest `idSlot` when divided by `idSlots`. While the map is live, `live` has its `epoch`, `seq` and `savedSeq`, the last number `accepted` of the copy, the `locks`, and the `actions` the copy lacks; when they are null, download the map.
+
+**Order.** `seq` grows by one with each accepted change, and starts again with each `epoch`. Play the changes in that order, the own ones included. With one missing, or in another epoch, download the map: `X-Map-Sequence` tells where to go on from. A change sent with an old `epoch` is dropped: send it again.
+
+A map is live while two or more tabs with `shares: true` have it open and somebody can edit it. Only collaborators with the editor role change it; the API checks each change. Presence and locks carry a growing `version`: ignore one older than the last received. A message over 512 KB closes the connection, and a tab that sends more than 300 changes in a second has the rest rejected. Maps and rooms live in the memory of the API, so they need a single API instance.
 
 ### Collaboration
 

@@ -1100,7 +1100,8 @@ public class RestMindmapControllerTest {
         final ResponseEntity<RestMindmapHistoryList> maps = restTemplate.exchange(resourceUri + "/history/", HttpMethod.GET, findMapEntity, RestMindmapHistoryList.class);
         assertTrue(maps.getStatusCode().is2xxSuccessful(), maps.toString());
 
-        assertEquals(1, Objects.requireNonNull(maps.getBody()).getCount());
+        // The map as it was saved, and as it was before: what a save replaces is kept too.
+        assertEquals(2, Objects.requireNonNull(maps.getBody()).getCount());
     }
 
 

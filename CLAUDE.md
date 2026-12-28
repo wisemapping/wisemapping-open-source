@@ -172,6 +172,14 @@ To ensure cross-platform consistency and resolve encoding/case-sensitivity issue
 - **Docs**: a change to configuration, deployment or authentication updates the doc that owns the topic (`doc/<topic>/README.md`, `distribution/<variant>/README.md`, the comments in `application.yml`). Keep one source per topic and link to it rather than copying it. `distribution/app/README.md` is the Docker Hub page: keep it short, link to the repo with absolute GitHub URLs, and paste it to Docker Hub by hand at release (no workflow syncs it).
 - **Breaking changes** (removed features, config keys, data migrations) also need upgrade instructions in the changelog entry.
 
+## The map model is a copy of the frontend's
+
+`com.wisemapping.mindmap.live` is what the API edits a map with while several tabs have it open. It is a **1:1 copy of the frontend's model** (`Mindmap`, `NodeModel`, the features, `XMLSerializerTango`, `RemoteAction`), which is the source of truth: the API and every browser play the same actions, and must end with the same XML.
+
+- **Do not change its behaviour here first.** Change `wisemapping-frontend`, then follow "The map model has a copy in Java" in its `CLAUDE.md`: it has the table of what is the copy of what, the rules of the copy, and the steps as a prompt.
+- `MindmapContractTest` checks it with the cases that the frontend writes (`wise-api/src/test/resources/mindmap-contract/`, copied without changes). When it fails, the Java code is what is wrong: never edit a case.
+- A bug found here is almost always in the frontend too: fix it there, write the cases again, and bring both.
+
 ## Documentation pointers
 
 - `doc/api-documentation/` — REST API reference + backend specifics (telemetry, OpenAPI).

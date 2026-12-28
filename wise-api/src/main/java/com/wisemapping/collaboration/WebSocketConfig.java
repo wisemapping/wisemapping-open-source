@@ -48,10 +48,12 @@ public class WebSocketConfig implements WebSocketMessageBrokerConfigurer {
 
     private static final long HEARTBEAT_MS = 10_000;
     /**
-     * The largest message a browser sends is an action. A larger one closes the connection, so browsers leave
-     * the actions over 12 KB to the save.
+     * The largest message a browser sends is an action: many topics pasted at once. A larger one closes the
+     * connection, so browsers do not send it.
      */
-    private static final int MAX_MESSAGE_BYTES = 16 * 1024;
+    private static final int MAX_MESSAGE_BYTES = 512 * 1024;
+    /** What may wait for a slow browser, before its connection is closed: several of the largest ones. */
+    private static final int MAX_WAITING_BYTES = 4 * MAX_MESSAGE_BYTES;
 
     @Value("${app.security.corsAllowedOrigins:}")
     private String corsAllowedOrigins;
@@ -95,6 +97,7 @@ public class WebSocketConfig implements WebSocketMessageBrokerConfigurer {
     @Override
     public void configureWebSocketTransport(@NotNull WebSocketTransportRegistration registry) {
         registry.setMessageSizeLimit(MAX_MESSAGE_BYTES);
+        registry.setSendBufferSizeLimit(MAX_WAITING_BYTES);
     }
 
     /**

@@ -269,6 +269,12 @@ app:
   accounts:
     max-inactive: 10  # Maximum total inactive collaborators across all mindmaps
     #corsAllowedOrigins: https://app.wisemapping.com,https://wisemapping.com,https://dev.wisemapping.com,http://localhost:3000
+  # Several people on the same map at once
+  collaboration:
+    # Everybody who can edit a map does it at the same time. With false, one person at a time edits it and the
+    # rest view it. The maps are kept in the memory of the API while they are shared: use one instance only.
+    several-editors: true
+    alone-seconds: 15  # How long a map stays shared once a single tab is left: a reload does not end it
   # Batch task configuration
   batch:
     spam-user-suspension:
