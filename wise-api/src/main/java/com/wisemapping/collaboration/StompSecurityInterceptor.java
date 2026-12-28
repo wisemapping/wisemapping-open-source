@@ -59,8 +59,8 @@ public class StompSecurityInterceptor implements ChannelInterceptor {
     private static final Logger logger = LoggerFactory.getLogger(StompSecurityInterceptor.class);
 
     private static final Pattern SUBSCRIPTION = Pattern
-            .compile("/topic/maps/(\\d{1,9})(?:/cursors)?|/app/maps/(\\d{1,9})/room");
-    private static final Pattern MESSAGE = Pattern.compile("/app/maps/\\d{1,9}/(?:cursor|claim|leave)");
+            .compile("/topic/maps/(\\d{1,9})(?:/(?:cursors|actions|activity))?|/app/maps/(\\d{1,9})/room");
+    private static final Pattern MESSAGE = Pattern.compile("/app/maps/\\d{1,9}/(?:cursor|action|activity|claim|leave)");
 
     // Lazy: the channels these frames go through are built before the persistence beans.
     @Autowired

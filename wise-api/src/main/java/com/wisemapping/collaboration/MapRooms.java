@@ -18,11 +18,13 @@
 
 package com.wisemapping.collaboration;
 
+import com.wisemapping.collaboration.RoomMessages.Activity;
 import com.wisemapping.collaboration.RoomMessages.Cursor;
 import com.wisemapping.collaboration.RoomMessages.CursorPosition;
 import com.wisemapping.collaboration.RoomMessages.Person;
 import com.wisemapping.collaboration.RoomMessages.Presence;
 import com.wisemapping.collaboration.RoomMessages.SeatState;
+import com.wisemapping.collaboration.RoomMessages.ShownActivity;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -35,6 +37,7 @@ import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
@@ -57,6 +60,11 @@ class MapRooms {
     static final Duration IDLE_TIME = Duration.ofMinutes(30);
     /** A browser sends about ten positions per second; the rest are dropped. */
     private static final int MAX_CURSORS_PER_SECOND = 30;
+    /** An action too many is dropped: whoever follows the map gets it with the save. */
+    private static final int MAX_ACTIONS_PER_SECOND = 30;
+    /** A browser sends about five a second. */
+    private static final int MAX_ACTIVITIES_PER_SECOND = 15;
+    private static final int MAX_SELECTED_TOPICS = 200;
 
     /** How long the end of a connection is remembered: longer than any of its messages may wait. */
     private static final Duration ENDED_TIME = Duration.ofMinutes(5);
@@ -235,11 +243,47 @@ class MapRooms {
         final Member member = room.members.get(accountId);
         final Tab tab = member.tabs.get(sessionId);
         // A hidden cursor always goes through, or it would stay on the map.
-        if (!tab.admits(now) && !hidden) {
+        if (!tab.cursors.admits(now) && !hidden) {
             return Optional.empty();
         }
         return Optional.of(new Cursor(tab.cursorId, member.id, hidden ? null : position.x(),
                 hidden ? null : position.y()));
+    }
+
+    /** Whether an action of the connection is to be passed on: only the editor of the map makes them. */
+    synchronized boolean admitAction(int mapId, @NotNull String sessionId) {
+        final Member editor = editorOf(mapId, sessionId);
+        return editor != null && editor.tabs.get(sessionId).actions.admits(clock.instant());
+    }
+
+    /** The activity to show to the room, or empty when it is to be dropped. */
+    @NotNull
+    synchronized Optional<ShownActivity> showActivity(int mapId, @NotNull String sessionId, @NotNull Activity activity) {
+        final Member editor = editorOf(mapId, sessionId);
+        if (editor == null) {
+            return Optional.empty();
+        }
+        final Tab tab = editor.tabs.get(sessionId);
+        // The end of the typing always goes through, or the text would stay on the map.
+        if (!tab.activities.admits(clock.instant()) && activity.editing() != null) {
+            return Optional.empty();
+        }
+        final List<Integer> topics = activity.topics() == null ? List.of()
+                : activity.topics().stream().filter(Objects::nonNull).limit(MAX_SELECTED_TOPICS).toList();
+        return Optional.of(new ShownActivity(tab.cursorId, editor.id, topics, activity.editing(),
+                activity.editing() != null ? activity.text() : null));
+    }
+
+    /** Who is connected with the session, when it is the editor of the map and may still edit it. */
+    @Nullable
+    private Member editorOf(int mapId, @NotNull String sessionId) {
+        final Room room = rooms.get(mapId);
+        final Integer accountId = room != null ? room.accountOf(sessionId) : null;
+        if (accountId == null || !room.isSeatOf(accountId) || !room.members.get(accountId).canEdit) {
+            return null;
+        }
+        room.seat.lastActivity = clock.instant();
+        return room.members.get(accountId);
     }
 
     /** Frees the seats nobody came back to, and those of idle editors somebody else could use. */
@@ -379,16 +423,28 @@ class MapRooms {
 
     private static final class Tab {
         private final String cursorId = UUID.randomUUID().toString();
+        private final Rate cursors = new Rate(MAX_CURSORS_PER_SECOND);
+        private final Rate actions = new Rate(MAX_ACTIONS_PER_SECOND);
+        private final Rate activities = new Rate(MAX_ACTIVITIES_PER_SECOND);
+    }
+
+    /** How many messages of a kind are let through each second. */
+    private static final class Rate {
+        private final int limit;
         private long second;
-        private int cursors;
+        private int count;
+
+        Rate(int limit) {
+            this.limit = limit;
+        }
 
         boolean admits(@NotNull Instant now) {
             if (now.getEpochSecond() != second) {
                 second = now.getEpochSecond();
-                cursors = 0;
+                count = 0;
             }
-            cursors++;
-            return cursors <= MAX_CURSORS_PER_SECOND;
+            count++;
+            return count <= limit;
         }
     }
 

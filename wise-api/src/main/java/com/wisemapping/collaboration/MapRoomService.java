@@ -18,12 +18,15 @@
 
 package com.wisemapping.collaboration;
 
+import com.wisemapping.collaboration.RoomMessages.Action;
+import com.wisemapping.collaboration.RoomMessages.Activity;
 import com.wisemapping.collaboration.RoomMessages.CursorPosition;
 import com.wisemapping.collaboration.RoomMessages.Joined;
 import com.wisemapping.exceptions.AccessDeniedSecurityException;
 import com.wisemapping.exceptions.MapBeingEditedException;
 import com.wisemapping.model.Account;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.Optional;
 
@@ -55,6 +58,12 @@ public interface MapRoomService {
     /** Shows the cursor of the connection to the rest of the room. */
     void moveCursor(int mapId, @NotNull String sessionId, @NotNull CursorPosition position);
 
+    /** Passes a change of the editor on to the room, before it is saved. Ignored from anybody else. */
+    void showAction(int mapId, @NotNull String sessionId, @NotNull Action action);
+
+    /** Shows the room what the editor is doing. Ignored from anybody else. */
+    void showActivity(int mapId, @NotNull String sessionId, @NotNull Activity activity);
+
     /**
      * To be called before the content of a map is changed, once the caller has checked that the account
      * can edit it.
@@ -63,6 +72,11 @@ public interface MapRoomService {
      */
     void takeSeatToSave(int mapId, @NotNull Account account) throws MapBeingEditedException;
 
-    /** Tells the room that the content of the map changed. To be called once it is in the database. */
-    void announceSaved(int mapId);
+    /**
+     * Tells the room that the content of the map changed. To be called once it is in the database.
+     *
+     * @param action  the last action of the editor it includes, if it is known: see {@link ActionMark}
+     * @param version the version it was saved as, needed only with an action
+     */
+    void announceSaved(int mapId, @Nullable String action, @Nullable String version);
 }

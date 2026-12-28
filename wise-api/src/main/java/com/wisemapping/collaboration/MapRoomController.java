@@ -18,6 +18,8 @@
 
 package com.wisemapping.collaboration;
 
+import com.wisemapping.collaboration.RoomMessages.Action;
+import com.wisemapping.collaboration.RoomMessages.Activity;
 import com.wisemapping.collaboration.RoomMessages.CursorPosition;
 import com.wisemapping.collaboration.RoomMessages.Joined;
 import com.wisemapping.exceptions.AccessDeniedSecurityException;
@@ -60,6 +62,20 @@ public class MapRoomController {
                            @Header(SimpMessageHeaderAccessor.SESSION_ID_HEADER) String sessionId,
                            @Payload CursorPosition position) {
         mapRoomService.moveCursor(id, sessionId, position);
+    }
+
+    @MessageMapping("/maps/{id}/action")
+    public void showAction(@DestinationVariable int id,
+                           @Header(SimpMessageHeaderAccessor.SESSION_ID_HEADER) String sessionId,
+                           @Payload Action action) {
+        mapRoomService.showAction(id, sessionId, action);
+    }
+
+    @MessageMapping("/maps/{id}/activity")
+    public void showActivity(@DestinationVariable int id,
+                             @Header(SimpMessageHeaderAccessor.SESSION_ID_HEADER) String sessionId,
+                             @Payload Activity activity) {
+        mapRoomService.showActivity(id, sessionId, activity);
     }
 
     @MessageMapping("/maps/{id}/claim")
