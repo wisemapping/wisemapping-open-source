@@ -68,7 +68,7 @@ public class SpamDetectionBatchService {
     /**
      * Scans every map that is public or was marked as spam by an automatic check, created in the last
      * months-back months and not yet scanned at the current version, and marks or clears it with the current
-     * detection. Raising app.batch.spam-detection.version makes the next run scan them all again.
+     * detection, the newest first. Raising app.batch.spam-detection.version makes the next run scan them all again.
      * Not transactional: a page of ids is read, then each map is loaded and classified in its own short
      * transaction, so at most one map's content is held in memory at a time.
      */
@@ -93,31 +93,31 @@ public class SpamDetectionBatchService {
 
         int processedCount = 0;
         int spamDetectedCount = 0;
-        int lastId = -1;
+        int lastId = Integer.MAX_VALUE;
 
-        // Process maps in batches by ascending id. Paging by id, not by
-        // offset: a scanned map leaves the result set, so an offset would skip the maps that move up.
+        // The newest maps first, by descending id: the recent spam is marked even if the run is cut. Paging by id, not
+        // by offset: a scanned map leaves the result set, so an offset would skip the maps that move up.
         while (true) {
             final BatchResult result;
             try {
                 result = processBatch(cutoffDate, lastId, safeBatchSize);
             } catch (Exception e) {
-                // The next run starts again from the first map still needing a scan.
-                throw new IllegalStateException("Spam detection stopped after map id " + lastId + ", with "
+                // The next run starts again from the newest map still needing a scan.
+                throw new IllegalStateException("Spam detection stopped before map id " + lastId + ", with "
                         + processedCount + " maps processed and " + spamDetectedCount + " marked as spam", e);
             }
             if (result.processedCount == 0) {
                 break; // No more maps to process
             }
-            if (result.lastId <= lastId) {
+            if (result.lastId >= lastId) {
                 // Each page must move past the last id; stop rather than loop on the same maps.
-                logger.warn("Spam detection batch made no progress after map id {}; stopping", lastId);
+                logger.warn("Spam detection batch made no progress below map id {}; stopping", lastId);
                 break;
             }
             processedCount += result.processedCount;
             spamDetectedCount += result.spamDetectedCount;
             lastId = result.lastId;
-            logger.debug("Processed batch up to map id {}, totalProcessed={}", lastId, processedCount);
+            logger.debug("Processed batch down to map id {}, totalProcessed={}", lastId, processedCount);
         }
 
         logger.info("Spam detection batch task completed. Processed {} maps, marked {} as spam",
@@ -126,22 +126,22 @@ public class SpamDetectionBatchService {
     }
 
     /**
-     * Scans the maps with an id greater than afterId, up to batchSize of them.
+     * Scans the maps with an id lower than beforeId, up to batchSize of them.
      */
-    public BatchResult processBatch(java.util.Calendar cutoffDate, int afterId, int batchSize) {
+    public BatchResult processBatch(java.util.Calendar cutoffDate, int beforeId, int batchSize) {
         final List<Integer> ids = mindmapManager.findMindmapIdsNeedingSpamDetection(cutoffDate,
-                currentSpamDetectionVersion, afterId, batchSize);
+                currentSpamDetectionVersion, beforeId, batchSize);
 
         if (ids.isEmpty()) {
-            return new BatchResult(0, 0, afterId);
+            return new BatchResult(0, 0, beforeId);
         }
 
         int processedCount = 0;
         int spamDetectedCount = 0;
-        int lastId = afterId;
+        int lastId = beforeId;
 
         for (Integer id : ids) {
-            lastId = Math.max(lastId, id);
+            lastId = Math.min(lastId, id);
             try {
                 // The map's XML is lazy: it can only load inside a transaction. Loading and classifying in one
                 // short transaction per map keeps memory bounded; a map whose content fails to load throws here
@@ -236,7 +236,7 @@ public class SpamDetectionBatchService {
     public static class BatchResult {
         public final int processedCount;
         public final int spamDetectedCount;
-        /** Highest map id of the batch: the next batch starts after it. */
+        /** Lowest map id of the batch: the next batch goes on below it. */
         public final int lastId;
 
         public BatchResult(int processedCount, int spamDetectedCount) {

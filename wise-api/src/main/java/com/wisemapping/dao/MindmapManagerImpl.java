@@ -954,19 +954,19 @@ public class MindmapManagerImpl
                     "       OR (s.spamDetected = true AND (s.spamTypeCode IS NULL OR s.spamTypeCode <> :manual)))";
 
     @Override
-    public List<Integer> findMindmapIdsNeedingSpamDetection(Calendar cutoffDate, int currentVersion, int afterId,
+    public List<Integer> findMindmapIdsNeedingSpamDetection(Calendar cutoffDate, int currentVersion, int beforeId,
             int limit) {
         final TypedQuery<Integer> query = entityManager.createQuery(
                 "SELECT m.id FROM com.wisemapping.model.Mindmap m " +
                         "LEFT JOIN m.spamInfo s " +
                         "WHERE " + NEEDS_SPAM_DETECTION +
-                        "  AND m.id > :afterId " +
-                        "ORDER BY m.id ASC",
+                        "  AND m.id < :beforeId " +
+                        "ORDER BY m.id DESC",
                 Integer.class);
         query.setParameter("cutoffDate", cutoffDate);
         query.setParameter("currentVersion", currentVersion);
         query.setParameter("manual", SpamStrategyType.UNKNOWN);
-        query.setParameter("afterId", afterId);
+        query.setParameter("beforeId", beforeId);
         query.setMaxResults(limit);
         return query.getResultList();
     }

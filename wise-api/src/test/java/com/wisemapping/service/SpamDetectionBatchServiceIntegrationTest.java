@@ -120,7 +120,7 @@ class SpamDetectionBatchServiceIntegrationTest {
         // Stored results take the maps out of the queue, so the next run does not scan them again.
         final Calendar cutoff = Calendar.getInstance();
         cutoff.add(Calendar.DAY_OF_MONTH, -1);
-        final List<Integer> pending = mindmapManager.findMindmapIdsNeedingSpamDetection(cutoff, version, -1, 500);
+        final List<Integer> pending = mindmapManager.findMindmapIdsNeedingSpamDetection(cutoff, version, Integer.MAX_VALUE, 500);
         for (int id : ids) {
             assertFalse(pending.contains(id), "map " + id + " was scanned and must not be selected again");
         }

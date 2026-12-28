@@ -250,11 +250,11 @@ public interface MindmapManager {
      * are left alone. Paged by id, so maps updated by one page do not shift the next.
      * @param cutoffDate only return mindmaps created at or after this date
      * @param currentVersion only return mindmaps scanned at a lower version
-     * @param afterId only return mindmaps with an id greater than this (-1 for the first page)
+     * @param beforeId only return mindmaps with an id lower than this ({@link Integer#MAX_VALUE} for the first page)
      * @param limit maximum number of results to return
-     * @return the ids of the mindmaps to scan, ascending: the caller loads each map, so a page holds no map content
+     * @return the ids of the mindmaps to scan, the newest first: the caller loads each map, so a page holds no map content
      */
-    List<Integer> findMindmapIdsNeedingSpamDetection(java.util.Calendar cutoffDate, int currentVersion, int afterId, int limit);
+    List<Integer> findMindmapIdsNeedingSpamDetection(java.util.Calendar cutoffDate, int currentVersion, int beforeId, int limit);
 
     /**
      * Count the mindmaps {@link #findMindmapIdsNeedingSpamDetection} would return, unpaged.
