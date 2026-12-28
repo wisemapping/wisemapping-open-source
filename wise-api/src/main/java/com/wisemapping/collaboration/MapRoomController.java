@@ -18,10 +18,12 @@
 
 package com.wisemapping.collaboration;
 
-import com.wisemapping.collaboration.RoomMessages.Action;
+import com.wisemapping.collaboration.RoomMessages.ActionRequest;
 import com.wisemapping.collaboration.RoomMessages.Activity;
+import com.wisemapping.collaboration.RoomMessages.Arrival;
 import com.wisemapping.collaboration.RoomMessages.CursorPosition;
 import com.wisemapping.collaboration.RoomMessages.Joined;
+import com.wisemapping.collaboration.RoomMessages.LockRequest;
 import com.wisemapping.exceptions.AccessDeniedSecurityException;
 import com.wisemapping.model.Account;
 import com.wisemapping.security.UserDetails;
@@ -40,6 +42,8 @@ import org.springframework.stereotype.Controller;
 import org.springframework.web.socket.messaging.SessionDisconnectEvent;
 
 import java.security.Principal;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 /** The STOMP messages of the map rooms. {@link StompSecurityInterceptor} has checked who sends them. */
 @Controller
@@ -48,13 +52,35 @@ public class MapRoomController {
     @Autowired
     private MapRoomService mapRoomService;
 
+    /**
+     * What a tab tells when it joins, in headers of its frame: that it can edit along with others, and, when it
+     * comes back after a cut, its copy of the map and where it was, as {@code epoch:seq}.
+     */
+    private static final String SHARES_HEADER = "shares";
+    private static final String COPY_HEADER = "copy";
+    private static final String POSITION_HEADER = "position";
+    private static final Pattern POSITION = Pattern.compile("(\\d{1,18}):(\\d{1,18})");
+
     /** Not answered when the connection has ended meanwhile. */
     @SubscribeMapping("/maps/{id}/room")
     @Nullable
     public Joined join(@DestinationVariable int id,
                        @Header(SimpMessageHeaderAccessor.SESSION_ID_HEADER) String sessionId,
+                       SimpMessageHeaderAccessor headers,
                        Principal principal) throws AccessDeniedSecurityException {
-        return mapRoomService.join(id, sessionId, accountOf(principal)).orElse(null);
+        return mapRoomService.join(id, sessionId, accountOf(principal), arrivalOf(headers)).orElse(null);
+    }
+
+    @NotNull
+    private static Arrival arrivalOf(@NotNull SimpMessageHeaderAccessor headers) {
+        if (!"true".equals(headers.getFirstNativeHeader(SHARES_HEADER))) {
+            return Arrival.OLD_PAGE;
+        }
+        final String position = headers.getFirstNativeHeader(POSITION_HEADER);
+        final Matcher matcher = POSITION.matcher(position == null ? "" : position);
+        final boolean isBack = matcher.matches();
+        return new Arrival(true, headers.getFirstNativeHeader(COPY_HEADER),
+                isBack ? Long.parseLong(matcher.group(1)) : 0, isBack ? Long.parseLong(matcher.group(2)) : 0);
     }
 
     @MessageMapping("/maps/{id}/cursor")
@@ -65,10 +91,17 @@ public class MapRoomController {
     }
 
     @MessageMapping("/maps/{id}/action")
-    public void showAction(@DestinationVariable int id,
-                           @Header(SimpMessageHeaderAccessor.SESSION_ID_HEADER) String sessionId,
-                           @Payload Action action) {
-        mapRoomService.showAction(id, sessionId, action);
+    public void play(@DestinationVariable int id,
+                     @Header(SimpMessageHeaderAccessor.SESSION_ID_HEADER) String sessionId,
+                     @Payload ActionRequest action) {
+        mapRoomService.play(id, sessionId, action);
+    }
+
+    @MessageMapping("/maps/{id}/lock")
+    public void lock(@DestinationVariable int id,
+                     @Header(SimpMessageHeaderAccessor.SESSION_ID_HEADER) String sessionId,
+                     @Payload LockRequest request) {
+        mapRoomService.lock(id, sessionId, request);
     }
 
     @MessageMapping("/maps/{id}/activity")

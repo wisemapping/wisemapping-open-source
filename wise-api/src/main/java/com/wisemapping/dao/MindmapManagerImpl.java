@@ -17,6 +17,8 @@
  */
 package com.wisemapping.dao;
 
+import java.util.Arrays;
+import java.time.Duration;
 import java.io.UncheckedIOException;
 import java.io.IOException;
 import com.wisemapping.util.ZipUtils;
@@ -48,6 +50,9 @@ import java.util.Optional;
 @Repository("mindmapManager")
 public class MindmapManagerImpl
         implements MindmapManager {
+    /** How often a version of a map that is being edited is kept in its history. */
+    private static final Duration HISTORY_INTERVAL = Duration.ofMinutes(10);
+
     private static final Logger logger = LoggerFactory.getLogger(MindmapManagerImpl.class);
     @PersistenceContext
     private EntityManager entityManager;
@@ -305,10 +310,46 @@ public class MindmapManagerImpl
         if (spamInfo != null) {
             updateMindmapSpamInfo(spamInfo);
         }
+        // Before a history entry of what is saved now, what it replaces would be lost.
+        keepPrevious(mindMap, saveHistory);
         entityManager.merge(mindMap);
         if (saveHistory) {
             saveHistory(mindMap);
         }
+    }
+
+    /**
+     * Keeps in the history what a save is about to replace. Editors save by themselves all the time, so only one
+     * version every {@link #HISTORY_INTERVAL} is kept, and always the last one of before a pause that long.
+     *
+     * @param always whether it is kept in any case
+     */
+    private void keepPrevious(@NotNull Mindmap mindMap, boolean always) {
+        final Mindmap.StoredContent previous = mindMap.getReplacedContent().orElse(null);
+        if (previous == null) {
+            // Something else of the map changes, such as its title.
+            return;
+        }
+        final List<MindMapHistory> last = entityManager.createQuery(
+                        "SELECT h FROM com.wisemapping.model.MindMapHistory h WHERE h.mindmapId = :mindmapId "
+                                + "ORDER BY h.creationTime DESC, h.id DESC", MindMapHistory.class)
+                .setParameter("mindmapId", mindMap.getId())
+                .setMaxResults(1)
+                .getResultList();
+        if (!last.isEmpty()) {
+            final long elapsed = previous.savedAt().getTimeInMillis()
+                    - last.getFirst().getCreationTime().getTimeInMillis();
+            final boolean isRecent = elapsed < HISTORY_INTERVAL.toMillis();
+            if ((isRecent && !always) || Arrays.equals(last.getFirst().getZippedXml(), previous.zippedXml())) {
+                return;
+            }
+        }
+        final MindMapHistory history = new MindMapHistory();
+        history.setZippedXml(previous.zippedXml());
+        history.setCreationTime(previous.savedAt());
+        history.setEditor(previous.editor());
+        history.setMindmapId(mindMap.getId());
+        entityManager.persist(history);
     }
 
     @Override

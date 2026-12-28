@@ -40,6 +40,8 @@ public class RestMindmapMetadata {
     private String title;
     /** The version of the XML, when it is included: see MapVersion. */
     private String version;
+    /** The last change the XML has, while several people edit it: see MapRoomService.SharedDocument. */
+    private String sequence;
 
     private String creatorFullName;
     private String role;
@@ -125,6 +127,14 @@ public class RestMindmapMetadata {
 
     public String getVersion() {
         return version;
+    }
+
+    public void setSequence(String sequence) {
+        this.sequence = sequence;
+    }
+
+    public String getSequence() {
+        return sequence;
     }
 
     public void setVersion(String version) {

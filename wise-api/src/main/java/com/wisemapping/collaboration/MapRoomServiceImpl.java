@@ -19,13 +19,19 @@
 package com.wisemapping.collaboration;
 
 import com.wisemapping.collaboration.RoomMessages.Action;
+import com.wisemapping.collaboration.RoomMessages.ActionRequest;
 import com.wisemapping.collaboration.RoomMessages.Activity;
+import com.wisemapping.collaboration.RoomMessages.Arrival;
 import com.wisemapping.collaboration.RoomMessages.Cursor;
 import com.wisemapping.collaboration.RoomMessages.CursorPosition;
 import com.wisemapping.collaboration.RoomMessages.Joined;
+import com.wisemapping.collaboration.RoomMessages.LiveState;
+import com.wisemapping.collaboration.RoomMessages.LockRequest;
+import com.wisemapping.collaboration.RoomMessages.Rejected;
 import com.wisemapping.collaboration.RoomMessages.Saved;
 import com.wisemapping.exceptions.AccessDeniedSecurityException;
 import com.wisemapping.exceptions.MapBeingEditedException;
+import com.wisemapping.exceptions.WiseMappingException;
 import com.wisemapping.model.Account;
 import com.wisemapping.service.CollaboratorsChangedEvent;
 import com.wisemapping.service.MapMembership;
@@ -44,17 +50,20 @@ import org.springframework.scheduling.TaskScheduler;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.event.TransactionalEventListener;
 
+import java.io.IOException;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Optional;
 import java.util.concurrent.ScheduledFuture;
+import java.util.regex.Pattern;
 
 @Service("mapRoomService")
 public class MapRoomServiceImpl implements MapRoomService {
     private static final Logger logger = LoggerFactory.getLogger(MapRoomServiceImpl.class);
     private static final Duration EXPIRATION_PERIOD = Duration.ofSeconds(2);
     private static final Duration PERMISSIONS_DELAY = Duration.ofMillis(300);
+    private static final Pattern COPY = Pattern.compile("[A-Za-z0-9-]{1,40}");
 
     @Autowired
     @Qualifier("mindmapService")
@@ -65,6 +74,9 @@ public class MapRoomServiceImpl implements MapRoomService {
 
     @Autowired
     private StompConnections connections;
+
+    @Autowired
+    private LiveMaps liveMaps;
 
     // The broker's own scheduler: the one of the @Scheduled jobs may be busy for hours.
     @Autowired
@@ -78,9 +90,28 @@ public class MapRoomServiceImpl implements MapRoomService {
 
     @PostConstruct
     void start() {
+        liveMaps.start(new LiveMaps.Room() {
+            @Override
+            public boolean wantsSharing(int mapId) {
+                return rooms.wantsSharing(mapId);
+            }
+
+            @Override
+            public void setShared(int mapId, boolean shared) {
+                rooms.setShared(mapId, shared);
+                announceChanges();
+            }
+
+            @Override
+            public void tell(int mapId, @NotNull Object message) {
+                final boolean isAction = message instanceof Action || message instanceof Rejected;
+                messagingTemplate.convertAndSend(topicOf(mapId) + (isAction ? "/actions" : ""), message);
+            }
+        });
         expiration = taskScheduler.scheduleWithFixedDelay(() -> {
             rooms.expire();
             announceChanges();
+            rooms.mapsToShare().forEach(liveMaps::shareSoon);
         }, EXPIRATION_PERIOD);
     }
 
@@ -89,6 +120,7 @@ public class MapRoomServiceImpl implements MapRoomService {
         if (expiration != null) {
             expiration.cancel(false);
         }
+        liveMaps.stop();
     }
 
     static String topicOf(int mapId) {
@@ -97,22 +129,28 @@ public class MapRoomServiceImpl implements MapRoomService {
 
     @Override
     @NotNull
-    public Optional<Joined> join(int mapId, @NotNull String sessionId, @NotNull Account account)
-            throws AccessDeniedSecurityException {
+    public Optional<Joined> join(int mapId, @NotNull String sessionId, @NotNull Account account,
+                                 @NotNull Arrival arrival) throws AccessDeniedSecurityException {
         final MapMembership membership = mindmapService.findMembership(account.getId(), mapId)
                 .orElseThrow(() -> new AccessDeniedSecurityException(mapId, account));
         final Optional<MapRooms.Entrance> entrance = rooms.join(mapId, sessionId, account.getId(),
-                account.getFullName(), membership.canEdit());
+                account.getFullName(), membership.canEdit(), arrival.shares());
+        if (entrance.isEmpty()) {
+            return Optional.empty();
+        }
+        // Before answering, so that whoever comes knows at once how the map is edited.
+        liveMaps.shareIfWanted(mapId);
         announceChanges();
 
         // Read once the seat is taken: the previous editor may have saved in between, and whoever edits
         // next must start from that version.
-        return entrance.map(entered -> {
-            final Optional<SavedVersion> saved = mindmapService.findSavedVersion(mapId);
-            return new Joined(entered.personId(), entered.cursorId(), entered.presence(),
-                    saved.map(SavedVersion::version).orElse(null),
-                    saved.map(version -> version.isSavedBy(account.getId())).orElse(false), true);
-        });
+        final Optional<SavedVersion> saved = mindmapService.findSavedVersion(mapId);
+        final LiveState live = arrival.shares() ? liveMaps.stateFor(mapId, arrival) : null;
+        return Optional.of(new Joined(entrance.get().personId(), entrance.get().cursorId(),
+                rooms.presenceOf(mapId).orElse(entrance.get().presence()),
+                saved.map(SavedVersion::version).orElse(null),
+                saved.map(version -> version.isSavedBy(account.getId())).orElse(false), false, live,
+                entrance.get().idSlot(), MapRooms.ID_SLOTS));
     }
 
     @Override
@@ -144,11 +182,16 @@ public class MapRoomServiceImpl implements MapRoomService {
     }
 
     @Override
-    public void showAction(int mapId, @NotNull String sessionId, @NotNull Action action) {
-        final boolean valid = ActionMark.isCopy(action.copy()) && action.number() > 0 && action.action() != null;
-        if (valid && rooms.admitAction(mapId, sessionId)) {
-            messagingTemplate.convertAndSend(topicOf(mapId) + "/actions", action);
+    public void play(int mapId, @NotNull String sessionId, @NotNull ActionRequest request) {
+        final String copy = request.copy();
+        if (copy != null && COPY.matcher(copy).matches() && request.number() > 0) {
+            liveMaps.play(mapId, sessionId, rooms.admitAction(mapId, sessionId).orElse(null), request);
         }
+    }
+
+    @Override
+    public void lock(int mapId, @NotNull String sessionId, @NotNull LockRequest request) {
+        rooms.findEditor(mapId, sessionId).ifPresent(editor -> liveMaps.lock(mapId, sessionId, editor, request));
     }
 
     @Override
@@ -158,17 +201,38 @@ public class MapRoomServiceImpl implements MapRoomService {
     }
 
     @Override
-    public void takeSeatToSave(int mapId, @NotNull Account account) throws MapBeingEditedException {
-        final boolean taken = rooms.takeSeatToSave(mapId, account.getId(), account.getFullName());
-        announceChanges();
-        if (!taken) {
-            throw new MapBeingEditedException(mapId, account);
-        }
+    public void changeContent(int mapId, @NotNull Account account, @NotNull ContentChange change)
+            throws WiseMappingException, IOException {
+        liveMaps.change(mapId, isShared -> {
+            final boolean allowed = !isShared && rooms.takeSeatToSave(mapId, account.getId(), account.getFullName());
+            announceChanges();
+            if (!allowed) {
+                throw new MapBeingEditedException(mapId, account);
+            }
+            announceSaved(mapId, change.save());
+        });
     }
 
     @Override
-    public void announceSaved(int mapId, @Nullable String action, @Nullable String version) {
-        messagingTemplate.convertAndSend(topicOf(mapId), new Saved(ActionMark.parse(action), version));
+    public void replaceContent(int mapId, @NotNull Account account, @NotNull ContentChange change)
+            throws WiseMappingException, IOException {
+        liveMaps.change(mapId, isShared -> {
+            if (!isShared && !rooms.takeSeatToSave(mapId, account.getId(), account.getFullName())) {
+                throw new MapBeingEditedException(mapId, account);
+            }
+            announceChanges();
+            announceSaved(mapId, change.save());
+        });
+    }
+
+    @Override
+    @NotNull
+    public Optional<SharedDocument> findSharedDocument(int mapId) {
+        return liveMaps.findDocument(mapId);
+    }
+
+    private void announceSaved(int mapId, @Nullable String version) {
+        messagingTemplate.convertAndSend(topicOf(mapId), new Saved(version, 0, 0));
     }
 
     /**
@@ -181,16 +245,19 @@ public class MapRoomServiceImpl implements MapRoomService {
         taskScheduler.schedule(() -> updatePermissions(event.mapId()), Instant.now().plus(PERMISSIONS_DELAY));
     }
 
-    /** Whoever can not edit the map any more loses the seat, and whoever has no access leaves the room. */
+    /** Whoever can not edit the map any more stops doing it, and whoever has no access leaves the room. */
     private void updatePermissions(int mapId) {
         for (final int accountId : rooms.accountsIn(mapId)) {
             final Optional<MapMembership> membership = mindmapService.findMembership(accountId, mapId);
             if (membership.isPresent()) {
-                rooms.updatePermission(mapId, accountId, membership.get().canEdit());
+                rooms.updatePermission(mapId, accountId, membership.get().canEdit())
+                        .forEach(sessionId -> liveMaps.unlock(mapId, sessionId));
             } else {
                 // Leaving the room is not enough: the connection would still get what its topics send.
-                rooms.expel(mapId, accountId)
-                        .forEach(sessionId -> connections.close(sessionId, "The map is not shared with you any more"));
+                rooms.expel(mapId, accountId).forEach(sessionId -> {
+                    liveMaps.unlock(mapId, sessionId);
+                    connections.close(sessionId, "The map is not shared with you any more");
+                });
             }
         }
         announceChanges();
@@ -198,6 +265,7 @@ public class MapRoomServiceImpl implements MapRoomService {
 
     private void leave(int mapId, @NotNull String sessionId, boolean closed) {
         rooms.leave(mapId, sessionId, closed).ifPresent(cursor -> showCursor(mapId, cursor));
+        liveMaps.unlock(mapId, sessionId);
     }
 
     private void showCursor(int mapId, @NotNull Cursor cursor) {
