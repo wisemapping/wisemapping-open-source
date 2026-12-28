@@ -19,11 +19,10 @@ package com.wisemapping.model;
 
 
 import com.wisemapping.exceptions.InvalidMindmapException;
+import com.wisemapping.mindmap.MapDocuments;
 import org.jetbrains.annotations.Nullable;
 
 abstract public class MindmapUtils {
-
-    private static final int MAX_SUPPORTED_NODES = 4000;
 
     public static void verifyMindmap(@Nullable String xmlDoc) throws InvalidMindmapException {
         if (xmlDoc == null || xmlDoc.trim().isEmpty()) {
@@ -36,14 +35,8 @@ abstract public class MindmapUtils {
             throw InvalidMindmapException.invalidFormat(xmlDoc);
         }
 
-        int numberOfTopics = xmlDoc.split("<topic").length;
-        // Any valid map must contain at least a central topic ...
-        if (numberOfTopics == 0) {
-            throw InvalidMindmapException.invalidFormat(xmlDoc);
-        }
-
-        // Validate that the number of nodes is not bigger 5000 nodes.
-        if (numberOfTopics > MAX_SUPPORTED_NODES) {
+        final int numberOfTopics = MapDocuments.countTopics(xmlDoc);
+        if (numberOfTopics > MapDocuments.MAX_TOPICS) {
             throw InvalidMindmapException.tooBigMindnap(numberOfTopics);
         }
 

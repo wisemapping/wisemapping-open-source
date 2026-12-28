@@ -28,6 +28,7 @@ import org.springframework.context.annotation.Lazy;
 import org.springframework.messaging.simp.config.ChannelRegistration;
 import org.springframework.messaging.simp.config.MessageBrokerRegistry;
 import org.springframework.scheduling.TaskScheduler;
+import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
 import org.springframework.scheduling.concurrent.ThreadPoolTaskScheduler;
 import org.springframework.web.socket.config.annotation.EnableWebSocketMessageBroker;
 import org.springframework.web.socket.config.annotation.StompEndpointRegistry;
@@ -55,6 +56,9 @@ public class WebSocketConfig implements WebSocketMessageBrokerConfigurer {
     /** What may wait for a slow browser, before its connection is closed: several of the largest ones. */
     private static final int MAX_WAITING_BYTES = 4 * MAX_MESSAGE_BYTES;
 
+    /** Of each direction. They wait for the database, or for a slow browser, and not for the processor. */
+    private static final int CHANNEL_THREADS = 16;
+
     @Value("${app.security.corsAllowedOrigins:}")
     private String corsAllowedOrigins;
 
@@ -64,6 +68,9 @@ public class WebSocketConfig implements WebSocketMessageBrokerConfigurer {
     @Autowired
     @Lazy
     private TaskScheduler messageBrokerTaskScheduler;
+
+    @Autowired
+    private StompConnections connections;
 
     @Override
     public void registerStompEndpoints(@NotNull StompEndpointRegistry registry) {
@@ -91,13 +98,44 @@ public class WebSocketConfig implements WebSocketMessageBrokerConfigurer {
 
     @Override
     public void configureClientInboundChannel(@NotNull ChannelRegistration registration) {
+        registration.executor(clientInboundThreads());
         registration.interceptors(securityInterceptor);
+    }
+
+    @Override
+    public void configureClientOutboundChannel(@NotNull ChannelRegistration registration) {
+        registration.executor(clientOutboundThreads());
+    }
+
+    /**
+     * The threads of what the browsers send, and below of what is sent to them. Spring Boot gives both channels
+     * the scheduler of the jobs when it finds no other executor: two browsers that waited for the database, or a
+     * long job, stopped the rooms of everybody.
+     */
+    @Bean
+    public ThreadPoolTaskExecutor clientInboundThreads() {
+        return channelThreads("ws-in-");
+    }
+
+    @Bean
+    public ThreadPoolTaskExecutor clientOutboundThreads() {
+        return channelThreads("ws-out-");
+    }
+
+    @NotNull
+    private static ThreadPoolTaskExecutor channelThreads(@NotNull String name) {
+        final ThreadPoolTaskExecutor result = new ThreadPoolTaskExecutor();
+        result.setThreadNamePrefix(name);
+        result.setCorePoolSize(CHANNEL_THREADS);
+        result.setAllowCoreThreadTimeOut(true);
+        return result;
     }
 
     @Override
     public void configureWebSocketTransport(@NotNull WebSocketTransportRegistration registry) {
         registry.setMessageSizeLimit(MAX_MESSAGE_BYTES);
         registry.setSendBufferSizeLimit(MAX_WAITING_BYTES);
+        registry.addDecoratorFactory(connections::follow);
     }
 
     /**

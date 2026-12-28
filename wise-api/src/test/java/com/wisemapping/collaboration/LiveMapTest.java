@@ -24,8 +24,10 @@ import com.wisemapping.collaboration.RoomMessages.LiveState;
 import com.wisemapping.collaboration.RoomMessages.LockKind;
 import com.wisemapping.collaboration.RoomMessages.LockRequest;
 import com.wisemapping.collaboration.RoomMessages.Locks;
+import com.wisemapping.mindmap.MapDocuments;
 import com.wisemapping.mindmap.live.MapAction;
 import com.wisemapping.mindmap.live.UnsupportedMapException;
+import com.wisemapping.model.Mindmap;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import tools.jackson.databind.json.JsonMapper;
@@ -173,6 +175,54 @@ class LiveMapTest {
         assertFalse(map.mindmap().toXml().contains("One"));
     }
 
+    @Test
+    void aChangeThatCouldNotBeSavedIsRefused() throws Exception {
+        final StringBuilder xml = new StringBuilder("<map version=\"tango\"><topic central=\"true\" id=\"1\">");
+        for (int i = 2; i < MapDocuments.MAX_TOPICS; i++) {
+            xml.append("<topic id=\"").append(i).append("\" order=\"").append(i - 2).append("\"/>");
+        }
+        final String almostFull = xml.append("</topic></map>").toString();
+        map.restart(almostFull, "v2");
+        assertTrue(play("ana", "a", 1, add(5000, 1)).isPresent(), "The last one that fits");
+        final ChangeRefusedException refused = assertThrows(ChangeRefusedException.class,
+                () -> play("ana", "a", 2, add(5001, 1)));
+        assertEquals(RoomMessages.Reason.SIZE, refused.reason());
+        assertEquals(1, map.seq());
+        new Mindmap().setXmlStr(map.mindmap().toXml());
+        assertTrue(play("bruno", "b", 1, text(2, "Goes on")).isPresent());
+
+        final String tooBig = almostFull.replace("</topic></map>", "<topic id=\"6000\"/><topic id=\"6001\"/></topic></map>");
+        assertThrows(UnsupportedMapException.class, () -> map.restart(tooBig, "v3"));
+    }
+
+    @Test
+    void aMapIsNotDeeperThanWhatCanBeRead() throws Exception {
+        final int deepest = MapDocuments.MAX_DEPTH;
+        final StringBuilder xml = new StringBuilder("<map version=\"tango\"><topic central=\"true\" id=\"1\">");
+        for (int i = 2; i <= deepest; i++) {
+            xml.append("<topic id=\"").append(i).append("\" order=\"0\">");
+        }
+        map.restart(xml.append("</topic>".repeat(deepest)).append("</map>").toString(), "v2");
+        assertThrows(ChangeRefusedException.class, () -> play("ana", "a", 1, add(5000, deepest)));
+        assertTrue(play("ana", "a", 1, text(deepest, "Deep")).isPresent());
+        assertTrue(play("ana", "a", 2, add(5000, deepest - 1)).isPresent());
+        map.restart(map.mindmap().toXml(), "v3");
+        assertEquals(1, map.mindmap().branchIds(deepest).size());
+    }
+
+    @Test
+    void whatIsKeptForWhoComesBackHasASizeToo() throws Exception {
+        final String big = "x".repeat(LiveMap.MAX_LOG_SIZE / 4);
+        for (int i = 1; i <= 10; i++) {
+            play("ana", "a", i, text(2, big));
+        }
+        assertNull(map.stateFor(new Arrival(true, "a", map.epoch(), 1)).actions());
+        assertEquals(1, map.stateFor(new Arrival(true, "a", map.epoch(), 9)).actions().size());
+        assertTrue(map.findAccepted("a", 10).isPresent());
+        assertTrue(map.findAccepted("a", 1).isEmpty());
+        assertTrue(map.findAccepted("b", 10).isEmpty());
+    }
+
     private void advance(Duration duration) {
         now = now.plus(duration);
     }
@@ -181,7 +231,8 @@ class LiveMapTest {
         return map.lock(session, "cursor-" + session, "person-" + session, new LockRequest(1, kind, topics, target));
     }
 
-    private Optional<Action> play(String session, String copy, long number, String json) throws UnsupportedMapException {
+    private Optional<Action> play(String session, String copy, long number, String json)
+            throws UnsupportedMapException, ChangeRefusedException {
         return map.play(session, 1, copy, number, JSON.readValue(json, MapAction.class));
     }
 
@@ -195,6 +246,12 @@ class LiveMapTest {
                 : part("<topic id=\"" + id + "\" text=\"" + text + "\"/>");
         return action("changeTextToTopic", part,
                 "\"changed\":[]", "\"changed\":[[" + id + ",[\"text\"]]]");
+    }
+
+    static String add(int id, int parent) {
+        return action("addTopics", part("<topic id=\"" + id + "\" text=\"New\" order=\"4\"/>"),
+                "\"added\":[]", "\"added\":[" + id + "]")
+                .replace("\"children\":[]", "\"children\":[[" + parent + ",[[" + id + ",4]],[]]]");
     }
 
     private static String remove(int id) {
