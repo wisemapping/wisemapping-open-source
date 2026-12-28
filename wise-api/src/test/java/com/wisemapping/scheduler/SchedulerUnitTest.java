@@ -18,123 +18,60 @@
 
 package com.wisemapping.scheduler;
 
-import ch.qos.logback.classic.Level;
-import ch.qos.logback.classic.spi.ILoggingEvent;
-import ch.qos.logback.core.read.ListAppender;
-import com.wisemapping.service.SpamDetectionBatchService;
-import com.wisemapping.service.SpamUserSuspensionService;
-import org.junit.jupiter.api.AfterEach;
-import org.junit.jupiter.api.BeforeEach;
+import com.wisemapping.model.BatchJobRun.Trigger;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-import org.slf4j.LoggerFactory;
+import org.springframework.test.util.ReflectionTestUtils;
 
-import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
-/**
- * Unit tests for spam-related schedulers.
- * Note: Schedulers are controlled by @ConditionalOnProperty at bean creation time.
- * These tests verify the scheduler logic when they're enabled and created.
- */
+/** Each schedule runs its own job; how a job runs is in {@link BatchJobRunnerTest}. */
 @ExtendWith(MockitoExtension.class)
 class SchedulerUnitTest {
 
     @Mock
-    private SpamDetectionBatchService spamDetectionBatchService;
-
-    @Mock
-    private SpamUserSuspensionService spamUserSuspensionService;
+    private BatchJobRunner jobRunner;
 
     @InjectMocks
-    private SpamDetectionScheduler spamDetectionScheduler;
+    private SpamDetectionScheduler spamDetection;
 
     @InjectMocks
-    private SpamUserSuspensionScheduler spamUserSuspensionScheduler;
+    private SpamUserSuspensionScheduler spamUserSuspension;
 
-    private ListAppender<ILoggingEvent> listAppender;
+    @InjectMocks
+    private InactiveUserSuspensionScheduler inactiveUserSuspension;
 
-    @BeforeEach
-    void setup() {
-        // Create a ListAppender to capture log messages for verification
-        listAppender = new ListAppender<>();
-        listAppender.start();
-        
-        // We attach the appender to the loggers and disable additivity (setAdditive(false)).
-        // This prevents the expected "ERROR" logs and their stack traces from being 
-        // printed to the console during test execution, while still allowing 
-        // our listAppender to capture them for assertion.
-        ch.qos.logback.classic.Logger detectionLogger = (ch.qos.logback.classic.Logger) LoggerFactory.getLogger(SpamDetectionScheduler.class);
-        detectionLogger.addAppender(listAppender);
-        detectionLogger.setAdditive(false);
+    @InjectMocks
+    private InactiveMindmapMigrationScheduler inactiveMindmapMigration;
 
-        ch.qos.logback.classic.Logger suspensionLogger = (ch.qos.logback.classic.Logger) LoggerFactory.getLogger(SpamUserSuspensionScheduler.class);
-        suspensionLogger.addAppender(listAppender);
-        suspensionLogger.setAdditive(false);
-    }
+    @InjectMocks
+    private HistoryCleanupScheduler historyCleanup;
 
-    @AfterEach
-    void tearDown() {
-        listAppender.stop();
-        
-        // Restore default logger behavior by re-enabling additivity and detaching the test appender
-        ch.qos.logback.classic.Logger detectionLogger = (ch.qos.logback.classic.Logger) LoggerFactory.getLogger(SpamDetectionScheduler.class);
-        detectionLogger.detachAppender(listAppender);
-        detectionLogger.setAdditive(true);
+    @Test
+    void eachScheduleRunsItsJob() {
+        spamDetection.processSpamDetection();
+        spamUserSuspension.processSpamUserSuspension();
+        inactiveUserSuspension.processInactiveUserSuspension();
+        inactiveMindmapMigration.processInactiveMindmapMigration();
+        historyCleanup.cleanupHistory();
 
-        ch.qos.logback.classic.Logger suspensionLogger = (ch.qos.logback.classic.Logger) LoggerFactory.getLogger(SpamUserSuspensionScheduler.class);
-        suspensionLogger.detachAppender(listAppender);
-        suspensionLogger.setAdditive(true);
+        for (BatchJob job : BatchJob.values()) {
+            verify(jobRunner).run(job, Trigger.SCHEDULE);
+        }
+        verifyNoMoreInteractions(jobRunner);
     }
 
     @Test
-    void testSpamDetectionScheduler_ShouldCallService() {
-        // Act
-        spamDetectionScheduler.processSpamDetection();
+    void theStartOfTheServerRunsAJobOnlyWhenItsSettingsSaySo() {
+        ReflectionTestUtils.setField(historyCleanup, "startupEnabled", false);
+        historyCleanup.processHistoryCleanupOnStartup();
+        verifyNoInteractions(jobRunner);
 
-        // Assert
-        verify(spamDetectionBatchService, times(1)).processPublicMapsSpamDetection();
-    }
-
-    @Test
-    void testSpamUserSuspensionScheduler_ShouldCallService() {
-        // Act
-        spamUserSuspensionScheduler.processSpamUserSuspension();
-
-        // Assert
-        verify(spamUserSuspensionService, times(1)).processSpamUserSuspension();
-    }
-
-    @Test
-    void testSpamDetectionScheduler_WithException_ShouldHandleGracefully() {
-        // Arrange: Simulate a failure in the underlying service
-        doThrow(new RuntimeException("Test exception")).when(spamDetectionBatchService).processPublicMapsSpamDetection();
-
-        // Act & Assert: The scheduler should catch the exception and not propagate it
-        assertDoesNotThrow(() -> spamDetectionScheduler.processSpamDetection());
-        verify(spamDetectionBatchService, times(1)).processPublicMapsSpamDetection();
-
-        // Assert: Verify that an ERROR was logged even though it was suppressed from the console
-        assertTrue(listAppender.list.stream()
-                .anyMatch(event -> event.getLevel() == Level.ERROR && 
-                          event.getFormattedMessage().contains("Scheduled spam detection task failed")));
-    }
-
-    @Test
-    void testSpamUserSuspensionScheduler_WithException_ShouldHandleGracefully() {
-        // Arrange: Simulate a failure in the underlying service
-        doThrow(new RuntimeException("Test exception")).when(spamUserSuspensionService).processSpamUserSuspension();
-
-        // Act & Assert: The scheduler should catch the exception and not propagate it
-        assertDoesNotThrow(() -> spamUserSuspensionScheduler.processSpamUserSuspension());
-        verify(spamUserSuspensionService, times(1)).processSpamUserSuspension();
-
-        // Assert: Verify that an ERROR was logged even though it was suppressed from the console
-        assertTrue(listAppender.list.stream()
-                .anyMatch(event -> event.getLevel() == Level.ERROR && 
-                          event.getFormattedMessage().contains("Scheduled spam user suspension task failed")));
+        ReflectionTestUtils.setField(historyCleanup, "startupEnabled", true);
+        historyCleanup.processHistoryCleanupOnStartup();
+        verify(jobRunner).run(BatchJob.HISTORY_CLEANUP, Trigger.STARTUP);
     }
 }

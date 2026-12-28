@@ -97,8 +97,8 @@ class ScheduledJobsMetricsTest {
         final Mindmap spam = map(2);
         final Mindmap broken = map(3);
         final Mindmap notSaved = map(4);
-        when(mindmapManager.findMindmapIdsNeedingSpamDetection(any(), anyInt(), eq(-1), anyInt()))
-                .thenReturn(List.of(1, 2, 3, 4, 5)); // 5 was deleted since
+        when(mindmapManager.findMindmapIdsNeedingSpamDetection(any(), anyInt(), eq(Integer.MAX_VALUE), anyInt()))
+                .thenReturn(List.of(5, 4, 3, 2, 1)); // 5 was deleted since
         when(spamDetectionService.detectSpam(clean, "batch_scan")).thenReturn(SpamDetectionResult.notSpam());
         when(spamDetectionService.detectSpam(spam, "batch_scan"))
                 .thenReturn(SpamDetectionResult.spam("Spam", "Details", SpamStrategyType.CONTACT_INFO));

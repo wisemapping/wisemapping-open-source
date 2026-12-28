@@ -299,7 +299,7 @@ app:
       batch-size: 100  # Number of mindmaps to process in each batch
       startup-enabled: false  # Enable spam detection on application startup (async)
       months-back: 60  # Only process mindmaps created in the last 60 months
-      version: 12  # Current spam detection version - increment this to skip processing mindmaps with higher or equal version
+      version: 13  # Current spam detection version - increment this to skip processing mindmaps with higher or equal version
       # Map content is classified by an Apache OpenNLP model trained on labeled maps (SpamModelTrainer).
       # The model and its threshold ship in the jar; override them here to use a model of your own.
       classifier:

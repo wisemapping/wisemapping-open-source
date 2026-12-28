@@ -24,6 +24,7 @@ import com.wisemapping.dao.UserManager;
 import com.wisemapping.model.Account;
 import com.wisemapping.model.InactiveMindmap;
 import com.wisemapping.model.Mindmap;
+import com.wisemapping.scheduler.JobResult;
 import jakarta.persistence.PersistenceContext;
 import org.jetbrains.annotations.NotNull;
 import org.slf4j.Logger;
@@ -85,10 +86,10 @@ public class InactiveMindmapMigrationService {
      * Each batch is processed in its own transaction to avoid long-running
      * transactions.
      */
-    public void processInactiveMindmapMigration() {
+    public JobResult processInactiveMindmapMigration() {
         if (!enabled) {
             logger.debug("Inactive mindmap migration batch task is disabled");
-            return;
+            return new JobResult(0, 0);
         }
 
         logger.info(
@@ -130,7 +131,7 @@ public class InactiveMindmapMigrationService {
 
         if (totalUsersProcessed == 0) {
             logger.info("No users suspended for inactivity found for mindmap migration");
-            return;
+            return new JobResult(0, 0);
         }
 
         logger.info(
@@ -139,6 +140,7 @@ public class InactiveMindmapMigrationService {
 
         // Track telemetry
         metricsService.trackInactiveMindmapMigration(totalUsersProcessed, totalMigrated);
+        return new JobResult(totalUsersProcessed, dryRun ? 0 : totalMigrated);
     }
 
     /**
