@@ -18,9 +18,7 @@
 
 package com.wisemapping.scheduler;
 
-import com.wisemapping.service.SpamDetectionBatchService;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import com.wisemapping.model.BatchJobRun.Trigger;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
@@ -34,10 +32,8 @@ import org.springframework.stereotype.Component;
 @ConditionalOnProperty(name = "app.batch.spam-detection.enabled", havingValue = "true", matchIfMissing = true)
 public class SpamDetectionScheduler {
 
-    private static final Logger logger = LoggerFactory.getLogger(SpamDetectionScheduler.class);
-
     @Autowired
-    private SpamDetectionBatchService spamDetectionBatchService;
+    private BatchJobRunner jobRunner;
 
     @Value("${app.batch.spam-detection.startup-enabled:true}")
     private boolean startupEnabled;
@@ -52,14 +48,7 @@ public class SpamDetectionScheduler {
             return;
         }
         
-        logger.info("Executing spam detection task on application startup");
-        
-        try {
-            spamDetectionBatchService.processPublicMapsSpamDetection();
-            logger.info("Startup spam detection task completed.");
-        } catch (Exception e) {
-            logger.error("Startup spam detection task failed", e);
-        }
+        jobRunner.run(BatchJob.SPAM_DETECTION, Trigger.STARTUP);
     }
 
     /**
@@ -77,13 +66,6 @@ public class SpamDetectionScheduler {
     @Scheduled(cron = "${app.batch.spam-detection.cron-expression:0 0 0 * * *}")
     @Async
     public void processSpamDetection() {
-        logger.info("Executing scheduled spam detection task for public maps (async)...");
-        
-        try {
-            spamDetectionBatchService.processPublicMapsSpamDetection();
-            logger.info("Scheduled spam detection task completed.");
-        } catch (Exception e) {
-            logger.error("Scheduled spam detection task failed", e);
-        }
+        jobRunner.run(BatchJob.SPAM_DETECTION, Trigger.SCHEDULE);
     }
 }

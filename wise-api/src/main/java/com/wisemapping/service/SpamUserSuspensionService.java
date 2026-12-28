@@ -23,6 +23,7 @@ import com.wisemapping.model.Account;
 import com.wisemapping.model.SpamRatioUserResult;
 import com.wisemapping.model.SpamUserResult;
 import com.wisemapping.model.SuspensionReason;
+import com.wisemapping.scheduler.JobResult;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -77,10 +78,10 @@ public class SpamUserSuspensionService {
      * Each batch is processed in its own transaction to avoid long-running
      * transactions
      */
-    public void processSpamUserSuspension() {
+    public JobResult processSpamUserSuspension() {
         if (!enabled) {
             logger.debug("Spam user suspension batch task is disabled");
-            return;
+            return new JobResult(null, 0);
         }
 
         final int safeBatchSize = resolveBatchSize();
@@ -148,6 +149,7 @@ public class SpamUserSuspensionService {
                     (int) (publicSpamRatioThreshold * 100),
                     minAnySpamCount,
                     monthsBack);
+            return new JobResult(null, totalSuspended);
 
         } catch (Exception e) {
             logger.debug("Error during spam user suspension batch task", e);
