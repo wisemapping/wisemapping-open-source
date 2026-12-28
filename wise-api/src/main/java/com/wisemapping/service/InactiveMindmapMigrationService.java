@@ -46,6 +46,7 @@ import java.util.List;
 public class InactiveMindmapMigrationService {
 
     private static final Logger logger = LoggerFactory.getLogger(InactiveMindmapMigrationService.class);
+    private static final String JOB_NAME = "inactive_mindmap_migration";
 
     @Autowired
     private MindmapManager mindmapManager;
@@ -192,18 +193,19 @@ public class InactiveMindmapMigrationService {
      */
     private int processUserMindmapsByPagination(Account user) {
         int userMigrated = 0;
-        int offset = 0;
+        // By id and not by position: a migrated map leaves the list, and others would be skipped.
+        int lastId = Integer.MIN_VALUE;
 
         // Process mindmap IDs in batches to avoid loading all entities into memory
         while (true) {
-            List<Integer> mindmapIds = mindmapManager.findMindmapIdsByCreator(user.getId(), offset, mindmapBatchSize);
+            List<Integer> mindmapIds = mindmapManager.findMindmapIdsByCreator(user.getId(), lastId, mindmapBatchSize);
 
             if (mindmapIds.isEmpty()) {
                 break; // No more mindmaps to process
             }
 
-            logger.debug("Processing mindmap batch {}-{} ({} IDs) for user ID: {}",
-                    offset + 1, offset + mindmapIds.size(), mindmapIds.size(), user.getId());
+            logger.debug("Processing mindmap batch after id {} ({} IDs) for user ID: {}",
+                    lastId, mindmapIds.size(), user.getId());
 
             // Load and migrate mindmaps for this batch of IDs
             for (Integer mindmapId : mindmapIds) {
@@ -219,19 +221,22 @@ public class InactiveMindmapMigrationService {
                         boolean migrated = migrateSingleMindmap(mindmap, user);
                         if (migrated) {
                             userMigrated++;
+                            metricsService.trackJobMapProcessed(JOB_NAME, "migrated");
                         }
                     } else {
                         logger.debug("DRY RUN: Would migrate mindmap '{}' (ID: {}) for inactive user ID: {}",
                                 mindmap.getTitle(), mindmapId, user.getId());
                         userMigrated++;
+                        metricsService.trackJobMapProcessed(JOB_NAME, "dry_run");
                     }
                 } catch (Exception e) {
                     logger.error("Failed to migrate mindmap {} for user ID: {} - continuing",
                             mindmapId, user.getId(), e);
+                    metricsService.trackJobMapProcessed(JOB_NAME, "failed");
                 }
             }
 
-            offset += mindmapBatchSize;
+            lastId = mindmapIds.getLast();
         }
 
         return userMigrated;

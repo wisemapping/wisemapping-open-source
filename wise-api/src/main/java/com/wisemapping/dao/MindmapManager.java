@@ -420,11 +420,11 @@ public interface MindmapManager {
     /**
      * Find mindmap IDs created by a specific user (memory-efficient for batch processing)
      * @param userId the user ID
-     * @param offset pagination offset
+     * @param afterId only IDs greater than this one: the last of the page before
      * @param limit pagination limit
-     * @return list of mindmap IDs created by the user
+     * @return list of mindmap IDs created by the user, in ascending order
      */
-    List<Integer> findMindmapIdsByCreator(int userId, int offset, int limit);
+    List<Integer> findMindmapIdsByCreator(int userId, int afterId, int limit);
 
     /**
      * Remove history entries for a specific mindmap
