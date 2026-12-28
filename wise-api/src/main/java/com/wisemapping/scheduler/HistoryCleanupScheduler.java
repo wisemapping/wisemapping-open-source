@@ -32,8 +32,7 @@ import org.springframework.stereotype.Component;
 
 /**
  * Scheduler for cleaning up old mindmap history entries.
- * Runs daily to remove history entries older than 90 days and
- * limits the number of history entries per mindmap to 10.
+ * What it removes is in {@link HistoryPurgeService}.
  * Uses pagination to prevent memory issues with large datasets.
  */
 @Component
