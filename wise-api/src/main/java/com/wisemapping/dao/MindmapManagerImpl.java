@@ -1573,17 +1573,16 @@ public class MindmapManagerImpl
     }
 
     @Override
-    public List<Integer> findMindmapIdsByCreator(int userId, int offset, int limit) {
+    public List<Integer> findMindmapIdsByCreator(int userId, int afterId, int limit) {
         // Use Criteria API for type-safe query
         final CriteriaBuilder cb = entityManager.getCriteriaBuilder();
         final CriteriaQuery<Integer> cq = cb.createQuery(Integer.class);
         final Root<Mindmap> root = cq.from(Mindmap.class);
         final jakarta.persistence.criteria.Join<Mindmap, Account> creatorJoin = root.join("creator", JoinType.INNER);
         cq.select(root.get("id"))
-                .where(cb.equal(creatorJoin.get("id"), userId))
+                .where(cb.equal(creatorJoin.get("id"), userId), cb.greaterThan(root.get("id"), afterId))
                 .orderBy(cb.asc(root.get("id")));
         return entityManager.createQuery(cq)
-                .setFirstResult(offset)
                 .setMaxResults(limit)
                 .getResultList();
     }

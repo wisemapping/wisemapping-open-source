@@ -69,6 +69,20 @@ wisemapping.api.spam.detected{context="creation", strategy="CONTACT_INFO", visib
 wisemapping.api.spam.prevented{action="publish", spam_type="CONTACT_INFO"}                             # Actions prevented
 ```
 
+### Scheduled Job Metrics
+
+Each map that a scheduled job finishes with adds one to a single counter, with the job and what it did with the map. It is counted map by map, so a run that stops halfway still shows what it did. Maps deleted while the job runs are not counted.
+
+| `job` | `result` |
+| :--- | :--- |
+| `spam_detection` | `clean`, `spam`, `failed` (scanned again by the next run) |
+| `history_cleanup` | `history_removed` (all of it), `history_limited` (only the latest versions are kept), `skipped` (nothing to do for its age), `failed` (ends the run) |
+| `inactive_mindmap_migration` | `migrated`, `dry_run` (would be migrated), `failed` |
+
+```
+wisemapping.api.jobs.maps.processed{job="spam_detection", result="clean"}
+```
+
 ### Mindmap Publishing Metrics
 
 The application tracks mindmap publishing events:
@@ -211,6 +225,11 @@ curl http://localhost:8080/actuator/metrics/wisemapping.api.spam.detected
 curl http://localhost:8080/actuator/metrics/wisemapping.api.spam.prevented
 ```
 
+#### View Scheduled Job Metrics
+```bash
+curl http://localhost:8080/actuator/metrics/wisemapping.api.jobs.maps.processed
+```
+
 #### View Mindmap Publishing Metrics
 ```bash
 curl http://localhost:8080/actuator/metrics/mindmaps.publish.attempts
@@ -308,6 +327,11 @@ Get total spam preventions:
 sum(wisemapping_api_spam_prevented_total)
 ```
 
+Get maps processed by each scheduled job in the last week, by result:
+```
+sum by (job, result) (increase(wisemapping_api_jobs_maps_processed_total[7d]))
+```
+
 Get total publish attempts:
 ```
 sum(mindmaps_publish_attempts_total)
@@ -336,6 +360,7 @@ The metrics tracking is implemented in the following locations:
 10. **SpamDetectionService.detectSpam()**: Tracks spam analysis for all analyzed mindmaps
 11. **MindmapController.updatePublishStateInternal()**: Tracks mindmaps made public and spam prevention
 12. **MindmapController.updatePublishStateInternal()**: Tracks publish attempts and spam detection
+13. **SpamDetectionBatchService**, **HistoryPurgeService** and **InactiveMindmapMigrationService**: Track the maps processed by the scheduled jobs
 
 Note: Tutorial mindmaps are no longer tracked in telemetry metrics as they are automatically generated system content, not user-created content.
 

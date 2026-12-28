@@ -24,11 +24,15 @@ import java.util.List;
 public class HistoryPurgeService {
 
     private static final Logger logger = LoggerFactory.getLogger(HistoryPurgeService.class);
+    private static final String JOB_NAME = "history_cleanup";
     private static final int MIN_BATCH_SIZE = 1;
     private static final int MAX_BATCH_SIZE = 500;
 
     @Autowired
     private MindmapManager mindmapManager;
+
+    @Autowired
+    private MetricsService metricsService;
 
     @Value("${app.batch.history-cleanup.enabled:true}")
     private boolean enabled;
@@ -183,23 +187,11 @@ public class HistoryPurgeService {
             logger.debug("Retrieved {} mindmap IDs in this batch", mindmapIds.size());
 
             for (Integer mindmapId : mindmapIds) {
-                context.incrementProcessed();
-
-                Calendar lastModificationTime = mindmapManager.getMindmapLastModificationTime(mindmapId);
-
-                if (lastModificationTime != null) {
-                    logger.debug("Processing mindmap {} with lastModificationTime: {}", mindmapId, lastModificationTime.getTime());
-                    // Process through the chain of responsibility
-                    int deleted = processMindmapThroughChain(context, firstHandler, mindmapId, lastModificationTime);
-                    context.addDeleted(deleted);
-                    if (deleted > 0) {
-                        logger.debug("Deleted {} history entries for mindmap {}", deleted, mindmapId);
-                    } else {
-                        logger.debug("No history entries deleted for mindmap {} - no phase could handle it", mindmapId);
-                    }
-                } else {
-                    logger.debug("Skipping mindmap {} - no lastModificationTime", mindmapId);
-                    context.incrementSkipped();
+                try {
+                    processMindmap(context, firstHandler, mindmapId);
+                } catch (RuntimeException e) {
+                    metricsService.trackJobMapProcessed(JOB_NAME, "failed");
+                    throw e; // It ends the run
                 }
             }
 
@@ -217,6 +209,28 @@ public class HistoryPurgeService {
                 context.getTotalProcessed(), context.getTotalSkipped(), context.getTotalDeleted());
 
         return context.getTotalDeleted();
+    }
+
+    private void processMindmap(HistoryCleanupContext context, HistoryCleanupHandler firstHandler, int mindmapId) {
+        context.incrementProcessed();
+
+        Calendar lastModificationTime = mindmapManager.getMindmapLastModificationTime(mindmapId);
+
+        if (lastModificationTime != null) {
+            logger.debug("Processing mindmap {} with lastModificationTime: {}", mindmapId, lastModificationTime.getTime());
+            // Process through the chain of responsibility
+            int deleted = processMindmapThroughChain(context, firstHandler, mindmapId, lastModificationTime);
+            context.addDeleted(deleted);
+            if (deleted > 0) {
+                logger.debug("Deleted {} history entries for mindmap {}", deleted, mindmapId);
+            } else {
+                logger.debug("No history entries deleted for mindmap {} - no phase could handle it", mindmapId);
+            }
+        } else {
+            logger.debug("Skipping mindmap {} - no lastModificationTime", mindmapId);
+            context.incrementSkipped();
+            metricsService.trackJobMapProcessed(JOB_NAME, "skipped");
+        }
     }
 
     /**
@@ -239,8 +253,10 @@ public class HistoryPurgeService {
                 // Track which phase processed this map
                 if (handlerIndex == 1) {
                     context.incrementPhase1Processed();
+                    metricsService.trackJobMapProcessed(JOB_NAME, "history_removed");
                 } else if (handlerIndex == 2) {
                     context.incrementPhase2Processed();
+                    metricsService.trackJobMapProcessed(JOB_NAME, "history_limited");
                 }
                 return deleted;
             }
@@ -253,6 +269,7 @@ public class HistoryPurgeService {
             }
         }
 
+        metricsService.trackJobMapProcessed(JOB_NAME, "skipped");
         return 0; // No handler could process this mindmap
     }
 
