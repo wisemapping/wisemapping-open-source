@@ -92,7 +92,7 @@ public class RestMindmapDeletionTest {
         // Verify label is associated
         final RestMindmapList mindmapList = fetchMaps(requestHeaders, authenticatedTemplate);
         final Optional<RestMindmapInfo> mindmapInfo = mindmapList.getMindmapsInfo().stream()
-            .filter(m -> m.getId() == Integer.parseInt(mapId))
+            .filter(m -> m.getId().equals(mapId))
             .findAny();
         assertTrue(mindmapInfo.isPresent());
         assertEquals(1, mindmapInfo.get().getLabels().size());
@@ -112,7 +112,7 @@ public class RestMindmapDeletionTest {
         // Verify mindmap was deleted
         final RestMindmapList deletedMindmapList = fetchMaps(requestHeaders, authenticatedTemplate);
         final Optional<RestMindmapInfo> deletedMindmapInfo = deletedMindmapList.getMindmapsInfo().stream()
-            .filter(m -> m.getId() == Integer.parseInt(mapId))
+            .filter(m -> m.getId().equals(mapId))
             .findAny();
         assertFalse(deletedMindmapInfo.isPresent(), "Mindmap should be deleted");
     }
@@ -148,7 +148,7 @@ public class RestMindmapDeletionTest {
         // Verify labels are associated
         final RestMindmapList mindmapList = fetchMaps(requestHeaders, authenticatedTemplate);
         final Optional<RestMindmapInfo> mindmapInfo = mindmapList.getMindmapsInfo().stream()
-            .filter(m -> m.getId() == Integer.parseInt(mapId))
+            .filter(m -> m.getId().equals(mapId))
             .findAny();
         assertTrue(mindmapInfo.isPresent());
         assertTrue(mindmapInfo.get().getLabels().size() >= 3, "Mindmap should have at least 3 labels");
@@ -168,7 +168,7 @@ public class RestMindmapDeletionTest {
         // Verify mindmap was deleted
         final RestMindmapList deletedMindmapList = fetchMaps(requestHeaders, authenticatedTemplate);
         final Optional<RestMindmapInfo> deletedMindmapInfo = deletedMindmapList.getMindmapsInfo().stream()
-            .filter(m -> m.getId() == Integer.parseInt(mapId))
+            .filter(m -> m.getId().equals(mapId))
             .findAny();
         assertFalse(deletedMindmapInfo.isPresent(), "Mindmap should be deleted");
     }
@@ -194,7 +194,7 @@ public class RestMindmapDeletionTest {
         // Verify mindmap has collaborations
         final RestMindmapList mindmapList = fetchMaps(requestHeaders, authenticatedTemplate);
         final Optional<RestMindmapInfo> mindmapInfo = mindmapList.getMindmapsInfo().stream()
-            .filter(m -> m.getId() == Integer.parseInt(mapId))
+            .filter(m -> m.getId().equals(mapId))
             .findAny();
         assertTrue(mindmapInfo.isPresent());
 
@@ -213,7 +213,7 @@ public class RestMindmapDeletionTest {
         // Verify mindmap was deleted
         final RestMindmapList deletedMindmapList = fetchMaps(requestHeaders, authenticatedTemplate);
         final Optional<RestMindmapInfo> deletedMindmapInfo = deletedMindmapList.getMindmapsInfo().stream()
-            .filter(m -> m.getId() == Integer.parseInt(mapId))
+            .filter(m -> m.getId().equals(mapId))
             .findAny();
         assertFalse(deletedMindmapInfo.isPresent(), "Mindmap should be deleted");
     }
@@ -246,7 +246,7 @@ public class RestMindmapDeletionTest {
         // Verify mindmap has labels and collaborations
         final RestMindmapList mindmapList = fetchMaps(requestHeaders, authenticatedTemplate);
         final Optional<RestMindmapInfo> mindmapInfo = mindmapList.getMindmapsInfo().stream()
-            .filter(m -> m.getId() == Integer.parseInt(mapId))
+            .filter(m -> m.getId().equals(mapId))
             .findAny();
         assertTrue(mindmapInfo.isPresent());
         assertTrue(mindmapInfo.get().getLabels().size() >= 1, "Mindmap should have labels");
@@ -266,7 +266,7 @@ public class RestMindmapDeletionTest {
         // Verify mindmap was deleted
         final RestMindmapList deletedMindmapList = fetchMaps(requestHeaders, authenticatedTemplate);
         final Optional<RestMindmapInfo> deletedMindmapInfo = deletedMindmapList.getMindmapsInfo().stream()
-            .filter(m -> m.getId() == Integer.parseInt(mapId))
+            .filter(m -> m.getId().equals(mapId))
             .findAny();
         assertFalse(deletedMindmapInfo.isPresent(), "Mindmap should be deleted");
     }
@@ -293,7 +293,7 @@ public class RestMindmapDeletionTest {
         // Verify collaborator can see the mindmap
         final RestMindmapList collaboratorMindmapList = fetchMaps(requestHeaders, collaboratorTemplate);
         final Optional<RestMindmapInfo> collaboratorMindmapInfo = collaboratorMindmapList.getMindmapsInfo().stream()
-            .filter(m -> m.getId() == Integer.parseInt(mapId))
+            .filter(m -> m.getId().equals(mapId))
             .findAny();
         assertTrue(collaboratorMindmapInfo.isPresent(), "Collaborator should be able to see the mindmap");
 
@@ -311,14 +311,14 @@ public class RestMindmapDeletionTest {
         // Verify mindmap still exists (owner can still see it)
         final RestMindmapList ownerMindmapList = fetchMaps(requestHeaders, ownerTemplate);
         final Optional<RestMindmapInfo> ownerMindmapInfo = ownerMindmapList.getMindmapsInfo().stream()
-            .filter(m -> m.getId() == Integer.parseInt(mapId))
+            .filter(m -> m.getId().equals(mapId))
             .findAny();
         assertTrue(ownerMindmapInfo.isPresent(), "Mindmap should still exist after collaborator delete");
 
         // Verify collaborator can no longer see the mindmap (removed from collaborations)
         final RestMindmapList collaboratorMindmapListAfter = fetchMaps(requestHeaders, collaboratorTemplate);
         final Optional<RestMindmapInfo> collaboratorMindmapInfoAfter = collaboratorMindmapListAfter.getMindmapsInfo().stream()
-            .filter(m -> m.getId() == Integer.parseInt(mapId))
+            .filter(m -> m.getId().equals(mapId))
             .findAny();
         assertFalse(collaboratorMindmapInfoAfter.isPresent(), "Collaborator should no longer see the mindmap");
     }
@@ -352,7 +352,7 @@ public class RestMindmapDeletionTest {
         // Verify collaborator can see the mindmap
         final RestMindmapList collaboratorMindmapList = fetchMaps(requestHeaders, collaboratorTemplate);
         final Optional<RestMindmapInfo> collaboratorMindmapInfo = collaboratorMindmapList.getMindmapsInfo().stream()
-            .filter(m -> m.getId() == Integer.parseInt(mapId))
+            .filter(m -> m.getId().equals(mapId))
             .findAny();
         assertTrue(collaboratorMindmapInfo.isPresent(), "Collaborator should be able to see the mindmap");
 
@@ -370,7 +370,7 @@ public class RestMindmapDeletionTest {
         // Verify mindmap still exists (owner can still see it)
         final RestMindmapList ownerMindmapList = fetchMaps(requestHeaders, ownerTemplate);
         final Optional<RestMindmapInfo> ownerMindmapInfo = ownerMindmapList.getMindmapsInfo().stream()
-            .filter(m -> m.getId() == Integer.parseInt(mapId))
+            .filter(m -> m.getId().equals(mapId))
             .findAny();
         assertTrue(ownerMindmapInfo.isPresent(), "Mindmap should still exist after collaborator delete");
         
@@ -380,7 +380,7 @@ public class RestMindmapDeletionTest {
         // Verify collaborator can no longer see the mindmap (removed from collaborations)
         final RestMindmapList collaboratorMindmapListAfter = fetchMaps(requestHeaders, collaboratorTemplate);
         final Optional<RestMindmapInfo> collaboratorMindmapInfoAfter = collaboratorMindmapListAfter.getMindmapsInfo().stream()
-            .filter(m -> m.getId() == Integer.parseInt(mapId))
+            .filter(m -> m.getId().equals(mapId))
             .findAny();
         assertFalse(collaboratorMindmapInfoAfter.isPresent(), "Collaborator should no longer see the mindmap");
     }
@@ -408,7 +408,7 @@ public class RestMindmapDeletionTest {
         // Verify mindmap was deleted
         final RestMindmapList deletedMindmapList = fetchMaps(requestHeaders, authenticatedTemplate);
         final Optional<RestMindmapInfo> deletedMindmapInfo = deletedMindmapList.getMindmapsInfo().stream()
-            .filter(m -> m.getId() == Integer.parseInt(mapId))
+            .filter(m -> m.getId().equals(mapId))
             .findAny();
         assertFalse(deletedMindmapInfo.isPresent(), "Mindmap should be deleted when owner deletes it");
     }

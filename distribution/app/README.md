@@ -29,9 +29,6 @@ spring:
     driver-class-name: org.hsqldb.jdbc.JDBCDriver
     username: sa
     password: ''
-  jpa:
-    hibernate:
-      ddl-auto: update
 EOF
 
 # Run with persistent storage
@@ -86,9 +83,6 @@ spring:
     driver-class-name: org.hsqldb.jdbc.JDBCDriver
     username: sa
     password: ''
-  jpa:
-    hibernate:
-      ddl-auto: update
 ```
 
 ```bash

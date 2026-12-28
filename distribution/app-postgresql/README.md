@@ -412,13 +412,13 @@ ports:
 
 ### Database Migration Issues
 
-If you're upgrading from a previous version and encounter schema issues:
+The API updates the schema by itself when it starts, with Flyway. Back up the database before an upgrade.
 
-1. Check migration scripts:
+1. See which migrations ran:
 ```bash
-# Run appropriate migration
-docker exec -i wisemapping-postgresql psql -U wisemapping wisemapping < ../../wise-api/src/main/resources/migration-6.5->6.6-postgresql.sql
+docker exec -it wisemapping-postgresql psql -U wisemapping wisemapping -c 'SELECT version, description, success FROM flyway_schema_history'
 ```
+2. If the API stops with `No schema scripts found`, delete the `schema-locations` line under `spring.sql.init` in your `app.yml`: the schema is not created from there any more.
 
 ## 🚀 Production Deployment
 

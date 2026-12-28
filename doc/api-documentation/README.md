@@ -111,6 +111,7 @@ http://localhost:8080/api/restful
 | GET | `/maps/{id}` | Get mindmap details | Yes |
 | PUT | `/maps/{id}` | Update mindmap properties | Yes |
 | DELETE | `/maps/{id}` | Delete mindmap | Yes |
+| GET | `/maps/legacy/{number}` | Get the `id` of a map from the number in an old link | No* |
 | GET | `/maps/{id}/metadata` | Get mindmap metadata | No* |
 | PUT | `/maps/{id}/document` | Update mindmap document | Yes |
 | GET | `/maps/{id}/document/xml` | Get mindmap XML | Yes |
@@ -128,6 +129,8 @@ http://localhost:8080/api/restful
 | POST | `/maps/validate-note` | Validate note content | Yes |
 
 *No authentication required for public mindmaps
+
+The `{id}` of a map, here, in the live room and in the `id` and `ResourceId` of the answers, is its hash: 32 hexadecimal digits, made at random when the map is created. The number the map has in the database is not accepted. Maps created before the hash have links with that number: `GET /maps/legacy/{number}` answers `{"id": "<hash>"}` for one the caller can see, and `403` for any other, the number of a newer map included.
 
 One account edits a map at a time. An endpoint that writes the content of a map (`PUT /maps/{id}/document`, `PUT /maps/{id}/document/xml`, `PUT /maps/{id}` with `xml`, `POST /maps/{id}/history/{hid}`) answers `409 Conflict` while somebody else is editing it. If nobody is, the save makes the caller the editor for two minutes.
 

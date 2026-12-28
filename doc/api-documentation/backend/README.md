@@ -61,7 +61,7 @@ When adding new backend documentation:
 ## 📖 Related Documentation
 
 - [Frontend Documentation](../../../wisemapping-frontend/README.md) - Frontend application documentation
-- [Database Configuration](../../../config/database/) - Database setup and migration scripts
+- [Database Configuration](../../../distribution/) - Setup per database; the schema is updated at startup by the [Flyway migrations](../../../wise-api/src/main/resources/db/migration/)
 - [Deployment Guide](../../../distribution/) - Docker and deployment documentation
 
 ## 🤝 Contributing

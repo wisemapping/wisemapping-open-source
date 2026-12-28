@@ -24,7 +24,7 @@ doc/
 - **[OpenAPI Specifications](api-documentation/backend/openapi-specs/)** - API specifications in OpenAPI format
 
 ### For System Administrators
-- **[Database Configuration](../config/database/)** - Database setup and migration scripts
+- **[Database Configuration](../distribution/)** - Setup per database; the schema is updated at startup by the [Flyway migrations](../wise-api/src/main/resources/db/migration/)
 - **[Deployment Guide](../distribution/)** - Docker and deployment documentation
 - **[Telemetry & Metrics](api-documentation/backend/telemetry/Telemetry.md)** - Monitoring and observability
 

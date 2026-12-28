@@ -60,7 +60,7 @@
     </xs:simpleContent>
   </xs:complexType>
 
-  <!-- Link type definition: with urlType "map", the url is the id of a map of this server -->
+  <!-- Link type definition: with urlType "map", the url is the hash of a map of this server, or its id in the links made before maps had one -->
   <xs:complexType name="LinkType">
     <xs:attribute name="url" type="xs:anyURI" use="required"/>
     <xs:attribute name="urlType" type="wm:UrlType" use="optional"/>

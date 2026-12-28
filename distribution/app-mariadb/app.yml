@@ -15,6 +15,5 @@ spring:
     init:
       platform: mariadb
       mode: always
-      schema-locations: classpath:schema-mariadb.sql
       data-locations: classpath:data-mariadb.sql
       continue-on-error: false

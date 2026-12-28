@@ -89,18 +89,18 @@ class RestBatchDeleteTest {
     }
 
     @Test
-    @DisplayName("Non numeric map id should be a client error, not a permission error")
+    @DisplayName("Malformed map id should be a client error, not a permission error")
     void shouldRejectNonNumericMapId() {
         final ResponseEntity<String> response = batchDelete("abc");
-        logger.debug("Batch delete with a non numeric id answered {}", response.getStatusCode());
+        logger.debug("Batch delete with a malformed id answered {}", response.getStatusCode());
 
         assertMalformedIdRejected(response);
     }
 
     @Test
-    @DisplayName("Mixed valid and non numeric map ids should be a client error, not a permission error")
+    @DisplayName("Mixed valid and malformed map ids should be a client error, not a permission error")
     void shouldRejectMixedMapIds() throws URISyntaxException {
-        final int mapId = createMap("Batch Delete Mixed " + System.nanoTime());
+        final String mapId = createMap("Batch Delete Mixed " + System.nanoTime());
 
         final ResponseEntity<String> response = batchDelete(mapId + ",abc");
 
@@ -124,13 +124,13 @@ class RestBatchDeleteTest {
     @Test
     @DisplayName("Valid map ids should still be deleted")
     void shouldDeleteValidMapIds() throws URISyntaxException {
-        final int first = createMap("Batch Delete Valid A " + System.nanoTime());
-        final int second = createMap("Batch Delete Valid B " + System.nanoTime());
+        final String first = createMap("Batch Delete Valid A " + System.nanoTime());
+        final String second = createMap("Batch Delete Valid B " + System.nanoTime());
 
         final ResponseEntity<String> response = batchDelete(first + "," + second);
         assertEquals(HttpStatus.NO_CONTENT, response.getStatusCode(), "Body: " + response.getBody());
 
-        for (final int mapId : List.of(first, second)) {
+        for (final String mapId : List.of(first, second)) {
             final ResponseEntity<String> fetch = restTemplate.exchange(
                     BASE_REST_URL + "/maps/" + mapId, HttpMethod.GET,
                     new HttpEntity<>(createHeaders(MediaType.APPLICATION_JSON)), String.class);
@@ -162,7 +162,7 @@ class RestBatchDeleteTest {
                 HttpMethod.DELETE, request, String.class);
     }
 
-    private int createMap(@NotNull final String title) throws URISyntaxException {
+    private String createMap(@NotNull final String title) throws URISyntaxException {
         final HttpHeaders headers = createHeaders(MediaType.APPLICATION_XML);
         final HttpEntity<String> request = new HttpEntity<>(null, headers);
 
@@ -174,6 +174,6 @@ class RestBatchDeleteTest {
         assertNotNull(locations, "Location header missing on map creation");
         final URI location = new URI(locations.get(0));
         final String path = location.getPath();
-        return Integer.parseInt(path.substring(path.lastIndexOf('/') + 1));
+        return path.substring(path.lastIndexOf('/') + 1);
     }
 }

@@ -347,6 +347,7 @@ public class InactiveMindmapMigrationService {
         Mindmap mindmap = new Mindmap();
 
         // Copy all the data from the inactive mindmap
+        mindmap.setHash(inactiveMindmap.getHash()); // Its links open it again
         mindmap.setTitle(inactiveMindmap.getTitle());
         mindmap.setDescription(inactiveMindmap.getDescription());
         mindmap.setPublic(inactiveMindmap.isPublic());

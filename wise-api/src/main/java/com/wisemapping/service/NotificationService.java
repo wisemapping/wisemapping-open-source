@@ -59,7 +59,7 @@ public class NotificationService {
             final String collabEmail = collaboration.getCollaborator().getEmail();
 
             // Build the URL with shared parameter to track shared link clicks
-            final String mapEditUrl = getBaseUrl() + "/c/maps/" + mindmap.getId() + "/edit?shared=true";
+            final String mapEditUrl = getBaseUrl() + "/c/maps/" + mindmap.getHash() + "/edit?shared=true";
 
             // Build the subject ...
             final String subject = messageSource.getMessage("SHARE_MAP.EMAIL_SUBJECT", new Object[]{user.getFullName()}, locale);

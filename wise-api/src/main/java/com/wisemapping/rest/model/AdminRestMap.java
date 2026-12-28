@@ -40,6 +40,7 @@ import java.time.format.DateTimeFormatter;
 public class AdminRestMap {
     
     private int id;
+    private String hash;
     private String title;
     private String description;
     private String createdBy;
@@ -66,6 +67,7 @@ public class AdminRestMap {
      */
     public AdminRestMap(Mindmap mindmap) {
         this.id = mindmap.getId();
+        this.hash = mindmap.getHash();
         this.title = mindmap.getTitle();
         this.description = mindmap.getDescription();
         this.isPublic = mindmap.isPublic();
@@ -130,6 +132,15 @@ public class AdminRestMap {
     }
 
     // Getters
+    /** What the map is known by outside the admin console: its links are made with it. */
+    public String getHash() {
+        return hash;
+    }
+
+    public void setHash(String hash) {
+        this.hash = hash;
+    }
+
     public int getId() {
         return id;
     }

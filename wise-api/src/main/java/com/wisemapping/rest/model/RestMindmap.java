@@ -92,12 +92,13 @@ public class RestMindmap {
         mindmap.setTitle(title);
     }
 
-    public int getId() {
-        return mindmap.getId();
+    /** The hash of the map: its id in the database is never shown. */
+    public String getId() {
+        return mindmap.getHash();
     }
 
-    public void setId(int id) {
-        mindmap.setId(id);
+    public void setId(String id) {
+        mindmap.setHash(id);
     }
 
     public String getCreator() {

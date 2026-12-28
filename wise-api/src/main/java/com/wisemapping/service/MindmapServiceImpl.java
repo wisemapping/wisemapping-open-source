@@ -86,6 +86,18 @@ public class MindmapServiceImpl
 
     @Override
     @NotNull
+    public Optional<Integer> findMapId(@NotNull String hash) {
+        return MapHash.isValid(hash) ? mindmapManager.findMindmapId(hash) : Optional.empty();
+    }
+
+    @Override
+    @NotNull
+    public Optional<String> findMapHash(int mapId) {
+        return mindmapManager.findMindmapHash(mapId);
+    }
+
+    @Override
+    @NotNull
     public Optional<SavedVersion> findSavedVersion(int mapId) {
         return mindmapManager.findSavedVersion(mapId);
     }
@@ -138,6 +150,14 @@ public class MindmapServiceImpl
     @PostAuthorize("hasPermission(returnObject, 'READ')")
     public Mindmap findMindmapById(int mapId) {
         return mindmapManager.getMindmapById(mapId);
+    }
+
+    @Override
+    // Denied without a map too: a new one, one that does not exist and one that is private answer the same.
+    @PostAuthorize("hasPermission(returnObject, 'READ')")
+    public Mindmap findLegacyMindmap(int mapId) {
+        final Mindmap mindmap = mindmapManager.getMindmapById(mapId);
+        return mindmap != null && mindmap.isLegacyId() ? mindmap : null;
     }
 
     @Override
@@ -324,7 +344,7 @@ public class MindmapServiceImpl
             throws WiseMappingException {
         final MindMapHistory history = mindmapManager.getHistory(historyId);
         if (history == null || history.getMindmapId() != mindmap.getId()) {
-            throw new MapCouldNotFoundException("History could not be found for mapid=" + mindmap.getId() + ",hid=" + historyId);
+            throw new MapCouldNotFoundException("History could not be found. Id:" + historyId);
         }
         mindmap.setZippedXml(history.getZippedXml());
         updateMindmap(mindmap, true);

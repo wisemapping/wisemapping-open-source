@@ -81,7 +81,7 @@ class NotificationServiceIntegrationTest {
         Account user = createAccount("John", "Doe", "john@example.com");
         Collaboration collaboration = createCollaboration("collaborator@example.com");
 
-        String expectedMapEditUrl = "https://app.wisemapping.com/c/maps/123/edit";
+        String expectedMapEditUrl = "https://app.wisemapping.com/c/maps/hash-of-123/edit";
 
         // Act
         notificationService.newCollaboration(collaboration, mindmap, user, "Please review this map");
@@ -174,7 +174,7 @@ class NotificationServiceIntegrationTest {
         Account user = createAccount("María", "García", "maria@example.com");
         Collaboration collaboration = createCollaboration("colaborador@example.com");
 
-        String expectedMapEditUrl = "https://app.wisemapping.com/c/maps/456/edit";
+        String expectedMapEditUrl = "https://app.wisemapping.com/c/maps/hash-of-456/edit";
 
         // Act
         notificationService.newCollaboration(collaboration, mindmap, user, null);
@@ -227,7 +227,7 @@ class NotificationServiceIntegrationTest {
         Account user = createAccount("李", "明", "li@example.com");
         Collaboration collaboration = createCollaboration("collaborator@example.com");
 
-        String expectedMapEditUrl = "https://app.wisemapping.com/c/maps/789/edit";
+        String expectedMapEditUrl = "https://app.wisemapping.com/c/maps/hash-of-789/edit";
 
         // Act
         notificationService.newCollaboration(collaboration, mindmap, user, null);
@@ -266,6 +266,7 @@ class NotificationServiceIntegrationTest {
     private Mindmap createMindmap(int id, String title) {
         Mindmap mindmap = new Mindmap();
         mindmap.setId(id);
+        mindmap.setHash("hash-of-" + id);
         mindmap.setTitle(title);
         return mindmap;
     }

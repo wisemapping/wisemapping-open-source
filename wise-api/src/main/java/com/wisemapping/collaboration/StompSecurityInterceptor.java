@@ -18,6 +18,7 @@
 
 package com.wisemapping.collaboration;
 
+import com.wisemapping.model.MapHash;
 import com.wisemapping.security.JwtAuthenticator;
 import com.wisemapping.security.UserDetails;
 import com.wisemapping.service.MindmapService;
@@ -52,7 +53,7 @@ import static com.wisemapping.security.JwtTokenUtil.BEARER_TOKEN_PREFIX;
  * Checks every STOMP frame a browser sends. What is not listed here is refused, and the connection
  * closed.
  *
- * <p>The destinations are matched whole, with a numeric map id: the simple broker accepts wildcards in a
+ * <p>The destinations are matched whole, with the hash of the map: the simple broker accepts wildcards in a
  * subscription ({@code /topic/maps/*} would listen to every room), and delivers what is sent straight to
  * {@code /topic} (a browser could forge the server's messages).
  */
@@ -61,8 +62,10 @@ public class StompSecurityInterceptor implements ChannelInterceptor {
     private static final Logger logger = LoggerFactory.getLogger(StompSecurityInterceptor.class);
 
     private static final Pattern SUBSCRIPTION = Pattern
-            .compile("/topic/maps/(\\d{1,9})(?:/(?:cursors|actions|activity))?|/app/maps/(\\d{1,9})/room");
-    private static final Pattern MESSAGE = Pattern.compile("/app/maps/\\d{1,9}/(?:cursor|action|activity|lock|claim|leave)");
+            .compile("/topic/maps/(" + MapHash.REGEX + ")(?:/(?:cursors|actions|activity))?|/app/maps/("
+                    + MapHash.REGEX + ")/room");
+    private static final Pattern MESSAGE = Pattern
+            .compile("/app/maps/" + MapHash.REGEX + "/(?:cursor|action|activity|lock|claim|leave)");
 
     /** A browser subscribes to five destinations when it opens a map. */
     private static final int MAX_QUERIES_PER_SECOND = 30;
@@ -77,6 +80,9 @@ public class StompSecurityInterceptor implements ChannelInterceptor {
     @Lazy
     @Qualifier("mindmapService")
     private MindmapService mindmapService;
+
+    @Autowired
+    private MapHashes mapHashes;
 
     @Autowired
     private StompConnections connections;
@@ -158,8 +164,10 @@ public class StompSecurityInterceptor implements ChannelInterceptor {
         if (!matcher.matches()) {
             throw new AccessDeniedException("Destination not allowed");
         }
-        final int mapId = Integer.parseInt(matcher.group(1) != null ? matcher.group(1) : matcher.group(2));
-        if (mindmapService.findMembership(user.getUserId(), mapId).isEmpty()) {
+        final boolean isMember = mapHashes.findId(matcher.group(1) != null ? matcher.group(1) : matcher.group(2))
+                .flatMap(mapId -> mindmapService.findMembership(user.getUserId(), mapId))
+                .isPresent();
+        if (!isMember) {
             throw new AccessDeniedException("The map is not shared with the user");
         }
     }

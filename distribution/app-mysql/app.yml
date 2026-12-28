@@ -15,6 +15,5 @@ spring:
     init:
       platform: mysql
       mode: always
-      schema-locations: classpath:schema-mysql.sql
       data-locations: classpath:data-mysql.sql
       continue-on-error: false

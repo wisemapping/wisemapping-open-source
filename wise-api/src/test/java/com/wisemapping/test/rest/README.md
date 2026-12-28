@@ -32,8 +32,8 @@ The parts worth knowing:
 - **Database**: in-memory HSQLDB at `jdbc:hsqldb:mem:test-${random.uuid}`. The
   `${random.uuid}` is resolved when a Spring context is built, so **each context
   gets its own database**.
-- **Schema and seed data**: created only from `schema-hsqldb.sql` and
-  `data-hsqldb.sql` (both in `src/main/resources/`). JPA DDL generation is off
+- **Schema and seed data**: created only by Flyway
+  (`db/migration/hsqldb`) and `data-hsqldb.sql` (both in `src/main/resources/`). JPA DDL generation is off
   (`ddl-auto: none`), so an entity change that is not mirrored in the SQL files
   will fail here.
 - **Caching off**: Hibernate L2 cache, query cache and Spring's cache abstraction
@@ -173,7 +173,7 @@ The project targets **Java 27** (the `java.version` property in
    note 3 is that a full `mvn test` builds and tears down one Spring context per
    REST test class (ten of them; nineteen contexts across the whole suite,
    counting the DAO/service/scheduler integration tests). Each one re-runs
-   `schema-hsqldb.sql` and `data-hsqldb.sql` and restarts Tomcat.
+   the Flyway migrations and `data-hsqldb.sql` and restarts Tomcat.
 
    This is a deliberate trade, not an oversight: correctness over speed. Dropping
    `@DirtiesContext` would collapse the ten contexts into one and is the obvious

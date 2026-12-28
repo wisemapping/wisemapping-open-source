@@ -141,7 +141,9 @@ class MapRoomIntegrationTest {
 
     private RestUser ana;
     private RestUser bruno;
-    private int mapId;
+    private String mapId;
+    /** Its id in the database, which only the API knows. */
+    private int mapNumber;
 
     @BeforeEach
     void createMap() {
@@ -161,7 +163,8 @@ class MapRoomIntegrationTest {
         final ResponseEntity<String> created = as(ana).exchange("/api/restful/maps?title=Shared", HttpMethod.POST,
                 new HttpEntity<>(xml, headers), String.class);
         final String location = created.getHeaders().getFirst(HttpHeaders.LOCATION);
-        mapId = Integer.parseInt(location.substring(location.lastIndexOf('/') + 1));
+        mapId = location.substring(location.lastIndexOf('/') + 1);
+        mapNumber = mindmapService.findMapId(mapId).orElseThrow();
     }
 
     @AfterEach
@@ -226,8 +229,8 @@ class MapRoomIntegrationTest {
 
         final String saved = anaTab.await(m -> m.contains("\"type\":\"saved\"") && m.contains("\"seq\":2"));
         assertTrue(savedXml().contains("From Bruno"), saved);
-        assertTrue(saved.contains(mindmapService.findSavedVersion(mapId).orElseThrow().version()), saved);
-        assertTrue(mindmapService.findSavedVersion(mapId).orElseThrow()
+        assertTrue(saved.contains(mindmapService.findSavedVersion(mapNumber).orElseThrow().version()), saved);
+        assertTrue(mindmapService.findSavedVersion(mapNumber).orElseThrow()
                 .isSavedBy(userService.getUserBy(bruno.getEmail()).getId()));
 
         brunoTab.send("leave", "{}");
@@ -346,7 +349,7 @@ class MapRoomIntegrationTest {
     }
 
     private String savedXml() throws Exception {
-        return liveMapStore.load(mapId).orElseThrow().xml();
+        return liveMapStore.load(mapNumber).orElseThrow().xml();
     }
 
     /** The ids, from the newest one. */
@@ -533,7 +536,7 @@ class MapRoomIntegrationTest {
         for (int i = 2; i <= MapDocuments.MAX_TOPICS; i++) {
             xml.append("<topic order=\"").append(i - 2).append("\" id=\"").append(i).append("\" text=\"t\"/>");
         }
-        liveMapStore.save(mapId, xml.append("</topic></map>").toString(), null, versionOf(ana));
+        liveMapStore.save(mapNumber, xml.append("</topic></map>").toString(), null, versionOf(ana));
         share(bruno, "editor");
         final Browser anaTab = openSharing(ana);
         final Browser brunoTab = openSharing(bruno);
@@ -594,10 +597,10 @@ class MapRoomIntegrationTest {
     @Test
     void aMapWhoseLastEditorIsGoneIsStillSaved() throws Exception {
         share(bruno, "editor");
-        jdbc.update("update mindmap set last_editor_id = 999999 where id = ?", mapId);
+        jdbc.update("update mindmap set last_editor_id = 999999 where id = ?", mapNumber);
         assertEquals(HttpStatus.NO_CONTENT, save(ana));
-        jdbc.update("update mindmap set last_editor_id = 999999 where id = ?", mapId);
-        jdbc.update("delete from mindmap_history where mindmap_id = ?", mapId);
+        jdbc.update("update mindmap set last_editor_id = 999999 where id = ?", mapNumber);
+        jdbc.update("delete from mindmap_history where mindmap_id = ?", mapNumber);
         final Browser anaTab = openSharing(ana);
         final Browser brunoTab = openSharing(bruno);
         anaTab.send("action", action("a-1", 1, epochOf(brunoTab.joined), LiveMapTest.text(1, "Live")));
@@ -609,9 +612,9 @@ class MapRoomIntegrationTest {
     @Test
     void aSaveDoesNotPutBackWhoCanSeeTheMap() {
         final TransactionTemplate transaction = new TransactionTemplate(transactionManager);
-        jdbc.update("update mindmap set public = true where id = ?", mapId);
+        jdbc.update("update mindmap set public = true where id = ?", mapNumber);
         transaction.executeWithoutResult(status -> {
-            final Mindmap mindmap = mindmapManager.getMindmapById(mapId);
+            final Mindmap mindmap = mindmapManager.getMindmapById(mapNumber);
             // Meanwhile, its owner makes it private.
             final HttpHeaders headers = new HttpHeaders();
             headers.setContentType(MediaType.APPLICATION_JSON);
@@ -622,7 +625,7 @@ class MapRoomIntegrationTest {
             mindmap.setUnzipXml(XML.getBytes(StandardCharsets.UTF_8));
             mindmapManager.updateMindmap(mindmap, false);
         });
-        assertEquals(false, jdbc.queryForObject("select public from mindmap where id = ?", Boolean.class, mapId));
+        assertEquals(false, jdbc.queryForObject("select public from mindmap where id = ?", Boolean.class, mapNumber));
     }
 
     @Test
@@ -630,7 +633,7 @@ class MapRoomIntegrationTest {
         share(bruno, "editor");
         final String version = versionOf(ana);
         assertEquals(HttpStatus.NO_CONTENT, save(ana, "From outside", version).getStatusCode());
-        liveMapStore.save(mapId, XML, null, version);
+        liveMapStore.save(mapNumber, XML, null, version);
         assertTrue(isInHistory("From outside"));
     }
 
@@ -653,7 +656,7 @@ class MapRoomIntegrationTest {
         open(ana);
         final Browser brunoTab = open(bruno);
         // By something that tells nobody.
-        jdbc.update("delete from collaboration where mindmap_id = ? and role_id <> 0", mapId);
+        jdbc.update("delete from collaboration where mindmap_id = ? and role_id <> 0", mapNumber);
         mapRoomService.updateAllPermissions();
         assertTrue(brunoTab.closed.await(5, TimeUnit.SECONDS));
     }
@@ -663,7 +666,7 @@ class MapRoomIntegrationTest {
         share(bruno, "editor");
         final Browser brunoTab = open(bruno);
         doThrow(new QueryTimeoutException("No answer")).doCallRealMethod()
-                .when(mindmapService).findMembership(anyInt(), eq(mapId));
+                .when(mindmapService).findMembership(anyInt(), eq(mapNumber));
         share(bruno, "viewer");
         brunoTab.await(m -> m.contains("\"canEdit\":false"));
     }
@@ -681,7 +684,7 @@ class MapRoomIntegrationTest {
         doAnswer(call -> {
             // As another connection sees it while the mail is on its way.
             seenByOthers.set(CompletableFuture.supplyAsync(() -> String.valueOf(mindmapService
-                    .findMembership(userService.getUserBy(bruno.getEmail()).getId(), mapId))).join());
+                    .findMembership(userService.getUserBy(bruno.getEmail()).getId(), mapNumber))).join());
             Thread.sleep(800);
             return null;
         }).when(mailerService).sendEmail(any(), eq(bruno.getEmail()), any(), any(), any());
@@ -695,18 +698,18 @@ class MapRoomIntegrationTest {
     @Test
     void aBrowserThatCouldNotBeAttendedConnectsAgain() throws Exception {
         share(bruno, "editor");
-        doThrow(new QueryTimeoutException("No answer")).when(mindmapService).findMembership(anyInt(), eq(mapId));
+        doThrow(new QueryTimeoutException("No answer")).when(mindmapService).findMembership(anyInt(), eq(mapNumber));
         final Browser checked = connect(bruno, "/topic/maps/" + mapId);
         assertTrue(checked.closed.await(5, TimeUnit.SECONDS));
         assertFalse(checked.refused, "An ERROR frame is final for a browser");
 
-        doCallRealMethod().when(mindmapService).findMembership(anyInt(), eq(mapId));
-        doThrow(new QueryTimeoutException("No answer")).when(mindmapService).findSavedVersion(mapId);
+        doCallRealMethod().when(mindmapService).findMembership(anyInt(), eq(mapNumber));
+        doThrow(new QueryTimeoutException("No answer")).when(mindmapService).findSavedVersion(mapNumber);
         final Browser joining = connect(bruno, "/app/maps/" + mapId + "/room");
         assertTrue(joining.closed.await(5, TimeUnit.SECONDS));
         assertFalse(joining.refused);
 
-        doCallRealMethod().when(mindmapService).findSavedVersion(mapId);
+        doCallRealMethod().when(mindmapService).findSavedVersion(mapNumber);
         assertTrue(open(bruno).joined.contains("Bruno Test"));
     }
 
@@ -730,7 +733,7 @@ class MapRoomIntegrationTest {
         final Browser anaTab = openSharing(ana);
         final Browser brunoTab = openSharing(bruno);
         // As the jobs that archive the maps of an account do.
-        jdbc.update("delete from mindmap where id = ?", mapId);
+        jdbc.update("delete from mindmap where id = ?", mapNumber);
         anaTab.send("action", action("a-1", 1, epochOf(brunoTab.joined), LiveMapTest.text(1, "Lost")));
         assertTrue(anaTab.closed.await(5, TimeUnit.SECONDS));
         assertTrue(brunoTab.closed.await(5, TimeUnit.SECONDS));
@@ -747,12 +750,12 @@ class MapRoomIntegrationTest {
         doAnswer(call -> {
             tries.incrementAndGet();
             throw new QueryTimeoutException("No answer");
-        }).when(liveMapStore).save(eq(mapId), any(), any(), any());
+        }).when(liveMapStore).save(eq(mapNumber), any(), any(), any());
         anaTab.send("action", action("a-1", 1, epochOf(brunoTab.joined), LiveMapTest.text(1, "At last")));
         brunoTab.await(m -> m.contains("At last"));
         Thread.sleep(3500);
         assertTrue(tries.get() >= 2 && tries.get() <= 3, "Tries: " + tries.get());
-        doCallRealMethod().when(liveMapStore).save(eq(mapId), any(), any(), any());
+        doCallRealMethod().when(liveMapStore).save(eq(mapNumber), any(), any(), any());
         brunoTab.await(m -> m.contains("\"type\":\"saved\"") && m.contains("\"seq\":1"));
         assertTrue(savedXml().contains("At last"));
     }
@@ -763,7 +766,7 @@ class MapRoomIntegrationTest {
         final CountDownLatch done = new CountDownLatch(1);
         final CompletableFuture<Void> other = CompletableFuture.runAsync(() -> {
             try {
-                liveMaps.change(mapId, isShared -> {
+                liveMaps.change(mapNumber, isShared -> {
                     busy.countDown();
                     try {
                         done.await(30, TimeUnit.SECONDS);
@@ -787,7 +790,7 @@ class MapRoomIntegrationTest {
     @Test
     void onlyWhoSharesAMapSeesTheEmailsOfTheRest() {
         share(bruno, "viewer");
-        jdbc.update("update mindmap set public = true where id = ?", mapId);
+        jdbc.update("update mindmap set public = true where id = ?", mapNumber);
         final String collabs = "/api/restful/maps/" + mapId + "/collabs";
         final RestUser carla = user("Carla");
         assertEquals(HttpStatus.OK, as(carla).getForEntity("/api/restful/maps/" + mapId + "/document/xml",

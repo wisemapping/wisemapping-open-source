@@ -74,7 +74,7 @@ class RestMapWritePermissionTest {
         title = "Permissions" + System.nanoTime();
         final ResponseEntity<String> created = send(owner, HttpMethod.POST, BASE_REST_URL + "/maps?title=" + title,
                 MediaType.APPLICATION_XML, XML);
-        map = BASE_REST_URL + "/maps/" + idOf(created);
+        map = BASE_REST_URL + "/maps/" + pathIdOf(created);
         assertThat(send(owner, HttpMethod.PUT, map + "/description", MediaType.TEXT_PLAIN, "Original")
                 .getStatusCode()).isEqualTo(HttpStatus.NO_CONTENT);
     }
@@ -139,7 +139,7 @@ class RestMapWritePermissionTest {
     private String labelsSeenByOther() {
         final String maps = send(other, HttpMethod.GET, BASE_REST_URL + "/maps/", MediaType.APPLICATION_JSON, null)
                 .getBody();
-        final String before = "\"id\":" + map.substring(map.lastIndexOf('/') + 1) + ",\"labels\":";
+        final String before = "\"id\":\"" + map.substring(map.lastIndexOf('/') + 1) + "\",\"labels\":";
         assertThat(maps).contains(before + "[");
         final int start = maps.indexOf(before) + before.length();
         return maps.substring(start, maps.indexOf(']', start) + 1);
@@ -153,8 +153,8 @@ class RestMapWritePermissionTest {
     }
 
     private int createLabel() {
-        return idOf(send(other, HttpMethod.POST, BASE_REST_URL + "/labels", MediaType.APPLICATION_JSON,
-                "{\"title\":\"label" + System.nanoTime() + "\",\"color\":\"#000000\"}"));
+        return Integer.parseInt(pathIdOf(send(other, HttpMethod.POST, BASE_REST_URL + "/labels", MediaType.APPLICATION_JSON,
+                "{\"title\":\"label" + System.nanoTime() + "\",\"color\":\"#000000\"}")));
     }
 
     @NotNull
@@ -167,10 +167,10 @@ class RestMapWritePermissionTest {
         return send(other, HttpMethod.DELETE, map + "/labels/" + label, MediaType.APPLICATION_JSON, null);
     }
 
-    private static int idOf(@NotNull ResponseEntity<String> created) {
+    private static String pathIdOf(@NotNull ResponseEntity<String> created) {
         assertThat(created.getStatusCode()).as(created.getBody()).isEqualTo(HttpStatus.CREATED);
         final String path = created.getHeaders().getLocation().getPath();
-        return Integer.parseInt(path.substring(path.lastIndexOf('/') + 1));
+        return path.substring(path.lastIndexOf('/') + 1);
     }
 
     @NotNull

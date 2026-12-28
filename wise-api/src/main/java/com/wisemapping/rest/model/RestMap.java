@@ -47,6 +47,11 @@ public class RestMap {
         return mindmap.getId();
     }
 
+    /** What the map is known by outside the admin console: its links are made with it. */
+    public String getHash() {
+        return mindmap.getHash();
+    }
+
     public String getTitle() {
         return mindmap.getTitle();
     }
