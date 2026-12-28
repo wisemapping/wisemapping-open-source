@@ -46,7 +46,7 @@ class SchemaMigrationTest {
 
     @Test
     void newDatabaseGetsEveryScript() {
-        assertEquals(3, flyway().load().migrate().migrationsExecuted);
+        assertEquals(4, flyway().load().migrate().migrationsExecuted);
     }
 
     @Test
@@ -56,7 +56,7 @@ class SchemaMigrationTest {
         addMap("first");
         addMap("second");
 
-        assertEquals(2, flyway().load().migrate().migrationsExecuted, "Only what came after Flyway");
+        assertEquals(3, flyway().load().migrate().migrationsExecuted, "Only what came after Flyway");
 
         assertMapsHaveTheirHash(2);
     }

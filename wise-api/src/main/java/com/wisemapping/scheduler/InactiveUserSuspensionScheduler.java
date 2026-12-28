@@ -19,6 +19,7 @@
 package com.wisemapping.scheduler;
 
 import com.wisemapping.service.InactiveUserService;
+import com.wisemapping.model.BatchJobRun.Trigger;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -39,6 +40,9 @@ public class InactiveUserSuspensionScheduler {
     @Autowired
     private InactiveUserService inactiveUserService;
 
+    @Autowired
+    private BatchJobRunner jobRunner;
+
     @Value("${app.batch.inactive-user-suspension.preview-enabled:false}")
     private boolean previewEnabled;
 
@@ -56,13 +60,7 @@ public class InactiveUserSuspensionScheduler {
             return;
         }
         
-        logger.info("Starting startup inactive user suspension task (async)");
-        try {
-            inactiveUserService.processInactiveUsers();
-            logger.info("Startup inactive user suspension task completed successfully");
-        } catch (Exception e) {
-            logger.error("Startup inactive user suspension task failed", e);
-        }
+        jobRunner.run(BatchJob.INACTIVE_USER_SUSPENSION, Trigger.STARTUP);
     }
 
     /**
@@ -79,14 +77,7 @@ public class InactiveUserSuspensionScheduler {
     @Scheduled(cron = "${app.batch.inactive-user-suspension.cron-expression:0 0 9 * * SAT}", zone = "America/Argentina/Buenos_Aires")
     @Async
     public void processInactiveUserSuspension() {
-        logger.info("Starting scheduled inactive user suspension task (async)");
-        
-        try {
-            inactiveUserService.processInactiveUsers();
-            logger.info("Scheduled inactive user suspension task completed successfully");
-        } catch (Exception e) {
-            logger.error("Scheduled inactive user suspension task failed", e);
-        }
+        jobRunner.run(BatchJob.INACTIVE_USER_SUSPENSION, Trigger.SCHEDULE);
     }
 
     /**

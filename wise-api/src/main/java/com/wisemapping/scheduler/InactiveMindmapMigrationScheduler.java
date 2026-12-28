@@ -18,9 +18,7 @@
 
 package com.wisemapping.scheduler;
 
-import com.wisemapping.service.InactiveMindmapMigrationService;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import com.wisemapping.model.BatchJobRun.Trigger;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
@@ -38,10 +36,8 @@ import org.springframework.stereotype.Component;
 @ConditionalOnProperty(name = "app.batch.inactive-mindmap-migration.enabled", havingValue = "true", matchIfMissing = true)
 public class InactiveMindmapMigrationScheduler {
 
-    private static final Logger logger = LoggerFactory.getLogger(InactiveMindmapMigrationScheduler.class);
-
     @Autowired
-    private InactiveMindmapMigrationService inactiveMindmapMigrationService;
+    private BatchJobRunner jobRunner;
 
     @Value("${app.batch.inactive-mindmap-migration.startup-enabled:false}")
     private boolean startupEnabled;
@@ -56,14 +52,7 @@ public class InactiveMindmapMigrationScheduler {
             return;
         }
         
-        logger.info("Executing inactive mindmap migration task on application startup");
-        
-        try {
-            inactiveMindmapMigrationService.processInactiveMindmapMigration();
-            logger.info("Startup inactive mindmap migration task completed.");
-        } catch (Exception e) {
-            logger.error("Startup inactive mindmap migration task failed", e);
-        }
+        jobRunner.run(BatchJob.INACTIVE_MINDMAP_MIGRATION, Trigger.STARTUP);
     }
 
     /**
@@ -81,13 +70,6 @@ public class InactiveMindmapMigrationScheduler {
     @Scheduled(cron = "${app.batch.inactive-mindmap-migration.cron-expression:0 0 15 * * SAT}", zone = "America/Argentina/Buenos_Aires")
     @Async
     public void processInactiveMindmapMigration() {
-        logger.info("Starting scheduled inactive mindmap migration task (async)");
-        
-        try {
-            inactiveMindmapMigrationService.processInactiveMindmapMigration();
-            logger.info("Scheduled inactive mindmap migration task completed successfully");
-        } catch (Exception e) {
-            logger.error("Scheduled inactive mindmap migration task failed", e);
-        }
+        jobRunner.run(BatchJob.INACTIVE_MINDMAP_MIGRATION, Trigger.SCHEDULE);
     }
 }

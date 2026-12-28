@@ -214,6 +214,9 @@ Maps and rooms live in the memory of the API, so they need a single API instance
 | PUT | `/admin/maps/{id}/spam` | Update spam status | Admin |
 | GET | `/admin/system/info` | Get system information | Admin |
 | GET | `/admin/system/health` | Get system health | Admin |
+| GET | `/admin/jobs` | Get the scheduled jobs, with their next and last runs | Admin |
+| GET | `/admin/jobs/runs` | Get the runs of the jobs (`jobId`, `page`, `pageSize`) | Admin |
+| POST | `/admin/jobs/{id}/runs` | Start a job now | Admin |
 
 ### Configuration
 
