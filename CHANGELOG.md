@@ -51,7 +51,7 @@ All notable changes to the Wisemapping Frontend project are documented in this f
   CREATE INDEX CONCURRENTLY IF NOT EXISTS idx_collaboration_mindmap ON collaboration (mindmap_id, collaborator_id);
   CREATE INDEX CONCURRENTLY IF NOT EXISTS idx_collaboration_collaborator ON collaboration (collaborator_id);
   ```
-- **Automatic Version History**: The previous version of a map is kept in its history before a save, when the last entry is more than 10 minutes old
+- **Automatic Version History**: The previous version of a map is kept in its history before a save: one every 10 minutes while it is edited, and always how it was left before a pause of 10 minutes or more
 - **Compressed Map Downloads**: Map XML is sent compressed, about six times smaller on a large map
 
 #### Bug Fixes
