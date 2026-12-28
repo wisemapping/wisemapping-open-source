@@ -23,6 +23,7 @@ import com.wisemapping.dao.UserManager;
 import com.wisemapping.model.Account;
 import com.wisemapping.model.InactiveUserResult;
 import com.wisemapping.model.SuspensionReason;
+import com.wisemapping.scheduler.JobResult;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -66,7 +67,7 @@ public class InactiveUserService {
     @Value("${app.batch.inactive-user-suspension.dry-run:false}")
     private boolean dryRun;
 
-    public void processInactiveUsers() {
+    public JobResult processInactiveUsers() {
         logger.info("Starting inactive user suspension process - inactivity threshold: {} years, grace period: {} years, batch size: {}, dry run: {}",
                 inactivityYears, gracePeriodYears, batchSize, dryRun);
 
@@ -124,6 +125,8 @@ public class InactiveUserService {
         // Track telemetry metrics for inactive users marked
         metricsService.trackInactiveUserProcessing(totalProcessed, totalSuspended);
         logger.info("Telemetry: Marked {} inactive users for suspension out of {} processed", totalSuspended, totalProcessed);
+        // A dry run changes nothing.
+        return new JobResult(totalProcessed, dryRun ? 0 : totalSuspended);
     }
 
     @Transactional

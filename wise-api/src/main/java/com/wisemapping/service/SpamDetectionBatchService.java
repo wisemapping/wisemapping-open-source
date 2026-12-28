@@ -22,6 +22,7 @@ import com.wisemapping.dao.MindmapManager;
 import com.wisemapping.model.Mindmap;
 import com.wisemapping.model.MindmapSpamInfo;
 import com.wisemapping.model.SpamStrategyType;
+import com.wisemapping.scheduler.JobResult;
 import com.wisemapping.service.spam.SpamDetectionResult;
 import org.jetbrains.annotations.Nullable;
 import org.slf4j.Logger;
@@ -71,61 +72,57 @@ public class SpamDetectionBatchService {
      * Not transactional: a page of ids is read, then each map is loaded and classified in its own short
      * transaction, so at most one map's content is held in memory at a time.
      */
-    public void processPublicMapsSpamDetection() {
+    public JobResult processPublicMapsSpamDetection() {
         if (!enabled) {
             logger.debug("Spam detection batch task is disabled");
-            return;
+            return new JobResult(0, 0);
         }
 
         final int safeBatchSize = resolveBatchSize();
         logger.info("Starting spam detection batch task for public maps created since {} months ago", monthsBack);
 
-        try {
-            // Calculate cutoff date (monthsBack months ago)
-            java.util.Calendar cutoffDate = java.util.Calendar.getInstance();
-            cutoffDate.add(java.util.Calendar.MONTH, -monthsBack);
+        // Calculate cutoff date (monthsBack months ago)
+        java.util.Calendar cutoffDate = java.util.Calendar.getInstance();
+        cutoffDate.add(java.util.Calendar.MONTH, -monthsBack);
 
-            // Get total count for logging
-            long totalMaps = getTotalMapsCount(cutoffDate);
-            logger.info(
-                    "Starting spam detection for {} maps (public or automatically marked as spam) created since {} in batches of {} (current version: {})",
-                    totalMaps, cutoffDate.getTime(), safeBatchSize, currentSpamDetectionVersion);
+        // Get total count for logging
+        long totalMaps = getTotalMapsCount(cutoffDate);
+        logger.info(
+                "Starting spam detection for {} maps (public or automatically marked as spam) created since {} in batches of {} (current version: {})",
+                totalMaps, cutoffDate.getTime(), safeBatchSize, currentSpamDetectionVersion);
 
-            int processedCount = 0;
-            int spamDetectedCount = 0;
-            int lastId = -1;
+        int processedCount = 0;
+        int spamDetectedCount = 0;
+        int lastId = -1;
 
-            // Process maps in batches by ascending id. Paging by id, not by
-            // offset: a scanned map leaves the result set, so an offset would skip the maps that move up.
-            while (true) {
-                final BatchResult result;
-                try {
-                    result = processBatch(cutoffDate, lastId, safeBatchSize);
-                } catch (Exception e) {
-                    // The next run starts again from the first map still needing a scan.
-                    logger.warn("Spam detection batch stopped after map id {}: {}", lastId, e.getMessage(), e);
-                    break;
-                }
-                if (result.processedCount == 0) {
-                    break; // No more maps to process
-                }
-                if (result.lastId <= lastId) {
-                    // Each page must move past the last id; stop rather than loop on the same maps.
-                    logger.warn("Spam detection batch made no progress after map id {}; stopping", lastId);
-                    break;
-                }
-                processedCount += result.processedCount;
-                spamDetectedCount += result.spamDetectedCount;
-                lastId = result.lastId;
-                logger.debug("Processed batch up to map id {}, totalProcessed={}", lastId, processedCount);
+        // Process maps in batches by ascending id. Paging by id, not by
+        // offset: a scanned map leaves the result set, so an offset would skip the maps that move up.
+        while (true) {
+            final BatchResult result;
+            try {
+                result = processBatch(cutoffDate, lastId, safeBatchSize);
+            } catch (Exception e) {
+                // The next run starts again from the first map still needing a scan.
+                throw new IllegalStateException("Spam detection stopped after map id " + lastId + ", with "
+                        + processedCount + " maps processed and " + spamDetectedCount + " marked as spam", e);
             }
-
-            logger.info("Spam detection batch task completed. Processed {} maps, marked {} as spam",
-                    processedCount, spamDetectedCount);
-
-        } catch (Exception e) {
-            logger.debug("Error during spam detection batch task", e);
+            if (result.processedCount == 0) {
+                break; // No more maps to process
+            }
+            if (result.lastId <= lastId) {
+                // Each page must move past the last id; stop rather than loop on the same maps.
+                logger.warn("Spam detection batch made no progress after map id {}; stopping", lastId);
+                break;
+            }
+            processedCount += result.processedCount;
+            spamDetectedCount += result.spamDetectedCount;
+            lastId = result.lastId;
+            logger.debug("Processed batch up to map id {}, totalProcessed={}", lastId, processedCount);
         }
+
+        logger.info("Spam detection batch task completed. Processed {} maps, marked {} as spam",
+                processedCount, spamDetectedCount);
+        return new JobResult(processedCount, spamDetectedCount);
     }
 
     /**

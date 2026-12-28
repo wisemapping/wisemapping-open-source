@@ -18,9 +18,7 @@
 
 package com.wisemapping.scheduler;
 
-import com.wisemapping.service.SpamUserSuspensionService;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import com.wisemapping.model.BatchJobRun.Trigger;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
@@ -34,10 +32,8 @@ import org.springframework.stereotype.Component;
 @ConditionalOnProperty(name = "app.batch.spam-user-suspension.enabled", havingValue = "true", matchIfMissing = true)
 public class SpamUserSuspensionScheduler {
 
-    private static final Logger logger = LoggerFactory.getLogger(SpamUserSuspensionScheduler.class);
-
     @Autowired
-    private SpamUserSuspensionService spamUserSuspensionService;
+    private BatchJobRunner jobRunner;
 
     @Value("${app.batch.spam-user-suspension.startup-enabled:false}")
     private boolean startupEnabled;
@@ -52,14 +48,7 @@ public class SpamUserSuspensionScheduler {
             return;
         }
         
-        logger.info("Executing spam user suspension task on application startup");
-        
-        try {
-            spamUserSuspensionService.processSpamUserSuspension();
-            logger.info("Startup spam user suspension task completed.");
-        } catch (Exception e) {
-            logger.error("Startup spam user suspension task failed", e);
-        }
+        jobRunner.run(BatchJob.SPAM_USER_SUSPENSION, Trigger.STARTUP);
     }
 
     /**
@@ -77,13 +66,6 @@ public class SpamUserSuspensionScheduler {
     @Scheduled(cron = "${app.batch.spam-user-suspension.cron-expression:0 0 18 * * *}", zone = "America/Argentina/Buenos_Aires")
     @Async
     public void processSpamUserSuspension() {
-        logger.info("Starting scheduled spam user suspension task (async)");
-        
-        try {
-            spamUserSuspensionService.processSpamUserSuspension();
-            logger.info("Scheduled spam user suspension task completed successfully");
-        } catch (Exception e) {
-            logger.error("Scheduled spam user suspension task failed", e);
-        }
+        jobRunner.run(BatchJob.SPAM_USER_SUSPENSION, Trigger.SCHEDULE);
     }
 }
