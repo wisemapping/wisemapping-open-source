@@ -1,6 +1,6 @@
 ## The map a new account starts with. The try page of the app shows the same one: when this changes, change
 ## packages/webapp/src/components/editor-page/welcomeMap.ts of wisemapping-frontend too.
-<map name="welcome" version="tango" theme="prism">
+<map name="welcome" version="tango" theme="prism" backgroundPattern="dots" backgroundGridColor="#9e9e9e">
     <topic central="true" text="${messages.getMessage("TUTORIAL.CENTER",$noArgs,$locale)}" id="1">
         <eicon id="👋"/>
         <topic position="220,-120" order="0" text="${messages.getMessage("TUTORIAL.START",$noArgs,$locale)}" id="2">
@@ -35,45 +35,47 @@
         <topic position="220,0" order="2" text="${messages.getMessage("TUTORIAL.STYLE",$noArgs,$locale)}" id="13">
             <eicon id="🎨"/>
             <topic position="400,-40" order="0" text="${messages.getMessage("TUTORIAL.COLORS",$noArgs,$locale)}" shape="rounded rectangle" bgColor="#ffe0b2" brColor="#fb8c00" fontStyle=";;#5d4037;bold;" id="14"/>
-            <topic position="400,-15" order="1" text="${messages.getMessage("TUTORIAL.ICONS",$noArgs,$locale)}" id="15">
-                <eicon id="😀"/><eicon id="💡"/>
+            <topic position="400,-15" order="1" text="${messages.getMessage("TUTORIAL.BACKGROUND",$noArgs,$locale)}" id="15"/>
+            <topic position="400,10" order="2" text="${messages.getMessage("TUTORIAL.ICONS",$noArgs,$locale)}" id="16">
+                <icon id="flag_blue"/><icon id="chart_pie"/><eicon id="😀"/><eicon id="💡"/>
             </topic>
-            <topic position="400,10" order="2" text="${messages.getMessage("TUTORIAL.NOTE",$noArgs,$locale)}" id="16">
+            <topic position="400,35" order="3" text="${messages.getMessage("TUTORIAL.NOTE",$noArgs,$locale)}" id="17">
                 <note contentType="html"><![CDATA[<p>${messages.getMessage("TUTORIAL.NOTE_TEXT",$noArgs,$locale)}</p><ul><li><b>${messages.getMessage("TUTORIAL.NOTE_FORMAT",$noArgs,$locale)}</b></li><li>${messages.getMessage("TUTORIAL.NOTE_LINKS",$noArgs,$locale)}</li></ul>]]></note>
             </topic>
-            <topic position="400,35" order="3" text="${messages.getMessage("TUTORIAL.LINK",$noArgs,$locale)}" id="17">
+            <topic position="400,60" order="4" text="${messages.getMessage("TUTORIAL.LINK",$noArgs,$locale)}" id="18">
                 <link url="https://www.wisemapping.com" urlType="url"/>
             </topic>
         </topic>
-        <topic position="-220,0" order="3" text="${messages.getMessage("TUTORIAL.SHARE",$noArgs,$locale)}" id="18">
+        <topic position="-220,0" order="3" text="${messages.getMessage("TUTORIAL.SHARE",$noArgs,$locale)}" id="19">
             <eicon id="🤝"/>
-            <topic position="-400,-40" order="0" text="${messages.getMessage("TUTORIAL.INVITE",$noArgs,$locale)}" id="19">
+            <topic position="-400,-40" order="0" text="${messages.getMessage("TUTORIAL.INVITE",$noArgs,$locale)}" id="20">
                 <eicon id="👥"/>
             </topic>
-            <topic position="-400,-15" order="1" text="${messages.getMessage("TUTORIAL.ANYONE",$noArgs,$locale)}" id="20">
+            <topic position="-400,-15" order="1" text="${messages.getMessage("TUTORIAL.ANYONE",$noArgs,$locale)}" id="21">
                 <eicon id="🔗"/>
             </topic>
-            <topic position="-400,10" order="2" text="${messages.getMessage("TUTORIAL.EMBED",$noArgs,$locale)}" id="21"/>
+            <topic position="-400,10" order="2" text="${messages.getMessage("TUTORIAL.EMBED",$noArgs,$locale)}" id="22"/>
         </topic>
-        <topic position="220,120" order="4" text="${messages.getMessage("TUTORIAL.PLAN",$noArgs,$locale)}" id="22">
+        <topic position="220,120" order="4" text="${messages.getMessage("TUTORIAL.PLAN",$noArgs,$locale)}" id="23">
             <eicon id="📋"/>
-            <topic position="400,80" order="0" text="${messages.getMessage("TUTORIAL.TASKS",$noArgs,$locale)}" id="23">
+            <topic position="400,80" order="0" text="${messages.getMessage("TUTORIAL.TASKS",$noArgs,$locale)}" id="24">
                 <task progress="100"/>
             </topic>
-            <topic position="400,105" order="1" text="${messages.getMessage("TUTORIAL.PRIORITY",$noArgs,$locale)}" id="24">
-                <task progress="50" priority="1"/>
+            <topic position="400,105" order="1" text="${messages.getMessage("TUTORIAL.PRIORITY",$noArgs,$locale)}" id="25">
+                <task progress="50" priority="1" due="${dueDate}"/>
             </topic>
-            <topic position="400,130" order="2" text="${messages.getMessage("TUTORIAL.PROGRESS",$noArgs,$locale)}" id="25">
+            <topic position="400,130" order="2" text="${messages.getMessage("TUTORIAL.PROGRESS",$noArgs,$locale)}" id="26">
                 <task progress="30" priority="2"/>
             </topic>
         </topic>
-        <topic position="-220,120" order="5" text="${messages.getMessage("TUTORIAL.FILES",$noArgs,$locale)}" id="26">
+        <topic position="-220,120" order="5" text="${messages.getMessage("TUTORIAL.FILES",$noArgs,$locale)}" id="27">
             <eicon id="📦"/>
-            <topic position="-400,80" order="0" text="${messages.getMessage("TUTORIAL.IMPORT",$noArgs,$locale)}" id="27"/>
-            <topic position="-400,105" order="1" text="${messages.getMessage("TUTORIAL.EXPORT",$noArgs,$locale)}" id="28"/>
-            <topic position="-400,130" order="2" text="${messages.getMessage("TUTORIAL.HISTORY",$noArgs,$locale)}" id="29">
+            <topic position="-400,80" order="0" text="${messages.getMessage("TUTORIAL.IMPORT",$noArgs,$locale)}" id="28"/>
+            <topic position="-400,105" order="1" text="${messages.getMessage("TUTORIAL.EXPORT",$noArgs,$locale)}" id="29"/>
+            <topic position="-400,130" order="2" text="${messages.getMessage("TUTORIAL.HISTORY",$noArgs,$locale)}" id="30">
                 <eicon id="🕑"/>
             </topic>
         </topic>
     </topic>
+    <relationship srcTopicId="19" destTopicId="23" lineType="3" srcCtrlPoint="60,110" destCtrlPoint="-130,20" endArrow="true" startArrow="false"/>
 </map>

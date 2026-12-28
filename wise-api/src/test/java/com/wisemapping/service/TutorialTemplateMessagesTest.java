@@ -157,7 +157,8 @@ class TutorialTemplateMessagesTest {
             // The same model as UserServiceImpl.buildTutorialMindmap. The labels are written as they are, so
             // one with an '&' or a '<' breaks the map.
             final String xml = VelocityEngineUtils.mergeTemplateIntoString(velocity.getVelocityEngine(), TEMPLATE,
-                    Map.of("messages", source, "noArgs", new Object[]{}, "locale", locale));
+                    Map.of("messages", source, "noArgs", new Object[]{}, "locale", locale,
+                            "dueDate", "2027-01-04"));
             assertTrue(xml.startsWith("<map "), () -> "The map must start the document: " + xml);
             assertFalse(xml.contains("$"), () -> "Something was not resolved for " + locale + ": " + xml);
 
