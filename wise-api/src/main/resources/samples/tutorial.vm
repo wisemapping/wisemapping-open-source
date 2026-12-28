@@ -1,56 +1,79 @@
-<map name="usage" version="tango" theme="prism">
-    <topic central="true" text="${messages.getMessage("TUTORIAL.HOW_TO_START",$noArgs,$locale)}" id="1">
-        <icon id="sign_help"/>
-        <topic position="171,-40" order="0" text="${messages.getMessage("TUTORIAL.TOPIC_PROPERTIES",$noArgs,$locale)}" id="11">
-            <icon id="sign_cancel"/>
-            <topic position="295,-92" order="1" text="${messages.getMessage("TUTORIAL.ADD_NOTES",$noArgs,$locale)}" id="31">
-                <note><![CDATA[${messages.getMessage("TUTORIAL.SAMPLE_NOTE",$noArgs,$locale)}]]></note>
+## The map a new account starts with. The try page of the app shows the same one: when this changes, change
+## packages/webapp/src/components/editor-page/welcomeMap.ts of wisemapping-frontend too.
+<map name="welcome" version="tango" theme="prism">
+    <topic central="true" text="${messages.getMessage("TUTORIAL.CENTER",$noArgs,$locale)}" id="1">
+        <eicon id="👋"/>
+        <topic position="220,-120" order="0" text="${messages.getMessage("TUTORIAL.START",$noArgs,$locale)}" id="2">
+            <eicon id="🚀"/>
+            <topic position="400,-160" order="0" text="${messages.getMessage("TUTORIAL.OPEN",$noArgs,$locale)}" id="3">
+                <task progress="100"/>
             </topic>
-            <topic position="321,-118" order="0" text="${messages.getMessage("TUTORIAL.ADD_LINKS_WEBPAGES",$noArgs,$locale)}" id="7">
-                <link url="http://www.google.com" type="url"/>
+            <topic position="400,-135" order="1" text="${messages.getMessage("TUTORIAL.EDIT",$noArgs,$locale)}" id="4">
+                <task progress="0"/>
             </topic>
-            <topic position="310,-14" order="3" text="${messages.getMessage("TUTORIAL.MULTIPLE_TEXT_STYLES",$noArgs,$locale)}"
-                   id="32">
-                <topic position="402,-40" order="0" text="${messages.getMessage("TUTORIAL.FONT_COLOR",$noArgs,$locale)}" id="33"/>
-                <topic position="402,-13" order="1" text="${messages.getMessage("TUTORIAL.FONT_STYLE",$noArgs,$locale)}" id="35"/>
-                <topic position="400,12" order="2" text="${messages.getMessage("TUTORIAL.FONT_TYPE",$noArgs,$locale)}" id="36"/>
+            <topic position="400,-110" order="2" text="${messages.getMessage("TUTORIAL.SIBLING",$noArgs,$locale)}" id="5">
+                <task progress="0"/>
             </topic>
-            <topic position="302,38" order="4" text="${messages.getMessage("TUTORIAL.DIFFERENT_SHAPES",$noArgs,$locale)}" id="8"/>
-            <topic position="298,-66" order="2" text="${messages.getMessage("TUTORIAL.FANCY_ICONS",$noArgs,$locale)}" id="43">
-                <icon id="face_wink"/>
+            <topic position="400,-85" order="3" text="${messages.getMessage("TUTORIAL.CHILD",$noArgs,$locale)}" id="6">
+                <task progress="0"/>
+            </topic>
+            <topic position="400,-60" order="4" text="${messages.getMessage("TUTORIAL.DRAG",$noArgs,$locale)}" id="7">
+                <task progress="0"/>
             </topic>
         </topic>
-        <topic position="-188,-66" order="1" text="${messages.getMessage("TUTORIAL.EDITION_USING_KEYBOARD",$noArgs,$locale)}" id="22">
-            <icon id="hard_keyboard"/>
-            <topic position="-348,-119" order="0" id="26">
-                <text><![CDATA[${messages.getMessage("TUTORIAL.MOVE_WITH_ARROWS",$noArgs,$locale)}]]></text>
+        <topic position="-220,-120" order="1" text="${messages.getMessage("TUTORIAL.VIEW",$noArgs,$locale)}" id="8">
+            <eicon id="👀"/>
+            <topic position="-400,-160" order="0" text="${messages.getMessage("TUTORIAL.PRESENT",$noArgs,$locale)}" id="9">
+                <eicon id="🎬"/>
             </topic>
-            <topic position="-351,-88" order="1"
-                   text="${messages.getMessage("TUTORIAL.START_TYPING_TO_EDIT_TEXT",$noArgs,$locale)}" id="24"/>
-            <topic position="-357,-35" order="3" text="${messages.getMessage("TUTORIAL.ENTER_TO_ADD_SIBLING",$noArgs,$locale)}"
-                   id="25"/>
-            <topic position="-370,-62" order="2" text="${messages.getMessage("TUTORIAL.CTRL_TO_ADD_CHILD",$noArgs,$locale)}"
-                   id="23"/>
-            <topic position="-355,-8" order="4" text="${messages.getMessage("TUTORIAL.MORE_KEY_TIPS",$noArgs,$locale)}" id="50"/>
+            <topic position="-400,-135" order="1" text="${messages.getMessage("TUTORIAL.OUTLINE",$noArgs,$locale)}" id="10"/>
+            <topic position="-400,-110" order="2" text="${messages.getMessage("TUTORIAL.LAYOUT",$noArgs,$locale)}" id="11"/>
+            <topic position="-400,-85" order="3" text="${messages.getMessage("TUTORIAL.FIND",$noArgs,$locale)}" id="12">
+                <eicon id="🔍"/>
+            </topic>
         </topic>
-        <topic position="134,92" order="2" text="${messages.getMessage("TUTORIAL.SHARING",$noArgs,$locale)}" id="6">
-            <topic position="253,65" order="0" text="${messages.getMessage("TUTORIAL.INVITE_FRIEND",$noArgs,$locale)}" id="9"/>
-            <topic position="226,92" order="1" text="${messages.getMessage("TUTORIAL.EMBED_IN_BLOGS",$noArgs,$locale)}" id="10"/>
-            <topic position="257,119" order="2" text="${messages.getMessage("TUTORIAL.PUBLISH_YOUR_MAPS",$noArgs,$locale)}" id="15"/>
+        <topic position="220,0" order="2" text="${messages.getMessage("TUTORIAL.STYLE",$noArgs,$locale)}" id="13">
+            <eicon id="🎨"/>
+            <topic position="400,-40" order="0" text="${messages.getMessage("TUTORIAL.COLORS",$noArgs,$locale)}" shape="rounded rectangle" bgColor="#ffe0b2" brColor="#fb8c00" fontStyle=";;#5d4037;bold;" id="14"/>
+            <topic position="400,-15" order="1" text="${messages.getMessage("TUTORIAL.ICONS",$noArgs,$locale)}" id="15">
+                <eicon id="😀"/><eicon id="💡"/>
+            </topic>
+            <topic position="400,10" order="2" text="${messages.getMessage("TUTORIAL.NOTE",$noArgs,$locale)}" id="16">
+                <note contentType="html"><![CDATA[<p>${messages.getMessage("TUTORIAL.NOTE_TEXT",$noArgs,$locale)}</p><ul><li><b>${messages.getMessage("TUTORIAL.NOTE_FORMAT",$noArgs,$locale)}</b></li><li>${messages.getMessage("TUTORIAL.NOTE_LINKS",$noArgs,$locale)}</li></ul>]]></note>
+            </topic>
+            <topic position="400,35" order="3" text="${messages.getMessage("TUTORIAL.LINK",$noArgs,$locale)}" id="17">
+                <link url="https://www.wisemapping.com" urlType="url"/>
+            </topic>
         </topic>
-        <topic position="-178,71" order="3" text="${messages.getMessage("TUTORIAL.EDITION_USING_MOUSE",$noArgs,$locale)}" id="2">
-            <icon id="hard_mouse"/>
-            <topic position="-327,22" order="0" id="4">
-                <text><![CDATA[${messages.getMessage("TUTORIAL.DOUBLE_CLICK_TO_EDIT_TEXT",$noArgs,$locale)}]]></text>
+        <topic position="-220,0" order="3" text="${messages.getMessage("TUTORIAL.SHARE",$noArgs,$locale)}" id="18">
+            <eicon id="🤝"/>
+            <topic position="-400,-40" order="0" text="${messages.getMessage("TUTORIAL.INVITE",$noArgs,$locale)}" id="19">
+                <eicon id="👥"/>
             </topic>
-            <topic position="-341,57" order="1" id="3">
-                <text><![CDATA[${messages.getMessage("TUTORIAL.DOUBLE_CLICK_TO_ADD",$noArgs,$locale)}]]></text>
+            <topic position="-400,-15" order="1" text="${messages.getMessage("TUTORIAL.ANYONE",$noArgs,$locale)}" id="20">
+                <eicon id="🔗"/>
             </topic>
-            <topic position="-327,92" order="2" id="5">
-                <text><![CDATA[${messages.getMessage("TUTORIAL.DRAG_AND_DROP_TO_POSITION",$noArgs,$locale)}]]></text>
+            <topic position="-400,10" order="2" text="${messages.getMessage("TUTORIAL.EMBED",$noArgs,$locale)}" id="21"/>
+        </topic>
+        <topic position="220,120" order="4" text="${messages.getMessage("TUTORIAL.PLAN",$noArgs,$locale)}" id="22">
+            <eicon id="📋"/>
+            <topic position="400,80" order="0" text="${messages.getMessage("TUTORIAL.TASKS",$noArgs,$locale)}" id="23">
+                <task progress="100"/>
             </topic>
-            <topic position="-336,123" order="3" text="${messages.getMessage("TUTORIAL.USER_THE_TOOLBAR",$noArgs,$locale)}" id="27"/>
+            <topic position="400,105" order="1" text="${messages.getMessage("TUTORIAL.PRIORITY",$noArgs,$locale)}" id="24">
+                <task progress="50" priority="1"/>
+            </topic>
+            <topic position="400,130" order="2" text="${messages.getMessage("TUTORIAL.PROGRESS",$noArgs,$locale)}" id="25">
+                <task progress="30" priority="2"/>
+            </topic>
+        </topic>
+        <topic position="-220,120" order="5" text="${messages.getMessage("TUTORIAL.FILES",$noArgs,$locale)}" id="26">
+            <eicon id="📦"/>
+            <topic position="-400,80" order="0" text="${messages.getMessage("TUTORIAL.IMPORT",$noArgs,$locale)}" id="27"/>
+            <topic position="-400,105" order="1" text="${messages.getMessage("TUTORIAL.EXPORT",$noArgs,$locale)}" id="28"/>
+            <topic position="-400,130" order="2" text="${messages.getMessage("TUTORIAL.HISTORY",$noArgs,$locale)}" id="29">
+                <eicon id="🕑"/>
+            </topic>
         </topic>
     </topic>
-    <relationship srcTopicId="22" destTopicId="2" lineType="3" endArrow="true" startArrow="false"/>
 </map>
