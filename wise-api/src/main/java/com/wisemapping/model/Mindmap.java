@@ -117,7 +117,32 @@ public class Mindmap implements Serializable {
     @Formula("(select count(distinct c.id) from collaboration c where c.mindmap_id = id)")
     private int collaboratorCount;
 
+    @Transient
+    private Calendar storedTime;
+
+    @Transient
+    private Account storedEditor;
+
     public Mindmap() {
+    }
+
+    @PostLoad
+    void loaded() {
+        storedTime = lastModificationTime;
+        storedEditor = lastEditor;
+    }
+
+    /** What a save of the map replaces in the database. */
+    public record StoredContent(@NotNull byte[] zippedXml, @NotNull Calendar savedAt, @Nullable Account editor) {
+    }
+
+    /** The content that the map was loaded with, when it is another one now. */
+    @JsonIgnore
+    @NotNull
+    public Optional<StoredContent> getReplacedContent() {
+        final byte[] xml = mindmapXml == null ? null : mindmapXml.getStoredXml();
+        return xml == null || storedTime == null || Arrays.equals(xml, getZippedXml()) ? Optional.empty()
+                : Optional.of(new StoredContent(xml, storedTime, storedEditor));
     }
 
     public void setUnzipXml(@NotNull byte[] value) {

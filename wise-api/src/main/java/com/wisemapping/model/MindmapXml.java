@@ -28,9 +28,12 @@ import jakarta.persistence.JoinColumn;
 import jakarta.persistence.Lob;
 import jakarta.persistence.MapsId;
 import jakarta.persistence.OneToOne;
+import jakarta.persistence.PostLoad;
 import jakarta.persistence.Table;
+import jakarta.persistence.Transient;
 import java.io.Serializable;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 @Entity
 @Table(name = "mindmap_xml")
@@ -51,6 +54,10 @@ public class MindmapXml implements Serializable {
     @Column(name = "xml", nullable = false)
     @org.hibernate.annotations.JdbcTypeCode(java.sql.Types.VARBINARY)
     private byte[] zippedXml = new byte[] {};
+
+    /** As it was read from the database, whatever it is set to later. */
+    @Transient
+    private byte[] storedXml;
 
     public MindmapXml() {
     }
@@ -74,6 +81,16 @@ public class MindmapXml implements Serializable {
         } else if (mindmap == null) {
             this.mindmapId = null;
         }
+    }
+
+    @PostLoad
+    void loaded() {
+        storedXml = zippedXml;
+    }
+
+    @Nullable
+    byte[] getStoredXml() {
+        return storedXml;
     }
 
     @NotNull

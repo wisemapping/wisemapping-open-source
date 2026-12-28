@@ -18,14 +18,15 @@
 
 package com.wisemapping.rest;
 
-import com.wisemapping.collaboration.ActionMark;
 import com.wisemapping.collaboration.MapRoomService;
+import com.wisemapping.collaboration.MapRoomService.SharedDocument;
 import com.wisemapping.exceptions.*;
 import com.wisemapping.model.*;
 import com.wisemapping.rest.model.*;
 import com.wisemapping.security.Utils;
 import com.wisemapping.service.*;
 import com.wisemapping.service.SpamDetectionService;
+import com.wisemapping.service.spam.MapContentStamp;
 import com.wisemapping.service.spam.SpamContentExtractor;
 import com.wisemapping.service.spam.SpamDetectionResult;
 import com.wisemapping.validator.MapInfoValidator;
@@ -88,6 +89,9 @@ public class MindmapController {
 
     @Autowired
     private SpamDetectionService spamDetectionService;
+
+    @Autowired
+    private MapContentStamp contentStamp;
 
     @Autowired
     private HtmlContentValidator htmlContentValidator;
@@ -157,8 +161,9 @@ public class MindmapController {
         }
 
         if (xml) {
-            String xmlStr = getMapXmlString(mindmap);
-            metadata.setXml(xmlStr);
+            final Optional<SharedDocument> shared = mapRoomService.findSharedDocument(id);
+            metadata.setXml(shared.isPresent() ? shared.get().xml() : getMapXmlString(mindmap));
+            metadata.setSequence(shared.map(SharedDocument::sequence).orElse(null));
             metadata.setVersion(MapVersion.of(mindmap.getUnzipXml()));
         }
 
@@ -238,7 +243,6 @@ public class MindmapController {
     public void updateDocument(@RequestBody RestMindmap restMindmap, @PathVariable int id,
             @RequestParam(required = false) boolean minor,
             @RequestHeader(name = MapVersion.HEADER, required = false) @Nullable String editedVersion,
-            @RequestHeader(name = ActionMark.HEADER, required = false) @Nullable String action,
             @RequestParam(required = false) @Nullable String base,
             @NotNull HttpServletResponse response) throws WiseMappingException, IOException {
 
@@ -258,25 +262,27 @@ public class MindmapController {
         // Both before taking the seat, which a refused save must not keep from the rest, and after it,
         // when nobody else can save any more.
         checkIsLastVersion(id, version, user);
-        checkCanSaveContent(mindmap, user);
-        checkIsLastVersion(id, version, user);
+        checkCanEdit(mindmap, user);
+        mapRoomService.changeContent(id, user, () -> {
+            checkIsLastVersion(id, version, user);
 
-        // Update collaboration properties ...
-        final CollaborationProperties collaborationProperties = mindmap.findCollaborationProperties(user);
-        collaborationProperties.setMindmapProperties(properties);
+            // Update collaboration properties ...
+            final CollaborationProperties collaborationProperties = mindmap.findCollaborationProperties(user);
+            collaborationProperties.setMindmapProperties(properties);
+            saveContent(mindmap, restMindmap.getXml(), minor, user);
+            final String savedVersion = MapVersion.of(mindmap.getUnzipXml());
+            response.setHeader(MapVersion.HEADER, savedVersion);
+            return savedVersion;
+        });
+    }
 
-        // Validate content ...
-        final String xml = restMindmap.getXml();
+    private void saveContent(@NotNull Mindmap mindmap, @NotNull String xml, boolean minor, @NotNull Account user)
+            throws WiseMappingException {
         mindmap.setXmlStr(xml);
 
         // Validate HTML content in notes
         htmlContentValidator.validateHtmlContent(mindmap);
-
-        // Update map ...
         saveMindmapDocument(minor, mindmap, user);
-        final String savedVersion = MapVersion.of(mindmap.getUnzipXml());
-        response.setHeader(MapVersion.HEADER, savedVersion);
-        mapRoomService.announceSaved(id, action, savedVersion);
     }
 
     @PreAuthorize("isAuthenticated() and hasRole('ROLE_USER')")
@@ -286,23 +292,25 @@ public class MindmapController {
             throws WiseMappingException, IOException {
         final Mindmap mindmap = findMindmapById(id);
         final Account user = Utils.getUser(true);
-        checkCanSaveContent(mindmap, user);
+        checkCanEdit(mindmap, user);
 
-        if (LATEST_HISTORY_REVISION.equals(hid)) {
-            // Revert to the latest stored version ...
-            List<MindMapHistory> mindmapHistory = mindmapService.findMindmapHistory(id);
-            if (mindmapHistory.size() > 0) {
-                final MindMapHistory mindMapHistory = mindmapHistory.get(0);
-                mindmap.setZippedXml(mindMapHistory.getZippedXml());
-                saveMindmapDocument(true, mindmap, user);
+        mapRoomService.replaceContent(id, user, () -> {
+            if (LATEST_HISTORY_REVISION.equals(hid)) {
+                // Revert to the latest stored version ...
+                List<MindMapHistory> mindmapHistory = mindmapService.findMindmapHistory(id);
+                if (mindmapHistory.size() > 0) {
+                    final MindMapHistory mindMapHistory = mindmapHistory.get(0);
+                    mindmap.setZippedXml(mindMapHistory.getZippedXml());
+                    saveMindmapDocument(true, mindmap, user);
+                }
+            } else {
+                // It is a change of the caller's, as any other save.
+                mindmap.setLastModificationTime(Calendar.getInstance());
+                mindmap.setLastEditor(user);
+                mindmapService.revertChange(mindmap, Integer.parseInt(hid));
             }
-        } else {
-            // It is a change of the caller's, as any other save.
-            mindmap.setLastModificationTime(Calendar.getInstance());
-            mindmap.setLastEditor(user);
-            mindmapService.revertChange(mindmap, Integer.parseInt(hid));
-        }
-        mapRoomService.announceSaved(id, null, null);
+            return null;
+        });
     }
 
     @PreAuthorize("permitAll()")
@@ -326,7 +334,10 @@ public class MindmapController {
                     "SUSPENDED_USER_MAP_NOT_AVAILABLE");
         }
 
-        String xmlStr = getMapXmlString(mindmap);
+        // While several people edit it, the last changes are not in the database yet.
+        final Optional<SharedDocument> shared = mapRoomService.findSharedDocument(id);
+        shared.ifPresent(document -> response.setHeader(SharedDocument.HEADER, document.sequence()));
+        String xmlStr = shared.isPresent() ? shared.get().xml() : getMapXmlString(mindmap);
         response.setHeader(MapVersion.HEADER, MapVersion.of(mindmap.getUnzipXml()));
         setDownloadOnly(response);
         return xmlStr.getBytes(StandardCharsets.UTF_8);
@@ -359,18 +370,16 @@ public class MindmapController {
     @PreAuthorize("isAuthenticated() and hasRole('ROLE_USER')")
     @RequestMapping(method = RequestMethod.PUT, value = { "/{id}/document/xml" }, consumes = { "text/plain" })
     @ResponseBody
-    public void updateDocument(@PathVariable int id, @RequestBody String xmlDoc) throws WiseMappingException {
+    public void updateDocument(@PathVariable int id, @RequestBody String xmlDoc)
+            throws WiseMappingException, IOException {
         final Account user = Utils.getUser(true);
         saveLimiter.check(user.getId());
         final Mindmap mindmap = findMindmapById(id);
-        checkCanSaveContent(mindmap, user);
-        mindmap.setXmlStr(xmlDoc);
-
-        // Validate HTML content in notes
-        htmlContentValidator.validateHtmlContent(mindmap);
-
-        saveMindmapDocument(false, mindmap, user);
-        mapRoomService.announceSaved(id, null, null);
+        checkCanEdit(mindmap, user);
+        mapRoomService.changeContent(id, user, () -> {
+            saveContent(mindmap, xmlDoc, false, user);
+            return null;
+        });
     }
 
     @PreAuthorize("isAuthenticated() and hasRole('ROLE_USER')")
@@ -403,14 +412,21 @@ public class MindmapController {
         }
 
         final String xml = restMindmap.getXml();
-        final boolean contentChanged = xml != null && !xml.isEmpty();
-        if (contentChanged) {
-            mapRoomService.takeSeatToSave(id, user);
-            mindmap.setXmlStr(xml);
-            // Same checks as the document endpoints: this one also accepts the map XML.
-            htmlContentValidator.validateHtmlContent(mindmap);
+        if (xml == null || xml.isEmpty()) {
+            updateProperties(restMindmap, mindmap, user);
+            saveMindmapDocument(minor, mindmap, user);
+            return;
         }
+        mapRoomService.changeContent(id, user, () -> {
+            updateProperties(restMindmap, mindmap, user);
+            // Same checks as the document endpoints: this one also accepts the map XML.
+            saveContent(mindmap, xml, minor, user);
+            return null;
+        });
+    }
 
+    private void updateProperties(@NotNull RestMindmap restMindmap, @NotNull Mindmap mindmap, @NotNull Account user)
+            throws WiseMappingException, IOException {
         // Update title ...
         final String title = restMindmap.getTitle();
         if (title != null && !title.equals(mindmap.getTitle())) {
@@ -436,12 +452,6 @@ public class MindmapController {
         if (properties != null) {
             final CollaborationProperties collaborationProperties = mindmap.findCollaborationProperties(user);
             collaborationProperties.setMindmapProperties(properties);
-        }
-
-        // Update map ...
-        saveMindmapDocument(minor, mindmap, user);
-        if (contentChanged) {
-            mapRoomService.announceSaved(id, null, null);
         }
     }
 
@@ -1004,15 +1014,11 @@ public class MindmapController {
         mindmapService.updateMindmap(mindmap, false);
     }
 
-    /**
-     * To be called before a request changes the content of the map: the account must be able to edit it,
-     * and nobody else may be editing it.
-     */
-    private void checkCanSaveContent(@NotNull Mindmap mindmap, @NotNull Account user) throws WiseMappingException {
+    /** To be called before a request changes the content of the map. */
+    private void checkCanEdit(@NotNull Mindmap mindmap, @NotNull Account user) throws WiseMappingException {
         if (!mindmapService.hasPermissions(user, mindmap, CollaborationRole.EDITOR)) {
             throw new AccessDeniedSecurityException(mindmap.getId(), user);
         }
-        mapRoomService.takeSeatToSave(mindmap.getId(), user);
     }
 
     /**
@@ -1031,22 +1037,7 @@ public class MindmapController {
 
     private void saveMindmapDocument(boolean minor, @NotNull final Mindmap mindMap, @NotNull final Account user)
             throws WiseMappingException {
-        final Calendar now = Calendar.getInstance();
-        mindMap.setLastModificationTime(now);
-        mindMap.setLastEditor(user);
-
-        // Check for spam content during updates
-        if (mindMap.isPublic()) {
-            SpamDetectionResult spamResult = spamDetectionService.detectSpam(mindMap, "update");
-            if (spamResult.isSpam()) {
-                // If the map is currently public but now detected as spam, make it private
-                mindMap.setPublic(false);
-                mindMap.setSpamDetected(true);
-                mindMap.setSpamDescription(spamResult.getDetails());
-                // Get strategy name as enum
-                mindMap.setSpamTypeCode(spamResult.getStrategyType());
-            }
-        }
+        contentStamp.stamp(mindMap, user);
         mindmapService.updateMindmap(mindMap, !minor);
     }
 

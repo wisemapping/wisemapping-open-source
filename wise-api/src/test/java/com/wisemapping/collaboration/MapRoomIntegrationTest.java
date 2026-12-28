@@ -25,6 +25,7 @@ import com.wisemapping.rest.model.RestUser;
 import com.wisemapping.security.JwtTokenUtil;
 import com.wisemapping.security.UserDetailsService;
 import com.wisemapping.service.MapVersion;
+import com.wisemapping.service.MindmapService;
 import com.wisemapping.service.UserService;
 import com.wisemapping.test.rest.RestHelper;
 import org.jetbrains.annotations.NotNull;
@@ -75,7 +76,7 @@ import java.util.regex.Pattern;
 import static org.junit.jupiter.api.Assertions.*;
 
 /** The rooms as a browser sees them: STOMP over a real WebSocket, next to the REST API. */
-@SpringBootTest(classes = {AppConfig.class}, webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
+@SpringBootTest(classes = {AppConfig.class}, properties = "app.collaboration.alone-seconds=1", webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @ActiveProfiles("test")
 @DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_CLASS)
 class MapRoomIntegrationTest {
@@ -90,6 +91,10 @@ class MapRoomIntegrationTest {
     private UserDetailsService userDetailsService;
     @Autowired
     private UserService userService;
+    @Autowired
+    private MindmapService mindmapService;
+    @Autowired
+    private LiveMapStore liveMapStore;
     @Autowired
     private ApplicationContext context;
 
@@ -156,38 +161,166 @@ class MapRoomIntegrationTest {
     }
 
     @Test
-    void theRoomSeesWhatTheEditorDoesBeforeItIsSaved() throws Exception {
+    void everybodyEditsASharedMapAndTheApiSavesIt() throws Exception {
         share(bruno, "editor");
-        final Browser anaTab = open(ana);
-        final Browser brunoTab = open(bruno);
-        assertTrue(brunoTab.joined.contains("\"liveActions\":true"), brunoTab.joined);
-        for (final Browser tab : List.of(anaTab, brunoTab)) {
-            tab.subscribe("/topic/maps/" + mapId + "/actions");
-            tab.subscribe("/topic/maps/" + mapId + "/activity");
-        }
+        final Browser anaTab = openSharing(ana);
+        assertTrue(anaTab.joined.contains("\"live\":null"), anaTab.joined);
+        assertEquals(HttpStatus.NO_CONTENT, save(ana), "Alone, the browser saves it");
 
-        anaTab.send("activity", "{\"topics\":[3],\"editing\":3,\"text\":\"Draf\"}");
-        final String activity = brunoTab.await(m -> m.contains("\"editing\":3"));
-        assertTrue(activity.contains("\"text\":\"Draf\"") && activity.contains("\"personId\""), activity);
+        final Browser brunoTab = openSharing(bruno);
+        final long epoch = epochOf(anaTab.await(m -> m.contains("\"type\":\"live\"")));
+        assertEquals(epoch, epochOf(brunoTab.joined));
+        assertTrue(brunoTab.joined.contains("\"shared\":true"), brunoTab.joined);
+        assertEquals(HttpStatus.CONFLICT, save(ana), "Now only the API does");
 
-        anaTab.send("action", "{\"copy\":\"c-1\",\"number\":7,\"base\":\"v1\",\"savedNumber\":6,\"action\":{\"name\":\"text\",\"ids\":[3]}}");
-        final String action = brunoTab.await(m -> m.contains("\"copy\":\"c-1\""));
-        assertTrue(action.contains("\"number\":7") && action.contains("\"savedNumber\":6") && action.contains("\"base\":\"v1\"") && action.contains("\"ids\":[3]"), action);
+        anaTab.send("action", action("a-1", 1, epoch, LiveMapTest.text(1, "From Ana")));
+        final String action = brunoTab.await(m -> m.contains("From Ana"));
+        assertTrue(action.contains("\"copy\":\"a-1\"") && action.contains("\"number\":1")
+                && action.contains("\"seq\":1") && action.contains("\"changeTextToTopic\""), action);
+        anaTab.await(m -> m.contains("From Ana"));
+        brunoTab.send("action", action("b-1", 1, epoch, LiveMapTest.text(1, "From Bruno")));
+        anaTab.await(m -> m.contains("From Bruno"));
 
-        // Nobody else is listened to, nor an action that is not one.
-        brunoTab.send("action", "{\"copy\":\"forged\",\"number\":8,\"action\":{}}");
+        // Whoever comes gets it before it is saved too.
+        final ResponseEntity<String> document = as(ana).getForEntity("/api/restful/maps/" + mapId + "/document/xml",
+                String.class);
+        assertTrue(document.getBody().contains("From Bruno"), document.getBody());
+        assertEquals(epoch + ":2", document.getHeaders().getFirst(MapRoomService.SharedDocument.HEADER));
+
+        final String saved = anaTab.await(m -> m.contains("\"type\":\"saved\"") && m.contains("\"seq\":2"));
+        assertTrue(savedXml().contains("From Bruno"), saved);
+        assertTrue(saved.contains(mindmapService.findSavedVersion(mapId).orElseThrow().version()), saved);
+        assertTrue(mindmapService.findSavedVersion(mapId).orElseThrow()
+                .isSavedBy(userService.getUserBy(bruno.getEmail()).getId()));
+
+        brunoTab.send("leave", "{}");
+        final String ended = anaTab.await(m -> m.contains("\"type\":\"live-ended\""));
+        assertTrue(ended.contains("\"seq\":2"), ended);
+        assertEquals(HttpStatus.NO_CONTENT, save(ana), "Alone again");
+    }
+
+    @Test
+    void aViewerOfASharedMapChangesNothing() throws Exception {
+        share(bruno, "viewer");
+        final Browser anaTab = openSharing(ana);
+        final Browser brunoTab = openSharing(bruno);
+        final long epoch = epochOf(brunoTab.joined);
+        brunoTab.send("action", action("b-1", 1, epoch, LiveMapTest.text(1, "forged")));
+        brunoTab.await(m -> m.contains("\"rejected\":true"));
+        brunoTab.send("lock", "{\"request\":1,\"kind\":\"TEXT\",\"topics\":[1]}");
         brunoTab.send("activity", "{\"topics\":[1],\"editing\":1,\"text\":\"forged\"}");
-        anaTab.send("action", "{\"copy\":\"forged <b>\",\"number\":8,\"action\":{}}");
+        brunoTab.send("save", "{}");
+        assertTrue(brunoTab.closed.await(5, TimeUnit.SECONDS), "Nobody asks to save");
 
+        anaTab.send("action", action("a-1", 1, epoch, LiveMapTest.text(1, "Fine")));
+        anaTab.await(m -> m.contains("Fine"));
+        assertTrue(anaTab.seen.stream().noneMatch(m -> m.contains("forged") || m.contains("\"kind\":\"TEXT\"")),
+                anaTab.seen.toString());
+    }
+
+    @Test
+    void whoLosesThePermissionStopsEditingASharedMap() throws Exception {
+        share(bruno, "editor");
+        final Browser anaTab = openSharing(ana);
+        final Browser brunoTab = openSharing(bruno);
+        final long epoch = epochOf(brunoTab.joined);
+        brunoTab.send("lock", "{\"request\":4,\"kind\":\"TEXT\",\"topics\":[1]}");
+        anaTab.await(m -> m.contains("\"type\":\"locks\"") && m.contains("\"kind\":\"TEXT\""));
+        anaTab.send("action", action("a-1", 1, epoch, LiveMapTest.text(1, "Not now")));
+        anaTab.await(m -> m.contains("\"rejected\":true"));
+
+        share(bruno, "viewer");
+        anaTab.await(m -> m.contains("\"type\":\"locks\"") && m.contains("\"locks\":[]"));
+        brunoTab.await(m -> m.contains("\"canEdit\":false"));
+        brunoTab.send("action", action("b-1", 1, epoch, LiveMapTest.text(1, "Late")));
+        brunoTab.await(m -> m.contains("\"rejected\":true") && m.contains("b-1"));
+        anaTab.send("action", action("a-1", 2, epoch, LiveMapTest.text(1, "Now")));
+        anaTab.await(m -> m.contains("Now") && m.contains("\"seq\":1"));
+    }
+
+    @Test
+    void theHistoryIsKeptWithoutAnybodyAskingAndAnOldVersionReachesEverybody() throws Exception {
+        share(bruno, "editor");
+        assertEquals(0, history().size());
+        assertEquals(HttpStatus.NO_CONTENT, save(ana, "Second", "", new HttpHeaders()).getStatusCode());
+        assertEquals(1, history().size(), "What the save replaced");
+        assertEquals(HttpStatus.NO_CONTENT, save(ana, "Third", "", new HttpHeaders()).getStatusCode());
+        assertEquals(1, history().size(), "Not every save");
+
+        final Browser anaTab = openSharing(ana);
+        final Browser brunoTab = openSharing(bruno);
+        final long epoch = epochOf(brunoTab.joined);
+        anaTab.send("action", action("a-1", 1, epoch, LiveMapTest.text(1, "Just before")));
+        anaTab.await(m -> m.contains("Just before"));
+        assertEquals(HttpStatus.NO_CONTENT, as(bruno).exchange("/api/restful/maps/" + mapId + "/history/"
+                + history().getFirst(), HttpMethod.POST, new HttpEntity<>(new HttpHeaders()), String.class).getStatusCode());
+        final long next = epochOf(anaTab.await(m -> m.contains("\"type\":\"live\"") && epochOf(m) > epoch));
+        assertTrue(savedXml().contains("Biology"), savedXml());
+        final List<Integer> after = history();
+        assertTrue(after.size() >= 3, "What it replaced is kept too: " + after);
+
+        anaTab.send("action", action("a-1", 2, epoch, LiveMapTest.text(1, "Of before")));
+        anaTab.send("action", action("a-1", 3, next, LiveMapTest.text(1, "Of now")));
+        final String action = brunoTab.await(m -> m.contains("Of now"));
+        assertTrue(action.contains("\"seq\":1"), action);
+        assertTrue(brunoTab.seen.stream().noneMatch(m -> m.contains("Of before")));
+    }
+
+    @Test
+    void whoComesBackAfterACutGetsWhatTheyMissed() throws Exception {
+        share(bruno, "editor");
+        final Browser anaTab = openSharing(ana);
+        final Browser brunoTab = openSharing(bruno);
+        final long epoch = epochOf(brunoTab.joined);
+        brunoTab.send("action", action("b-1", 1, epoch, LiveMapTest.text(1, "One")));
+        anaTab.await(m -> m.contains("One"));
+        brunoTab.close();
+        anaTab.send("action", action("a-1", 1, epoch, LiveMapTest.text(1, "Two")));
+        anaTab.await(m -> m.contains("Two"));
+
+        final Browser again = openSharing(bruno, "b-1", epoch + ":1");
+        assertTrue(again.joined.contains("\"accepted\":1") && again.joined.contains("Two")
+                && !again.joined.contains("One"), again.joined);
+    }
+
+    @Test
+    void aMapOfTheFirstVersionIsEditedByOnePersonAtATime() throws Exception {
+        share(bruno, "editor");
         final HttpHeaders headers = new HttpHeaders();
-        headers.set(ActionMark.HEADER, "c-1:7");
-        assertEquals(HttpStatus.NO_CONTENT, save(ana, "Saved", "", headers).getStatusCode());
-        final String saved = brunoTab.await(m -> m.contains("\"action\":\"c-1:7\""));
-        assertTrue(saved.contains("\"type\":\"saved\"") && saved.contains("\"version\":\"" + versionOf(ana) + "\""), saved);
-        headers.set(ActionMark.HEADER, "forged");
-        assertEquals(HttpStatus.NO_CONTENT, save(ana, "Again", "", headers).getStatusCode());
-        brunoTab.await(m -> m.contains("\"type\":\"saved\"") && m.contains("\"action\":null"));
-        assertTrue(brunoTab.seen.stream().noneMatch(m -> m.contains("forged")), brunoTab.seen.toString());
+        assertEquals(HttpStatus.NO_CONTENT, as(ana).exchange("/api/restful/maps/" + mapId + "/document",
+                HttpMethod.PUT, new HttpEntity<>(Map.of("xml", XML.replace(" version=\"tango\"", ""),
+                        "properties", "{}"), headers), String.class).getStatusCode());
+        openSharing(ana);
+        final Browser brunoTab = openSharing(bruno);
+        assertTrue(brunoTab.joined.contains("\"live\":null") && brunoTab.joined.contains("\"shared\":false")
+                && brunoTab.joined.contains("\"editor\":\"Ana Test\""), brunoTab.joined);
+        assertEquals(HttpStatus.CONFLICT, save(bruno));
+        assertEquals(HttpStatus.NO_CONTENT, save(ana));
+    }
+
+    private static String action(String copy, long number, long epoch, String action) {
+        return "{\"copy\":\"" + copy + "\",\"number\":" + number + ",\"epoch\":" + epoch + ",\"action\":" + action + "}";
+    }
+
+    private static long epochOf(String message) {
+        final Matcher matcher = Pattern.compile("\"epoch\":(\\d+)").matcher(message);
+        assertTrue(matcher.find(), message);
+        return Long.parseLong(matcher.group(1));
+    }
+
+    private String savedXml() throws Exception {
+        return liveMapStore.load(mapId).orElseThrow().xml();
+    }
+
+    /** The ids, from the newest one. */
+    private List<Integer> history() {
+        final Matcher matcher = Pattern.compile("\"id\":(\\d+)").matcher(as(ana)
+                .getForEntity("/api/restful/maps/" + mapId + "/history/", String.class).getBody());
+        final List<Integer> result = new ArrayList<>();
+        while (matcher.find()) {
+            result.add(Integer.parseInt(matcher.group(1)));
+        }
+        return result;
     }
 
     @Test
@@ -252,8 +385,8 @@ class MapRoomIntegrationTest {
     @Test
     void goingBackToAnOldVersionIsAChangeOfWhoDoesIt() throws Exception {
         share(bruno, "editor");
-        assertEquals(HttpStatus.OK, change(ana, Change.XML));
         final String first = versionOf(ana);
+        assertEquals(HttpStatus.OK, change(ana, Change.XML));
         assertEquals(HttpStatus.NO_CONTENT, save(ana, "Again", first).getStatusCode());
         final String second = versionOf(ana);
         assertNotEquals(first, second);
@@ -441,6 +574,23 @@ class MapRoomIntegrationTest {
         return browser;
     }
 
+    /** As the pages that can edit along with others. */
+    private Browser openSharing(RestUser user, String... copyAndPosition) throws Exception {
+        final Browser browser = connect(user, "/topic/maps/" + mapId);
+        browser.subscribe("/topic/maps/" + mapId + "/actions");
+        browser.subscribe("/topic/maps/" + mapId + "/activity");
+        final StompHeaders headers = new StompHeaders();
+        headers.setDestination("/app/maps/" + mapId + "/room");
+        headers.set("shares", "true");
+        if (copyAndPosition.length > 0) {
+            headers.set("copy", copyAndPosition[0]);
+            headers.set("position", copyAndPosition[1]);
+        }
+        browser.subscribe(headers);
+        browser.joined = browser.await(m -> m.contains("\"idSlot\""));
+        return browser;
+    }
+
     private Browser connect(RestUser user, String destination) throws Exception {
         final Browser browser = new Browser();
         browsers.add(browser);
@@ -476,7 +626,13 @@ class MapRoomIntegrationTest {
         }
 
         void subscribe(String destination) {
-            session.subscribe(destination, new StompFrameHandler() {
+            final StompHeaders headers = new StompHeaders();
+            headers.setDestination(destination);
+            subscribe(headers);
+        }
+
+        void subscribe(StompHeaders subscription) {
+            session.subscribe(subscription, new StompFrameHandler() {
                 @Override
                 @NotNull
                 public Type getPayloadType(@NotNull StompHeaders headers) {

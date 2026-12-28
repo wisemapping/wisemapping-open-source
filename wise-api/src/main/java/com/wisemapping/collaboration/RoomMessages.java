@@ -18,12 +18,19 @@
 
 package com.wisemapping.collaboration;
 
+import com.wisemapping.mindmap.live.MapAction;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+import tools.jackson.databind.JsonNode;
 
 import java.util.List;
 
-/** The messages of a map's room. They name people, but carry no email and no account id. */
+/**
+ * The messages of a map's room. They name people, but carry no email and no account id.
+ *
+ * <p>There are three kinds: changes of the map ({@link Action}), what is saved of it ({@link Saved}), and what
+ * people are doing, which is only shown and never saved ({@link Activity}, {@link Cursor}, {@link Locks}).
+ */
 public final class RoomMessages {
 
     private RoomMessages() {
@@ -44,8 +51,10 @@ public final class RoomMessages {
      *
      * @param id    identifies the person in this room only
      * @param color a small number, different for each person in the room
+     * @param tabs  how many tabs they have the map open in: each one edits it on its own
      */
-    public record Person(@NotNull String id, @NotNull String name, int color, boolean canEdit, boolean editing) {
+    public record Person(@NotNull String id, @NotNull String name, int color, boolean canEdit, boolean editing,
+                         int tabs) {
     }
 
     /**
@@ -53,57 +62,154 @@ public final class RoomMessages {
      *
      * @param version grows with every change: an older one that arrives late is to be ignored
      * @param editor  the name of who edits the map, or was editing it when it is LEAVING
+     * @param shared  whether everybody who can edit the map does at the same time, and not only one of them
      */
     public record Presence(@NotNull String type, long version, @NotNull List<Person> people,
-                           @NotNull SeatState seat, @Nullable String editor) {
+                           @NotNull SeatState seat, @Nullable String editor, boolean shared) {
         public Presence(long version, @NotNull List<Person> people, @NotNull SeatState seat,
-                        @Nullable String editor) {
-            this("presence", version, people, seat, editor);
+                        @Nullable String editor, boolean shared) {
+            this("presence", version, people, seat, editor, shared);
         }
+    }
+
+    /**
+     * What a tab tells of itself when it joins.
+     *
+     * @param shares whether it can edit the map along with others. The pages open since before that can not
+     * @param copy   its open copy of the map, whose changes are numbered from 1
+     * @param epoch  where it was, when it comes back after a cut...
+     * @param seq    ...and the last change it has
+     */
+    public record Arrival(boolean shares, @Nullable String copy, long epoch, long seq) {
+        static final Arrival OLD_PAGE = new Arrival(false, null, 0, 0);
     }
 
     /**
      * The answer to joining a room.
      *
-     * @param personId             which of the people I am
-     * @param cursorId             which of the cursors is mine
-     * @param version              what is saved of the map now: a copy made from another one is out of date
-     * @param savedByMe            whether the account saved it itself, from this tab or another one
-     * @param liveActions          whether this server passes on actions and activity. A browser must not subscribe
-     *                             to them otherwise: a server closes the connection on a topic it does not know
+     * @param personId    which of the people I am
+     * @param cursorId    which of the cursors is mine
+     * @param version     what is saved of the map now: a copy made from another one is out of date
+     * @param savedByMe   whether the account saved it itself, from this tab or another one
+     * @param liveActions only read by the pages that can not edit along with others: they follow the saves
+     * @param live        the changes of the map, while several tabs have it open
+     * @param idSlot      the ids of the topics this tab adds leave this rest when divided by {@code idSlots}, so
+     *                    that no two tabs give the same one
      */
     public record Joined(@NotNull String personId, @NotNull String cursorId, @NotNull Presence presence,
-                         @Nullable String version, boolean savedByMe, boolean liveActions) {
+                         @Nullable String version, boolean savedByMe, boolean liveActions, @Nullable LiveState live,
+                         int idSlot, int idSlots) {
     }
 
     /**
-     * The content of the map was saved.
+     * Where the changes of a map are for a tab that joins.
      *
-     * @param action the last action it includes, as the editor sent it (see {@link ActionMark}). Without it,
-     *               the content did not come from an editor that sends its actions
-     * @param version the version of the map that has them
+     * @param epoch    see {@link Live}
+     * @param seq      the last change
+     * @param savedSeq the last one that is in the database
+     * @param accepted the last change of this copy that was accepted: an answer may have been lost
+     * @param actions  those that the tab lacks. Without them, it has to download the map
      */
-    public record Saved(@NotNull String type, @Nullable String action, @Nullable String version) {
-        public Saved(@Nullable String action, @Nullable String version) {
-            this("saved", action, version);
+    public record LiveState(long epoch, long seq, long savedSeq, long accepted, @Nullable List<Action> actions,
+                            @NotNull Locks locks) {
+    }
+
+    /**
+     * From now on the API keeps the map and orders its changes.
+     *
+     * @param epoch   identifies this order: it is another one each time that the map starts being shared, or is
+     *                replaced by an old version of it
+     * @param seq     the last change, from which the numbers go on
+     * @param version the version of the map in the database that it starts from
+     */
+    public record Live(@NotNull String type, long epoch, long seq, @NotNull String version) {
+        Live(long epoch, long seq, @NotNull String version) {
+            this("live", epoch, seq, version);
+        }
+    }
+
+    /** The map is not shared any more: everything is saved, and whoever stays edits and saves it alone. */
+    public record LiveEnded(@NotNull String type, long epoch, long seq, @NotNull String version) {
+        LiveEnded(long epoch, long seq, @NotNull String version) {
+            this("live-ended", epoch, seq, version);
         }
     }
 
     /**
-     * A finished change, for the rest to see it before it is saved. The save that follows has the last word, so
-     * the content of the action is passed on as it comes: it is each browser that checks what it applies.
+     * The content of the map is in the database.
      *
-     * @param copy        the open copy of the map it was made on, whose actions are numbered from 1
-     * @param action      what was done
-     * @param base        the saved version of the map the copy was last known to be at...
-     * @param savedNumber ...and the last action it includes: whoever has that version can apply the next ones
+     * @param version what was saved, when it is known
+     * @param epoch   the order the save belongs to, 0 when the map is not shared
+     * @param seq     the last change it has
      */
-    public record Action(@Nullable String copy, long number, @Nullable Object action, @Nullable String base,
-                         long savedNumber) {
+    public record Saved(@NotNull String type, @Nullable String version, long epoch, long seq) {
+        Saved(@Nullable String version, long epoch, long seq) {
+            this("saved", version, epoch, seq);
+        }
     }
 
     /**
-     * What the editor is doing. It is only shown, never applied to the map nor saved.
+     * A finished change, as a tab sends it.
+     *
+     * @param copy   the open copy of the map it was done on, whose changes are numbered from 1
+     * @param epoch  the order it belongs to. One of a previous order is dropped: its tab sends it again
+     * @param action a {@link MapAction}
+     */
+    public record ActionRequest(@Nullable String copy, long number, long epoch, @Nullable JsonNode action) {
+    }
+
+    /**
+     * A change of the map, that everybody plays in the order of {@code seq}. The tab that did it knows it by its
+     * copy and number.
+     */
+    public record Action(@NotNull String copy, long number, long epoch, long seq, @NotNull MapAction action) {
+    }
+
+    /** A change that was not accepted: its tab takes it back. */
+    public record Rejected(@NotNull String copy, long number, boolean rejected) {
+        Rejected(@NotNull String copy, long number) {
+            this(copy, number, true);
+        }
+    }
+
+    /** What somebody works on, which nobody else can change meanwhile. */
+    public enum LockKind {
+        TEXT, NOTE, LINK, DRAG
+    }
+
+    /**
+     * Asks to work on some topics, instead of on those asked for before. To be sent again while it goes on.
+     *
+     * @param request numbers the requests of a tab, to know which one is refused
+     * @param kind    without it, the tab works on nothing now
+     * @param target  where they are being dragged to
+     */
+    public record LockRequest(long request, @Nullable LockKind kind, @Nullable List<Long> topics,
+                              @Nullable Long target) {
+    }
+
+    /** What a tab of a person works on. */
+    public record Lock(@NotNull String cursorId, @NotNull String personId, @NotNull LockKind kind,
+                       @NotNull List<Long> topics, @Nullable Long target) {
+    }
+
+    /** The tab whose request came after somebody else's. */
+    public record Refusal(@NotNull String cursorId, long request) {
+    }
+
+    /**
+     * Everything being worked on.
+     *
+     * @param version grows with each change: an older one that arrives late is to be ignored
+     */
+    public record Locks(@NotNull String type, long version, @NotNull List<Lock> locks, @Nullable Refusal refused) {
+        Locks(long version, @NotNull List<Lock> locks, @Nullable Refusal refused) {
+            this("locks", version, locks, refused);
+        }
+    }
+
+    /**
+     * What somebody who edits the map is doing. It is only shown, never applied to the map nor saved.
      *
      * @param topics  the selected topics
      * @param editing the topic whose text is being typed
