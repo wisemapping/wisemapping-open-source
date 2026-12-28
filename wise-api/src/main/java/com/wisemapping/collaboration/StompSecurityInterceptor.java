@@ -41,6 +41,8 @@ import org.springframework.security.core.Authentication;
 import org.springframework.stereotype.Component;
 
 import java.security.Principal;
+import java.time.Instant;
+import java.util.Map;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -61,6 +63,10 @@ public class StompSecurityInterceptor implements ChannelInterceptor {
     private static final Pattern SUBSCRIPTION = Pattern
             .compile("/topic/maps/(\\d{1,9})(?:/(?:cursors|actions|activity))?|/app/maps/(\\d{1,9})/room");
     private static final Pattern MESSAGE = Pattern.compile("/app/maps/\\d{1,9}/(?:cursor|action|activity|lock|claim|leave)");
+
+    /** A browser subscribes to five destinations when it opens a map. */
+    private static final int MAX_QUERIES_PER_SECOND = 30;
+    private static final String RATE = StompSecurityInterceptor.class.getName() + ".rate";
 
     // Lazy: the channels these frames go through are built before the persistence beans.
     @Autowired
@@ -93,24 +99,45 @@ public class StompSecurityInterceptor implements ChannelInterceptor {
             logger.debug("STOMP {} refused: {}", command, e.getMessage());
             connections.close(headers.getSessionId(), e.getMessage());
             return null;
+        } catch (RuntimeException e) {
+            // Not a refusal, such as when the database does not answer: the browser is to try again.
+            logger.error("STOMP {} could not be checked", command, e);
+            connections.drop(headers.getSessionId());
+            return null;
         }
     }
 
     private void check(@NotNull StompCommand command, @NotNull StompHeaderAccessor headers) {
         switch (command) {
             case CONNECT, STOMP -> headers.setUser(authenticate(headers));
-            case SUBSCRIBE -> checkSubscription(headers.getUser(), headers.getDestination());
+            case SUBSCRIBE -> {
+                checkRate(headers);
+                checkSubscription(headers.getUser(), headers.getDestination());
+            }
             // Not answered with the room's state: the handlers ignore whoever has not joined it.
             case SEND -> {
                 userOf(headers.getUser());
                 if (headers.getDestination() == null || !MESSAGE.matcher(headers.getDestination()).matches()) {
                     throw new AccessDeniedException("Destination not allowed");
                 }
+                if (headers.getDestination().endsWith("/claim")) {
+                    checkRate(headers);
+                }
             }
             case UNSUBSCRIBE, DISCONNECT -> {
                 // Always allowed.
             }
             default -> throw new AccessDeniedException("Frame not allowed: " + command);
+        }
+    }
+
+    /** Of the frames that read the database. The rest have their own limits, see {@link MapRooms}. */
+    private static void checkRate(@NotNull StompHeaderAccessor headers) {
+        final Map<String, Object> session = headers.getSessionAttributes();
+        // The frames of a connection arrive one after another.
+        if (session != null && !((Rate) session.computeIfAbsent(RATE, key -> new Rate(MAX_QUERIES_PER_SECOND)))
+                .admits(Instant.now())) {
+            throw new AccessDeniedException("Too many requests");
         }
     }
 

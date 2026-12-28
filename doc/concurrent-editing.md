@@ -22,7 +22,8 @@ protocol is in [the API documentation](api-documentation/README.md#live-room-of-
   see who it is and can not change that topic. Everything else on the map stays free.
 - **The map saves itself.** There is no Save button, menu entry or shortcut. The top bar says "Saving…", "Saved" or
   "Not saved, retrying".
-- **Versions by themselves.** The API keeps the previous version in the history when the last entry is over 10 minutes old.
+- **Versions by themselves.** The API keeps the previous version in the history when the last entry is over 10 minutes old,
+  and always when an old version takes its place.
 - **Presence and cursors.** The top bar shows an avatar per person and says who joins or leaves. Each pointer moves on
   the map in the colour of its avatar. A click on an avatar goes to it.
 
@@ -35,7 +36,7 @@ be saved differs:
 | :--- | :--- | :--- |
 | Who applies the actions and saves | The browser: action, then `Mindmap`, then XML | The API: action, then `LiveMindmap`, then XML |
 | When | 3 s after the last change, at most every 10 s | 1 s after the last change, at most every 3 s |
-| If it fails | The browser tries again until it works | The API tries again. The browsers keep their changes until the database has them, and send them again if needed |
+| If it fails | The browser tries again until it works | The API tries again after 1, 2, 5, 10 and then every 30 s. The browsers keep their changes until the database has them, and send them again if needed |
 | "Saved" means | It is in the database | It is in the database |
 | Closing with something not saved | It is saved as the page closes. The browser asks first when it can not know that it will arrive | The same |
 
@@ -57,7 +58,8 @@ that crashes before its next save.
 
 - The API puts the changes of everybody in **one order**, and every copy plays them in it. So all end the same.
 - If the change of somebody else comes first, it is applied under the own pending ones, which go back on top.
-- If the API refuses a change, it is undone on the screen of who did it, with a notice that says why.
+- Every change gets an answer. If the API refuses one, it says why (`reason`): somebody works on it, no permission, too
+  many, the map would be too large, or it is not valid. The change is undone on the screen of who did it, with a notice that says why.
 - **Pending changes are never dropped.** After a cut, the browser says which was the last change it has and gets those
   it lacks. If they are too many, it downloads the map. Then it sends what was not accepted.
 - **When a second person comes**, the API loads the map from the database, and the browser that was alone sends it
@@ -67,7 +69,8 @@ that crashes before its next save.
 
 | Rule | Detail |
 | :--- | :--- |
-| Permissions do not change | A person with the viewer role never edits. The API reads the role from the database |
+| Permissions do not change | A person with the viewer role never edits. The API reads the role from the database, when it changes and every minute |
+| Somebody loses the access, or their account | They leave the map at once, and their browser does not come back |
 | Somebody is writing in a topic | Nobody else changes that topic. Deleting or moving it, or a branch that has it, is refused with the name of the person |
 | Somebody is dragging a topic | Nobody else moves or deletes it, nor deletes the topic it goes to |
 | Two people start at the same time | The first to reach the API goes on. The editor of the other closes with a notice |
@@ -125,10 +128,14 @@ result, which are copied to `wise-api/src/test/resources/mindmap-contract/`, and
 
 - **One API instance.** Shared maps and rooms live in memory. With two instances, each would have its own order of the
   same map. More than one needs a shared broker and one owner for each map.
+- **If the database does not answer,** the API closes the connections it can not attend, without an ERROR frame, and those
+  browsers connect again. With an ERROR frame a browser does not come back.
 - **If the API stops,** what it had accepted and not saved (up to 3 s) is in the browsers, which send it again when it
   is back.
 - **An action has at most 500 KB,** such as a very large paste. A larger one is undone, with a notice.
 - **Unfinished text is visible** to everybody on the map while it is typed.
+- **A map has at most 4,000 topics and 500 levels.** A change that would go over is refused, as the map could not be saved.
+- **A save based on an old version is refused,** also from another tab of the same account. The editor joins both and saves again.
 - **An API client that sends no version is not checked** for overwriting. Our editor always sends it. While a map is
   shared, a `PUT` of the whole map is refused with a 409.
 - **A reverse proxy must let WebSockets through** on `/api/ws`. See [the Docker notes](../distribution/app/README.md).

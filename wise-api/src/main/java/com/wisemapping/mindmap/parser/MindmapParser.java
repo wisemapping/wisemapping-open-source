@@ -18,6 +18,7 @@
 
 package com.wisemapping.mindmap.parser;
 
+import com.wisemapping.mindmap.MapDocuments;
 import com.wisemapping.mindmap.model.MapModel;
 import com.wisemapping.mindmap.model.Topic;
 import com.wisemapping.mindmap.model.MapMetadata;
@@ -31,8 +32,6 @@ import org.w3c.dom.Element;
 import org.w3c.dom.Node;
 import org.w3c.dom.NodeList;
 
-import javax.xml.parsers.DocumentBuilder;
-import javax.xml.parsers.DocumentBuilderFactory;
 import javax.xml.parsers.ParserConfigurationException;
 import org.xml.sax.SAXException;
 import org.jsoup.Jsoup;
@@ -51,25 +50,7 @@ import java.util.List;
 public class MindmapParser {
     
     private static final Logger logger = LoggerFactory.getLogger(MindmapParser.class);
-    private static final int MAX_SUPPORTED_NODES = 4000;
-    
-    private static final DocumentBuilder documentBuilder;
-    
-    static {
-        try {
-            DocumentBuilderFactory factory = DocumentBuilderFactory.newInstance();
-            factory.setNamespaceAware(false);
-            factory.setValidating(false);
-            factory.setFeature("http://xml.org/sax/features/namespaces", false);
-            factory.setFeature("http://xml.org/sax/features/validation", false);
-            factory.setFeature("http://apache.org/xml/features/nonvalidating/load-dtd-grammar", false);
-            factory.setFeature("http://apache.org/xml/features/nonvalidating/load-external-dtd", false);
-            documentBuilder = factory.newDocumentBuilder();
-        } catch (ParserConfigurationException e) {
-            throw new RuntimeException("Failed to initialize XML parser", e);
-        }
-    }
-    
+
     /**
      * Parses XML content into a MapModel.
      * 
@@ -161,13 +142,9 @@ public class MindmapParser {
             throw new MindmapValidationException("Invalid mindmap XML format");
         }
         
-        int numberOfTopics = xmlContent.split("<topic").length;
-        if (numberOfTopics == 0) {
-            throw new MindmapValidationException("Mindmap must contain at least one topic");
-        }
-        
-        if (numberOfTopics > MAX_SUPPORTED_NODES) {
-            throw new MindmapValidationException("Mindmap contains too many nodes: " + numberOfTopics + " (max: " + MAX_SUPPORTED_NODES + ")");
+        final int numberOfTopics = MapDocuments.countTopics(xmlContent);
+        if (numberOfTopics > MapDocuments.MAX_TOPICS) {
+            throw new MindmapValidationException("Mindmap contains too many nodes: " + numberOfTopics + " (max: " + MapDocuments.MAX_TOPICS + ")");
         }
     }
     
@@ -178,8 +155,8 @@ public class MindmapParser {
     private static Document parseXmlDocument(@NotNull String xmlContent) {
         try {
             ByteArrayInputStream inputStream = new ByteArrayInputStream(xmlContent.getBytes(StandardCharsets.UTF_8));
-            return documentBuilder.parse(inputStream);
-        } catch (SAXException | IOException e) {
+            return MapDocuments.newParser().parse(inputStream);
+        } catch (ParserConfigurationException | SAXException | IOException e) {
             logger.debug("Failed to parse XML: {}", e.getMessage());
             return null;
         }

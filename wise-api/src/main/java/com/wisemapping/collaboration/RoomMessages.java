@@ -18,12 +18,14 @@
 
 package com.wisemapping.collaboration;
 
+import com.fasterxml.jackson.annotation.JsonValue;
 import com.wisemapping.mindmap.live.MapAction;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import tools.jackson.databind.JsonNode;
 
 import java.util.List;
+import java.util.Locale;
 
 /**
  * The messages of a map's room. They name people, but carry no email and no account id.
@@ -165,10 +167,30 @@ public final class RoomMessages {
     public record Action(@NotNull String copy, long number, long epoch, long seq, @NotNull MapAction action) {
     }
 
+    /** Why a change was not accepted. */
+    public enum Reason {
+        /** Somebody works on what it changes. */
+        LOCKED,
+        /** Who did it can not edit the map now. */
+        PERMISSION,
+        /** Too many in a second. */
+        RATE,
+        /** The map would have more topics, or deeper, than a map may. */
+        SIZE,
+        /** It is not a valid change, or has something that no map may have. */
+        CONTENT;
+
+        @JsonValue
+        @NotNull
+        public String value() {
+            return name().toLowerCase(Locale.ROOT);
+        }
+    }
+
     /** A change that was not accepted: its tab takes it back. */
-    public record Rejected(@NotNull String copy, long number, boolean rejected) {
-        Rejected(@NotNull String copy, long number) {
-            this(copy, number, true);
+    public record Rejected(@NotNull String copy, long number, boolean rejected, @NotNull Reason reason) {
+        Rejected(@NotNull String copy, long number, @NotNull Reason reason) {
+            this(copy, number, true, reason);
         }
     }
 

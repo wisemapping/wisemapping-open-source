@@ -20,9 +20,12 @@ package com.wisemapping.model;
 
 import jakarta.persistence.*;
 import org.hibernate.annotations.CreationTimestamp;
+import org.hibernate.annotations.DynamicUpdate;
 import org.hibernate.annotations.UpdateTimestamp;
 
+import java.util.Arrays;
 import java.util.Calendar;
+import java.util.List;
 
 /**
  * Entity representing spam detection information for a mindmap.
@@ -33,6 +36,7 @@ import java.util.Calendar;
  */
 @Entity
 @Table(name = "mindmap_spam_info")
+@DynamicUpdate
 public class MindmapSpamInfo {
     
     @Id
@@ -65,8 +69,27 @@ public class MindmapSpamInfo {
     @Column(name = "updated_at", nullable = false)
     private Calendar updatedAt;
     
+    /** What the database has, as far as this object knows. */
+    @Transient
+    private List<Object> stored;
+
     // Default constructor
     public MindmapSpamInfo() {
+    }
+
+    /** What is set now is what the database has. */
+    @PostLoad
+    public void markStored() {
+        stored = values();
+    }
+
+    /** Whether something was set since it was read: only then is it to be written. */
+    public boolean isChanged() {
+        return !values().equals(stored);
+    }
+
+    private List<Object> values() {
+        return Arrays.asList(spamDetected, spamDescription, spamDetectionVersion, spamTypeCode);
     }
     
     // Constructor with mindmap
