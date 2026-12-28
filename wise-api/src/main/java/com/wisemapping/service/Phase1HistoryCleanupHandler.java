@@ -30,27 +30,7 @@ public class Phase1HistoryCleanupHandler extends AbstractHistoryCleanupHandler {
             return false;
         }
         
-        Calendar lowerBoundaryDate = Calendar.getInstance();
-        lowerBoundaryDate.add(Calendar.YEAR, -lowerBoundaryYears);
-        
-        Calendar upperBoundaryDate = Calendar.getInstance();
-        upperBoundaryDate.add(Calendar.YEAR, -upperBoundaryYears);
-        
-        // Log the date ranges for debugging
-        logger.debug("Phase 1 - Mindmap {} check: lastMod={}, lowerBoundary={}, upperBoundary={}", 
-                    mindmapId, 
-                    lastModificationTime.getTime(), 
-                    lowerBoundaryDate.getTime(), 
-                    upperBoundaryDate.getTime());
-        
-        boolean canHandle = lastModificationTime.before(lowerBoundaryDate) && lastModificationTime.after(upperBoundaryDate);
-        logger.debug("Phase 1 - Mindmap {} canHandle result: {} (before lowerBoundary: {}, after upperBoundary: {})", 
-                    mindmapId, canHandle, 
-                    lastModificationTime.before(lowerBoundaryDate),
-                    lastModificationTime.after(upperBoundaryDate));
-        
-        // Phase 1: Maps between lower and upper boundary
-        return canHandle;
+        return isBetween(lastModificationTime, lowerBoundaryYears, upperBoundaryYears);
     }
     
     @Override

@@ -213,7 +213,20 @@ public class UserManagerImpl
         if (archivedRemoved > 0) {
             logger.info("Removed {} archived mindmaps of user id {}", archivedRemoved, user.getId());
         }
+        // The maps of others that this person changed last, and the versions they saved, stay: both need an account
+        // that exists, so they are left to the creator of the map.
+        entityManager.createQuery("SELECT m FROM com.wisemapping.model.Mindmap m "
+                        + "WHERE m.lastEditor.id = :userId AND m.creator.id <> :userId", Mindmap.class)
+                .setParameter("userId", user.getId())
+                .getResultList()
+                .forEach(mindmap -> mindmap.setLastEditor(mindmap.getCreator()));
         entityManager.flush();
+        entityManager.createQuery("UPDATE com.wisemapping.model.MindMapHistory h SET h.editor = "
+                        + "(SELECT m.creator FROM com.wisemapping.model.Mindmap m WHERE m.id = h.mindmapId) "
+                        + "WHERE h.editor.id = :userId AND h.mindmapId IN "
+                        + "(SELECT m.id FROM com.wisemapping.model.Mindmap m WHERE m.creator.id <> :userId)")
+                .setParameter("userId", user.getId())
+                .executeUpdate();
 
         entityManager.remove(user);
         eventPublisher.publishEvent(new AccountClosedEvent(user.getId()));

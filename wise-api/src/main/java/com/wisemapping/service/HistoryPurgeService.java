@@ -33,10 +33,10 @@ public class HistoryPurgeService {
     @Value("${app.batch.history-cleanup.enabled:true}")
     private boolean enabled;
 
-    @Value("${app.batch.history-cleanup.phase1-lower-boundary-years:3}")
+    @Value("${app.batch.history-cleanup.phase1-lower-boundary-years:2}")
     private int phase1LowerBoundaryYears;
 
-    @Value("${app.batch.history-cleanup.phase1-upper-boundary-years:17}")
+    @Value("${app.batch.history-cleanup.phase1-upper-boundary-years:1}")
     private int phase1UpperBoundaryYears;
 
     @Value("${app.batch.history-cleanup.phase2-lower-boundary-years:1}")
@@ -89,7 +89,7 @@ public class HistoryPurgeService {
 
         // First, let's check if there are any mindmaps with history at all
         try {
-            List<Integer> sampleMindmapIds = mindmapManager.getMindmapIdsWithHistory(0, 5);
+            List<Integer> sampleMindmapIds = mindmapManager.getMindmapIdsWithHistory(Integer.MIN_VALUE, 5);
             logger.debug("Found {} mindmaps with history entries (sample of first 5: {})", 
                        sampleMindmapIds.size(), sampleMindmapIds);
             
@@ -99,8 +99,6 @@ public class HistoryPurgeService {
             
             if (sampleMindmapIds.isEmpty()) {
                 logger.warn("No mindmaps with history found - this is unexpected if history tracking is enabled!");
-                logger.debug("Phase 1 would normally process old mindmaps (3-17 years old), but they need history entries to exist first");
-                logger.debug("Phase 2 would normally process recent mindmaps (newer than 1 year) to limit history entries");
                 return 0;
             }
         } catch (Exception e) {
@@ -174,13 +172,14 @@ public class HistoryPurgeService {
      * @return total number of history entries deleted
      */
     private int processMindmapsWithStrategies(HistoryCleanupContext context, HistoryCleanupHandler firstHandler) {
-        int offset = 0;
+        // By id and not by position: a map whose history is removed leaves the list, and others would be skipped.
+        int lastId = Integer.MIN_VALUE;
         List<Integer> mindmapIds;
 
         do {
             // Get a batch of unique mindmap IDs that have history
-            logger.debug("Fetching batch of mindmaps with history - offset: {}, batchSize: {}", offset, context.getBatchSize());
-            mindmapIds = mindmapManager.getMindmapIdsWithHistory(offset, context.getBatchSize());
+            logger.debug("Fetching batch of mindmaps with history - after id: {}, batchSize: {}", lastId, context.getBatchSize());
+            mindmapIds = mindmapManager.getMindmapIdsWithHistory(lastId, context.getBatchSize());
             logger.debug("Retrieved {} mindmap IDs in this batch", mindmapIds.size());
 
             for (Integer mindmapId : mindmapIds) {
@@ -209,7 +208,9 @@ public class HistoryPurgeService {
                     context.getTotalProcessed(), context.getPhase1Processed(), context.getPhase2Processed(), 
                     context.getTotalSkipped(), context.getTotalDeleted());
 
-            offset += context.getBatchSize();
+            if (!mindmapIds.isEmpty()) {
+                lastId = mindmapIds.getLast();
+            }
         } while (mindmapIds.size() == context.getBatchSize()); // Continue while we get a full batch
 
         logger.debug("Two-phase history cleanup batch processing completed: processed={}, skipped={}, deleted={}",

@@ -25,6 +25,8 @@ import com.wisemapping.model.AuthenticationType;
 import com.wisemapping.model.Collaborator;
 import com.wisemapping.model.InactiveMindmap;
 import com.wisemapping.model.InactiveUserResult;
+import com.wisemapping.model.MindMapHistory;
+import com.wisemapping.model.Mindmap;
 import com.wisemapping.model.SuspensionReason;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
@@ -41,6 +43,7 @@ import java.util.Set;
 
 import static com.wisemapping.dao.DaoTestSupport.daysAgo;
 import static com.wisemapping.dao.DaoTestSupport.persistAccount;
+import static com.wisemapping.dao.DaoTestSupport.persistHistory;
 import static com.wisemapping.dao.DaoTestSupport.persistInactiveMindmap;
 import static com.wisemapping.dao.DaoTestSupport.persistLogin;
 import static com.wisemapping.dao.DaoTestSupport.persistMindmap;
@@ -442,5 +445,28 @@ class UserManagerIntegrationTest {
         assertNotNull(survivor, "another creator's archived map must survive");
         assertEquals(other.getId(), survivor.getCreator().getId());
         assertNull(survivor.getLastEditor(), "the last-editor reference to the removed user must be cleared");
+    }
+
+    @Test
+    @DisplayName("removeUser() leaves to its creator what the user did last on a map of somebody else")
+    void removeUserKeepsTheMapsOfOthers() {
+        final Account removed = persistAccount(entityManager, "remove-editor");
+        final Account creator = persistAccount(entityManager, "remove-editor-creator");
+        final Mindmap edited = persistMindmap(entityManager, creator, "Edited by the removed user", false);
+        edited.setLastEditor(removed);
+        final int historyId = persistHistory(entityManager, edited, removed, 1).getId();
+        entityManager.flush();
+        // A request does not have the versions loaded.
+        entityManager.clear();
+
+        userManager.removeUser(entityManager.find(Account.class, removed.getId()));
+        entityManager.flush();
+        entityManager.clear();
+
+        final Mindmap survivor = entityManager.find(Mindmap.class, edited.getId());
+        assertNotNull(survivor, "the map of somebody else must survive");
+        assertEquals(creator.getId(), survivor.getLastEditor().getId());
+        assertEquals(creator.getId(),
+                entityManager.find(MindMapHistory.class, historyId).getEditor().getId());
     }
 }

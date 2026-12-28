@@ -5,6 +5,8 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 
+import java.util.Calendar;
+
 /**
  * Abstract base class for history cleanup handlers that provides common functionality
  * and implements the chain of responsibility pattern.
@@ -31,6 +33,21 @@ public abstract class AbstractHistoryCleanupHandler implements HistoryCleanupHan
         this.nextHandler = nextHandler;
     }
     
+    /**
+     * Whether a map was changed for the last time between those years ago, in any order: the settings call "lower" the
+     * oldest one.
+     */
+    protected static boolean isBetween(Calendar lastModificationTime, double someYears, double otherYears) {
+        return !lastModificationTime.after(yearsAgo(Math.min(someYears, otherYears)))
+                && lastModificationTime.after(yearsAgo(Math.max(someYears, otherYears)));
+    }
+
+    private static Calendar yearsAgo(double years) {
+        final Calendar result = Calendar.getInstance();
+        result.add(Calendar.MONTH, -(int) Math.round(years * 12));
+        return result;
+    }
+
     /**
      * Get the creator ID for a mindmap for logging purposes.
      * 
