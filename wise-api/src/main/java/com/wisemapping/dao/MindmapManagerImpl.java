@@ -1116,10 +1116,11 @@ public class MindmapManagerImpl
      * @return total number of history entries deleted
      */
     @Override
-    public List<Integer> getMindmapIdsWithHistory(int offset, int batchSize) {
+    public List<Integer> getMindmapIdsWithHistory(int afterId, int batchSize) {
         final TypedQuery<Integer> mindmapIdsQuery = entityManager.createQuery(
-                "SELECT DISTINCT h.mindmapId FROM com.wisemapping.model.MindMapHistory h", Integer.class);
-        mindmapIdsQuery.setFirstResult(offset);
+                "SELECT DISTINCT h.mindmapId FROM com.wisemapping.model.MindMapHistory h "
+                        + "WHERE h.mindmapId > :afterId ORDER BY h.mindmapId", Integer.class);
+        mindmapIdsQuery.setParameter("afterId", afterId);
         mindmapIdsQuery.setMaxResults(batchSize);
         return mindmapIdsQuery.getResultList();
     }

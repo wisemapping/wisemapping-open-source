@@ -285,11 +285,11 @@ public interface MindmapManager {
     /**
      * Get all mindmap IDs that have history entries, for batch processing
      * 
-     * @param offset starting position for pagination
+     * @param afterId only the maps with a higher ID, in order: the last one of the previous batch
      * @param batchSize maximum number of IDs to return
      * @return list of mindmap IDs that have history
      */
-    List<Integer> getMindmapIdsWithHistory(int offset, int batchSize);
+    List<Integer> getMindmapIdsWithHistory(int afterId, int batchSize);
 
     /**
      * Get the last modification time of a mindmap

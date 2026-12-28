@@ -317,6 +317,7 @@ app:
       #   - Example: Maps between 1-2 years old get all history deleted
       phase1-lower-boundary-years: 2  # Lower boundary for Phase 1 (maps older than this)
       phase1-upper-boundary-years: 1  # Upper boundary for Phase 1 (maps newer than this)
+      #   - Maps older than that keep what they have
       # Phase 2: Selective history retention for recent mindmaps
       #   - Maps between phase2-lower-boundary-years and phase2-upper-boundary-years keep only the most recent entries
       #   - This preserves recent activity while removing older history to save space
