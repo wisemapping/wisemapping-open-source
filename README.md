@@ -1,6 +1,6 @@
 # WiseMapping Open Source
 
-WiseMapping is a free, open-source, web-based mind mapping tool designed for individuals, teams, and educational institutions. It enables users to create, share, and collaborate on mind maps with role-based access control, facilitating brainstorming sessions, project planning, and knowledge management. Built with modern open standards technologies like SVG and React, WiseMapping provides a versatile and user-friendly platform to visualize and organize complex information effectively. The open-source codebase powers https://www.wisemapping.com, ensuring reliability and continuity in its development.
+WiseMapping is a free, open-source, web-based mind mapping tool designed for individuals, teams, and educational institutions. It enables users to create, share, and edit mind maps together in real time, with role-based access control, facilitating brainstorming sessions, project planning, and knowledge management. Built with modern open standards technologies like SVG and React, WiseMapping provides a versatile and user-friendly platform to visualize and organize complex information effectively. The open-source codebase powers https://www.wisemapping.com, ensuring reliability and continuity in its development.
 
 ## 🎯 Capabilities
 
@@ -9,42 +9,49 @@ WiseMapping provides a comprehensive set of features for creating, managing and 
 ### ✏️ Mind map editing
 
 - **Topics & structure**: Unlimited hierarchy, drag-and-drop reordering, indent/outdent, sibling and child creation, multi-selection, copy/paste (including paste-as-child), and detached free-floating topics (`Ctrl`/`⌘` + drag to disconnect)
-- **Layouts**: Classic radial mind map (horizontal, balanced) or top-down tree (vertical)
+- **Layouts**: Radial mind map (balanced on both sides), top-down tree, or list, with one topic per row and each branch indented; switching is instant and can be undone
 - **Topic styling**: Shapes (rectangle, rounded rectangle, ellipse, line, none, image), fill and border colours, border styles (solid, dashed, dotted), and font family, size, weight, style and colour
 - **Connector styles**: Seven connector shapes — thin and thick curved, arc, straight and curved polyline, heartbeat and neuron — with per-branch colour overrides
 - **Relationships**: Free-form connections between any two topics, with configurable colour, line type, start/end arrowheads and solid/dashed/dotted strokes
 - **Themes**: Seven built-in themes — Classic, Prism, Robot, Sunrise, Ocean, Aurora and Retro — plus light and dark mode
 - **Canvas**: Configurable background colour and pattern (solid, grid, dots) with adjustable grid size and colour; pan, zoom, zoom-to-fit, two-finger/trackpad zoom, and remembered scroll and zoom position
 - **Undo/redo**: Command-based undo history covering every editing action
+- **Automatic saving**: Changes are saved a few seconds after they are made, and tried again if the connection fails; the top bar tells when everything is saved
 
 ### 📝 Content on topics
 
-- **Rich-text notes**: Bold, italic, underline, strikethrough, bulleted and numbered lists, inline links and icons
-- **Document linking**: Attach external URLs and resources to any topic
+- **Rich-text notes**: Bold, italic, underline, strikethrough, nested bulleted and numbered lists, inline links and icons, with Markdown shortcuts while typing
+- **Tasks & progress**: Turn any topic into a task with its progress, priority (1 to 9) and due date; a parent shows the average of its tasks, and finished ones can be hidden
+- **Links**: Attach external URLs to any topic, or link it to another of your mind maps
 - **Icons**: Searchable SVG icon gallery with a "frequently used" section, plus the full emoji set
 - **Topic images**: Render a topic as an image picked from the gallery
 
 ### 🔍 Navigating & reviewing
 
-- **Find in map**: Incremental search with match-by-match navigation across every topic
-- **Outline view**: Hierarchical outline of the whole map, with note and link indicators
+- **Find in map**: Incremental search (`Ctrl`/`⌘` + `F`) with match-by-match navigation across every topic
+- **Outline view**: See and edit the whole map as a bulleted list (`Ctrl`/`⌘` + `O`), with notes, icons, links and styles; an indented list pastes as topics
+- **Presentation mode**: Present any map in full screen, one branch at a time, with no slides to prepare; it also works in shared and embedded maps
+- **Links to a topic**: Copy a link that opens the map centred on one topic
 - **Expand & collapse**: Per-branch collapse, expand/collapse all, and expand to a chosen depth
 - **Keyboard-first editing**: Comprehensive shortcuts with an in-editor reference pane for both Windows/Linux and macOS bindings
-- **Version history**: Browse earlier revisions of a map and revert to any of them
+- **Version history**: Earlier versions are kept automatically as you work; browse them and revert to any
 - **Print**: Print-optimised rendering of the current map
+- **Guided tours**: A short tour of the map list and the editor for new users
 
 ### 📊 Import & export
 
 - **Import**: WiseMapping XML (`.wxml`), Freemind (`.mm`), Freeplane (`.mmx`), XMind (`.xmind`), MindManager (`.mmap`) and OPML
 - **Export as image**: SVG, PNG, JPG and PDF
-- **Export as document**: Plain text and Markdown
+- **Export as document**: Plain text and Markdown, with tasks as a checklist
 - **Export to other tools**: WiseMapping XML, Freemind and Freeplane
 
 ### 👥 Sharing & collaboration
 
 - **Role-based sharing**: Invite collaborators per map as owner, editor or viewer, enforced by map-level permission checks on every request
-- **Edit locking**: A map being edited is locked so concurrent sessions cannot overwrite each other's work
-- **Publish & embed**: Make a map publicly readable and embed it into web pages, blogs and documentation
+- **Real-time collaboration**: Several people edit the same map at once, with live cursors and avatars; each change reaches the others a moment later, a topic somebody is writing in is held for them, and undo only takes back your own changes. See [doc/concurrent-editing.md](doc/concurrent-editing.md)
+- **Share with a link**: Keep a map restricted to the people you invite, or let anyone with the link view it without an account. Search engines are asked not to list shared maps
+- **Private addresses**: Each map has a long random address that cannot be guessed
+- **Embed**: Show a shared map in web pages, blogs and documentation
 - **Organisation**: Colour-coded labels, starred maps, filtered views (all, owned, shared, starred, public, by label), duplicate, rename, bulk delete, and per-map info
 
 ### 🔐 Accounts & administration
@@ -52,7 +59,7 @@ WiseMapping provides a comprehensive set of features for creating, managing and 
 - **Authentication**: Database accounts, Google and Facebook OAuth2, any OpenID Connect provider ([doc/oidc](doc/oidc/README.md)), and LDAP (deprecated, use OpenID Connect instead), with JWT-based sessions
 - **Account self-service**: Registration with optional reCAPTCHA, email activation, link-based password reset, and account deletion
 - **Admin console**: Account management and system status pages for administrators
-- **Spam & abuse controls**: Spam detection on write and as a scheduled batch, with automatic user suspension
+- **Spam & abuse controls**: Spam detection with a trained classifier, on write and as a scheduled batch, with automatic user suspension
 - **Housekeeping**: Scheduled history purge plus inactive-user and inactive-map cleanup
 - **Telemetry**: Micrometer metrics with Prometheus and OpenTelemetry/OTLP exporters, disabled by default and opt-in per operator
 
@@ -62,6 +69,7 @@ WiseMapping provides a comprehensive set of features for creating, managing and 
 - **Multi-language**: 13 UI languages — English, Spanish, French, German, Italian, Portuguese, Russian, Ukrainian, Chinese (Simplified and Traditional), Japanese, Hindi and Arabic (right-to-left)
 - **REST API**: Full REST API for integration and automation, documented with OpenAPI
 - **Self-hosted**: Complete control over your data with on-premise deployment
+- **Automatic database upgrades**: The schema is created and updated at startup with Flyway, with no SQL to run by hand
 - **Supported persistence**: PostgreSQL v15+ (recommended for production), MySQL v8+ and MariaDB v11.4+ (supported for production), HSQLDB v2.7+ (development/testing only)
 - **Docker deployment**: Production-ready multi-architecture (amd64 and arm64) images on [Docker Hub](https://hub.docker.com/r/wisemapping/wisemapping)
 - **🆓 100% free**: Every feature, without restrictions
@@ -153,6 +161,14 @@ $ java -jar wise-api/target/wisemapping-api.jar --spring.config.additional-locat
 For example, this [overlay](https://github.com/wisemapping/wisemapping-open-source/blob/develop/distribution/app-postgresql/app.yml)
 configures PostgreSQL as the database. Equivalent overlays for MySQL and MariaDB live alongside it
 under [`distribution/`](https://github.com/wisemapping/wisemapping-open-source/tree/develop/distribution).
+
+### Before going to production
+
+* Run a **single API instance**: the maps that several people have open are kept in its memory.
+* A reverse proxy in front of WiseMapping must let WebSockets through on `/api/ws`. Without them maps
+  still open and save, but there is no real-time collaboration. See [distribution/app/README.md](distribution/app/README.md).
+* **Back up the database before an upgrade**: the new version updates the schema when it starts. The
+  upgrade notes of each version are in the [CHANGELOG](CHANGELOG.md).
 
 ## Members
 
