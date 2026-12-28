@@ -183,6 +183,8 @@
       <xs:enumeration value="robot"/>
       <xs:enumeration value="sunrise"/>
       <xs:enumeration value="ocean"/>
+      <xs:enumeration value="aurora"/>
+      <xs:enumeration value="retro"/>
     </xs:restriction>
   </xs:simpleType>
 
