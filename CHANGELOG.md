@@ -55,6 +55,7 @@ All notable changes to the Wisemapping Frontend project are documented in this f
 - **Compressed Map Downloads**: Map XML is sent compressed, about six times smaller on a large map
 
 #### Bug Fixes
+- **Broken Links in Emails**: The link of the email that welcomes a new account led nowhere in every language but French, and the one to reset the password in Spanish. Some messages in English and French showed `{0}` instead of the name or the address
 - **Two Themes Missing From the Schema of the Maps**: `mindmap.xsd` did not list the `aurora` and `retro` themes, which the editor offers
 - **A Save No Longer Undoes One From Another Tab**: A save based on an old version of the map was refused only when somebody else had saved it since. From another tab of the same account it was accepted, and it could also undo what several people had just done together. Any save based on an old version now answers `409 Conflict`, and the editor joins both. A repeated save of what is already in the database is still accepted
 - **Shared Maps That Stopped Being Saved**: Adding topics beyond the limit to a map edited by several people was accepted, and from then on nothing of that map was saved. The change is now refused. The same happened to maps whose last editor had deleted their account. A failed save is repeated after 1 to 30 seconds, not four times per second
