@@ -53,7 +53,8 @@ import java.util.*;
 @Transactional(propagation = Propagation.REQUIRED)
 public class UserServiceImpl
         implements UserService {
-
+    /** The zoom of the try page of the app, which shows the same map. */
+    private static final String WELCOME_MAP_PROPERTIES = "{\"zoom\":1.2}";
 
     @Autowired
     private UserManager userManager;
@@ -239,7 +240,8 @@ public class UserServiceImpl
         //create welcome map
         final Mindmap mindMap = buildTutorialMindmap(user.getFirstname());
         mindmapService.addMindmap(mindMap, user);
-
+        // It has more topics than a new map: opened a bit further away, it fits in the window.
+        mindMap.findCollaborationProperties(user).setMindmapProperties(WELCOME_MAP_PROPERTIES);
 
         // Send registration email.
         if (emailConfirmEnabled) {

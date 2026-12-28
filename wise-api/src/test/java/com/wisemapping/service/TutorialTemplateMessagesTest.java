@@ -19,22 +19,33 @@
 
 package com.wisemapping.service;
 
+import com.wisemapping.util.VelocityEngineUtils;
+import com.wisemapping.util.VelocityEngineWrapper;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.function.Executable;
 import org.springframework.context.support.ResourceBundleMessageSource;
 
+import javax.xml.XMLConstants;
+import javax.xml.transform.stream.StreamSource;
+import javax.xml.validation.Schema;
+import javax.xml.validation.SchemaFactory;
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.StringReader;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.charset.StandardCharsets;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
+import static org.junit.jupiter.api.Assertions.assertAll;
+import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -49,10 +60,10 @@ import static org.junit.jupiter.api.Assertions.fail;
  * with no default, so a missing key throws {@code NoSuchMessageException} and the
  * new user gets no tutorial map.
  *
- * <p>This test exists because those 26 keys are referenced only from a Velocity
+ * <p>This test exists because those keys are referenced only from a Velocity
  * template. Nothing in Java mentions them, so a "find unused keys" sweep reports
  * them as dead, and the rest of the suite does not cover tutorial-map creation —
- * deleting all 26 once passed every other test in the project.
+ * deleting all of them once passed every other test in the project.
  *
  * <p>Deliberately not a {@code @SpringBootTest}: the subject is the resource
  * bundles themselves, so it builds a MessageSource mirroring the production
@@ -132,6 +143,30 @@ class TutorialTemplateMessagesTest {
         if (problems.length() > 0) {
             fail("tutorial.vm message keys are not resolvable; new users would get no tutorial map:" + problems);
         }
+    }
+
+    @Test
+    @DisplayName("the map a new account gets is a valid map in every locale")
+    void rendersAValidMapInEveryLocale() throws Exception {
+        final Schema schema = SchemaFactory.newInstance(XMLConstants.W3C_XML_SCHEMA_NS_URI)
+                .newSchema(TutorialTemplateMessagesTest.class.getResource("/mindmap.xsd"));
+        final VelocityEngineWrapper velocity = new VelocityEngineWrapper();
+        final ResourceBundleMessageSource source = messageSource();
+
+        assertAll(LOCALES.stream().map(locale -> (Executable) () -> {
+            // The same model as UserServiceImpl.buildTutorialMindmap. The labels are written as they are, so
+            // one with an '&' or a '<' breaks the map.
+            final String xml = VelocityEngineUtils.mergeTemplateIntoString(velocity.getVelocityEngine(), TEMPLATE,
+                    Map.of("messages", source, "noArgs", new Object[]{}, "locale", locale));
+            assertTrue(xml.startsWith("<map "), () -> "The map must start the document: " + xml);
+            assertFalse(xml.contains("$"), () -> "Something was not resolved for " + locale + ": " + xml);
+
+            // Maps are saved without the namespace of the schema.
+            final String withNamespace = xml.replaceFirst("<map ",
+                    "<map xmlns=\"http://www.wisemapping.org/mindmap\" ");
+            assertDoesNotThrow(() -> schema.newValidator()
+                    .validate(new StreamSource(new StringReader(withNamespace))), "Invalid map for " + locale);
+        }));
     }
 
     @Test
