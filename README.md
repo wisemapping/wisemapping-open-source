@@ -66,7 +66,7 @@ WiseMapping provides a comprehensive set of features for creating, managing and 
 ### 🌐 Platform
 
 - **Multi-platform**: Runs in any modern browser on desktop or mobile, built on open standards (SVG, React)
-- **Multi-language**: 13 UI languages — English, Spanish, French, German, Italian, Portuguese, Russian, Ukrainian, Chinese (Simplified and Traditional), Japanese, Hindi and Arabic (right-to-left)
+- **Multi-language**: 14 UI languages — English, Spanish, French, German, Italian, Portuguese, Russian, Ukrainian, Chinese (Simplified and Traditional), Japanese, Hindi, Vietnamese and Arabic (right-to-left)
 - **REST API**: Full REST API for integration and automation, documented with OpenAPI
 - **Self-hosted**: Complete control over your data with on-premise deployment
 - **Automatic database upgrades**: The schema is created and updated at startup with Flyway, with no SQL to run by hand

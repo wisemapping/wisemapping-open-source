@@ -91,6 +91,7 @@ All notable changes to the Wisemapping Frontend project are documented in this f
 ### 🎨 Frontend (wisemapping-frontend)
 
 #### Features
+- **Vietnamese**: WiseMapping is now available in Vietnamese: the site, the editor, the emails and the welcome map
 - **The Try Page Shows the New Welcome Map**: `/c/maps/{id}/try` showed a map of the database, in English only. It now has its own map, the same that a new account starts with, in the language of the visitor, and needs nothing of the API. The links to it, such as `/c/maps/3/try`, keep working
 - **One Place to Share a Map**: The Publish dialog is gone, and Share now has a **General access** setting: *Restricted*, only the people the map is shared with, or *Anyone with the link*, who can view it without signing in. The link and the embed code are there too. Maps that were public are now *Anyone with the link*, with the same addresses and embeds. **Search engines are now asked not to list shared maps** (`noindex`): a map that Google lists today disappears from it over time, though its link keeps working. The API and the database do not change. **Upgrade note**: an installation with its own web server configuration in front of the frontend should send `X-Robots-Tag: noindex` for `/c/maps/`, as `distribution/app/nginx.conf` now does; without it, only the page itself asks for it
 - **Icon Picker Enhancements**: Added full-text search and a "Frequently Used" section to the icon picker gallery for faster icon discovery
