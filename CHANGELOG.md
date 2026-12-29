@@ -112,7 +112,8 @@ All notable changes to the Wisemapping Frontend project are documented in this f
 - **Maps Save Themselves**: The Save button and its shortcut are gone. Changes are saved a few seconds after they are made, and the top bar says whether everything is saved. A save that fails is tried again until it works, and the browser asks before closing a page with unsaved changes
 
 #### Bug Fixes
-- **Deleting an Account Shows Its Progress**: The dialog gave no sign that the account was being deleted, and its buttons could be pressed again. They now wait for the answer
+- **Deleting an Account Shows Its Progress**: The dialog gave no sign that the account was being deleted, and its buttons could be pressed again. They now wait for the answer. A message then says that the account was deleted, and counts down to the login page
+- **Deleting an Account Signs Out**: The session stayed in the browser, and would have been good again for a new account with the same email
 - **SVG Icon Rendering**: Fixed an issue where SVG icons in the icon gallery were not rendering all paths correctly
 - **CSS Border Conflict**: Fixed a form-fieldset border-reset in `theme/index.ts` (changed `& fieldset` → `& fieldset:not(.MuiOutlinedInput-notchedOutline)`) that collided with MUI's internal notched-outline fieldset, eliminating an injection-order race condition
 - **PII Log Issues**: Fixed several places where user email addresses were leaked into client-side logs
