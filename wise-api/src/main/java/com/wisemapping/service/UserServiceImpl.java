@@ -18,6 +18,7 @@
 
 package com.wisemapping.service;
 
+import com.wisemapping.dao.LabelManager;
 import com.wisemapping.dao.UserManager;
 import com.wisemapping.exceptions.AccountAlreadyActivatedException;
 import com.wisemapping.exceptions.InvalidActivationCodeException;
@@ -60,6 +61,8 @@ public class UserServiceImpl
     private UserManager userManager;
     @Autowired
     private MindmapService mindmapService;
+    @Autowired
+    private LabelManager labelManager;
     @Autowired
     private NotificationService notificationService;
     @Autowired
@@ -202,6 +205,34 @@ public class UserServiceImpl
         // Force object reload before removing....
         final Account userBy = userManager.getUserBy(user.getEmail());
         userManager.removeUser(userBy);
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public void deleteAccount(int accountId) throws WiseMappingException {
+        // The second of two requests waits here for the first one, and then finds nothing to do.
+        final Account account = userManager.lockUser(accountId);
+        if (account == null) {
+            logger.info("The account {} was already deleted", accountId);
+            return;
+        }
+
+        final Set<Integer> removedMaps = new HashSet<>();
+        for (final Collaboration collaboration : mindmapService.findCollaborations(account)) {
+            final Mindmap mindmap = collaboration.getMindMap();
+            if (removedMaps.add(mindmap.getId())) {
+                // The map of somebody else stays, and would save the labels of this account again.
+                mindmap.getLabels().removeIf(label -> label.getCreator().getId() == accountId);
+                mindmapService.removeMindmap(mindmap, account);
+            }
+        }
+
+        // No label is inside another one while they are deleted: the database would delete it with its parent.
+        final List<MindmapLabel> labels = labelManager.getAllLabels(account);
+        labels.forEach(label -> label.setParent(null));
+        labels.forEach(labelManager::removeLabel);
+
+        userManager.removeUser(account);
     }
 
     @Override

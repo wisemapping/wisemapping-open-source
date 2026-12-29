@@ -22,25 +22,18 @@ import com.wisemapping.exceptions.PasswordTooLongException;
 import com.wisemapping.exceptions.PasswordTooShortException;
 import com.wisemapping.exceptions.PasswordChangeNotAllowedException;
 import com.wisemapping.exceptions.WiseMappingException;
-import com.wisemapping.model.Collaboration;
-import com.wisemapping.model.MindmapLabel;
-import com.wisemapping.model.Mindmap;
 import com.wisemapping.model.Account;
 import com.wisemapping.rest.model.RestUser;
+import com.wisemapping.security.UserDetails;
 import com.wisemapping.security.Utils;
-import com.wisemapping.service.LabelService;
-import com.wisemapping.service.MindmapService;
 import com.wisemapping.service.UserService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
-
-import java.util.HashSet;
-import java.util.List;
-import java.util.Set;
 
 @RestController
 @RequestMapping("/api/restful/account")
@@ -49,14 +42,6 @@ public class AccountController {
     @Qualifier("userService")
     @Autowired
     private UserService userService;
-
-    @Qualifier("mindmapService")
-    @Autowired
-    private MindmapService mindmapService;
-
-    @Qualifier("labelService")
-    @Autowired
-    private LabelService labelService;
 
     @Value("${app.admin.user:}")
     private String adminUser;
@@ -136,39 +121,8 @@ public class AccountController {
 
     @ResponseStatus(value = HttpStatus.NO_CONTENT)
     @RequestMapping(method = RequestMethod.DELETE, value = "")
-    public void deleteUser() throws WiseMappingException {
-        // Delete collaborations ...
-        final Account user = Utils.getUser(true);
-        final List<Collaboration> collaborations = mindmapService.findCollaborations(user);
-        final Set<Integer> processedMindmapIds = new HashSet<>();
-        
-        for (Collaboration collaboration : collaborations) {
-            final Mindmap mindmap = collaboration.getMindMap();
-            // Skip if this mindmap was already processed (user was creator and mindmap was fully deleted)
-            if (processedMindmapIds.contains(mindmap.getId())) {
-                continue;
-            }
-            
-            // Track mindmaps where user is creator (will be fully deleted)
-            final boolean isCreator = mindmap.getCreator().identityEquality(user);
-            if (isCreator) {
-                processedMindmapIds.add(mindmap.getId());
-            }
-            
-            mindmapService.removeMindmap(mindmap, user);
-        }
-
-        // Delete labels ....
-        final List<MindmapLabel> labels = labelService.getAll(user);
-        labels.forEach(l -> {
-            try {
-                labelService.removeLabel(l, user);
-            } catch (WiseMappingException e) {
-                throw new IllegalStateException(e);
-            }
-        });
-
-        // Finally, delete user ...
-        userService.removeUser(user);
+    public void deleteUser(@AuthenticationPrincipal UserDetails user) throws WiseMappingException {
+        // Only the id: another request may have just deleted the account.
+        userService.deleteAccount(user.getUserId());
     }
 }

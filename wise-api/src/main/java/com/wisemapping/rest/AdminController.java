@@ -23,7 +23,6 @@ import com.wisemapping.exceptions.PasswordTooShortException;
 import com.wisemapping.exceptions.PasswordTooLongException;
 import com.wisemapping.exceptions.PasswordChangeNotAllowedException;
 import com.wisemapping.model.AuthenticationType;
-import com.wisemapping.model.Collaboration;
 import com.wisemapping.model.Mindmap;
 import com.wisemapping.model.Account;
 import com.wisemapping.model.SuspensionReason;
@@ -531,25 +530,7 @@ public class AdminController {
             throw new IllegalArgumentException("User '" + id + "' could not be found");
         }
 
-        final List<Collaboration> collaborations = mindmapService.findCollaborations(user);
-        final java.util.Set<Integer> processedMindmapIds = new java.util.HashSet<>();
-        
-        for (Collaboration collaboration : collaborations) {
-            final Mindmap mindmap = collaboration.getMindMap();
-            // Skip if this mindmap was already processed (user was creator and mindmap was fully deleted)
-            if (processedMindmapIds.contains(mindmap.getId())) {
-                continue;
-            }
-            
-            // Track mindmaps where user is creator (will be fully deleted)
-            final boolean isCreator = mindmap.getCreator().identityEquality(user);
-            if (isCreator) {
-                processedMindmapIds.add(mindmap.getId());
-            }
-            
-            mindmapService.removeMindmap(mindmap, user);
-        }
-        userService.removeUser(user);
+        userService.deleteAccount(id);
     }
 
     @RequestMapping(method = RequestMethod.GET, value = "/users/facebook/{facebookId}", produces = {"application/json"})
