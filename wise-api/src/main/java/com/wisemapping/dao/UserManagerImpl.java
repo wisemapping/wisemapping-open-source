@@ -32,6 +32,7 @@ import jakarta.persistence.criteria.CriteriaBuilder;
 import jakarta.persistence.criteria.CriteriaQuery;
 import jakarta.persistence.criteria.Root;
 import org.hibernate.SessionFactory;
+import org.hibernate.query.NativeQuery;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.slf4j.Logger;
@@ -186,6 +187,21 @@ public class UserManagerImpl
             throw new RuntimeException("Failed to migrate collaborator to account for email: " + 
                 collaborator.getEmail() + " -> " + user.getEmail(), e);
         }
+    }
+
+    @Override
+    @Nullable
+    @Transactional
+    public Account lockUser(int id) {
+        // An update that changes nothing locks the row in every database. Hibernate drops the lock mode of a query on
+        // an account, silently, as an account is in two tables.
+        final int locked = entityManager
+                .createNativeQuery("UPDATE account SET collaborator_id = collaborator_id WHERE collaborator_id = :id")
+                .setParameter("id", id)
+                .unwrap(NativeQuery.class)
+                .addSynchronizedEntityClass(Account.class)
+                .executeUpdate();
+        return locked == 0 ? null : entityManager.find(Account.class, id);
     }
 
     @Override

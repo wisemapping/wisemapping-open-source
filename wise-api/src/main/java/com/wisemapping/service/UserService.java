@@ -52,6 +52,12 @@ public interface UserService {
 
     void removeUser(@NotNull Account user);
 
+    /**
+     * Deletes an account with its maps, its labels and its part in the maps of others: all of it, or nothing.
+     * An account that does not exist any more is left as it is, so two requests at once are as good as one.
+     */
+    void deleteAccount(int accountId) throws WiseMappingException;
+
     void auditLogin(@NotNull Account user);
     
     Account getCasUserBy(String uid);

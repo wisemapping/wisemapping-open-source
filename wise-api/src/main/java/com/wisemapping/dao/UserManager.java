@@ -60,6 +60,10 @@ public interface UserManager {
 
     Account createUser(Account user, Collaborator col);
 
+    /** The account, locked until the transaction ends, or null when it does not exist (any more). */
+    @Nullable
+    Account lockUser(int id);
+
     void removeUser(@NotNull Account user);
 
     /**
