@@ -69,6 +69,14 @@ public interface MindmapService {
 
     boolean hasPermissions(@Nullable Account user, int mapId, CollaborationRole allowedRole);
 
+    /**
+     * Whether the map is shared with the user: its creator, a collaborator of any role, or the administrator. Unlike
+     * {@link #hasPermissions}, a public map is not shared with everybody.
+     */
+    boolean isSharedWith(@Nullable Account user, @Nullable Mindmap map);
+
+    boolean isSharedWith(@Nullable Account user, int mapId);
+
     boolean isMindmapPublic(int mapId);
 
     /**

@@ -134,6 +134,8 @@ class MapRoomIntegrationTest {
     private PlatformTransactionManager transactionManager;
     @Autowired
     private ApplicationContext context;
+    @Autowired
+    private StompConnections connections;
 
     private TestRestTemplate rest;
     private WebSocketStompClient client;
@@ -486,6 +488,57 @@ class MapRoomIntegrationTest {
         assertTrue(brunoTab.closed.await(5, TimeUnit.SECONDS));
         anaTab.await(m -> m.contains("\"presence\"") && !m.contains("Bruno Test"));
         assertTrue(connect(bruno, "/app/maps/" + mapId + "/room").closed.await(5, TimeUnit.SECONDS));
+    }
+
+    @Test
+    void aListenerThatNeverJoinedLosesTheConnectionWithTheAccess() throws Exception {
+        share(bruno, "editor");
+        final Browser listener = connect(bruno, "/topic/maps/" + mapId);
+        listener.subscribe("/topic/maps/" + mapId + "/actions");
+        open(ana);
+        // It gets what the room sends without being in it.
+        listener.await(m -> m.contains("\"presence\""));
+
+        as(ana).delete("/api/restful/maps/" + mapId + "/collabs?email=" + bruno.getEmail());
+        assertTrue(listener.closed.await(5, TimeUnit.SECONDS));
+        assertTrue(listener.refused, "It is not to come back");
+    }
+
+    @Test
+    void aTabThatLeftTheRoomLosesTheConnectionWithTheAccess() throws Exception {
+        share(bruno, "editor");
+        final Browser anaTab = open(ana);
+        final Browser brunoTab = open(bruno);
+        // Leaving keeps the subscriptions to the map's topics.
+        brunoTab.send("leave", "{}");
+        anaTab.await(m -> m.contains("\"presence\"") && !m.contains("Bruno Test"));
+
+        as(ana).delete("/api/restful/maps/" + mapId + "/collabs?email=" + bruno.getEmail());
+        assertTrue(brunoTab.closed.await(5, TimeUnit.SECONDS));
+    }
+
+    @Test
+    void aSuspendedAccountLosesTheConnectionsThatOnlyListen() throws Exception {
+        share(bruno, "editor");
+        final Browser listener = connect(bruno, "/topic/maps/" + mapId);
+        open(ana);
+        listener.await(m -> m.contains("\"presence\""));
+
+        final var account = userService.getUserBy(bruno.getEmail());
+        account.setSuspended(true);
+        userService.updateUser(account);
+        assertTrue(listener.closed.await(5, TimeUnit.SECONDS));
+    }
+
+    @Test
+    void listenersOfAMapWithNobodyInTheRoomAreCheckedAgainFromTimeToTime() throws Exception {
+        share(bruno, "editor");
+        final Browser listener = connect(bruno, "/topic/maps/" + mapId);
+        awaitListening(userService.getUserBy(bruno.getEmail()).getId());
+        // By something that tells nobody.
+        jdbc.update("delete from collaboration where mindmap_id = ? and role_id <> 0", mapNumber);
+        mapRoomService.updateAllPermissions();
+        assertTrue(listener.closed.await(5, TimeUnit.SECONDS));
     }
 
     @Test
@@ -922,6 +975,15 @@ class MapRoomIntegrationTest {
         assertTrue(browser.connected.await(5, TimeUnit.SECONDS), "Not connected");
         browser.subscribe(destination);
         return browser;
+    }
+
+    /** Until the subscription of the account to the map has been accepted. */
+    private void awaitListening(int accountId) throws InterruptedException {
+        final long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
+        while (!connections.accountsListening(mapNumber).contains(accountId)) {
+            assertTrue(System.nanoTime() < deadline, "The subscription was not accepted");
+            Thread.sleep(20);
+        }
     }
 
     private void assertRefused(@Nullable String authorization) throws Exception {

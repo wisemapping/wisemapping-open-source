@@ -45,8 +45,8 @@ public class MapAccessPermissionEvaluation implements PermissionEvaluator {
             return false;
         }
 
-        // For WRITE operations, authentication is required
-        if (perm == MapAccessPermission.WRITE && (auth == null || !auth.isAuthenticated())) {
+        // For WRITE and SHARED operations, authentication is required
+        if (perm != MapAccessPermission.READ && (auth == null || !auth.isAuthenticated())) {
             logger.debug("Write operations require authentication.");
             return false;
         }
@@ -95,6 +95,8 @@ public class MapAccessPermissionEvaluation implements PermissionEvaluator {
         final Account user = Utils.getUser();
         if (MapAccessPermission.READ == permission) {
             result = readAdvice.isAllowed(user, mapId);
+        } else if (MapAccessPermission.SHARED == permission) {
+            result = readAdvice.getMindmapService().isSharedWith(user, mapId);
         } else {
             result = updateAdvice.isAllowed(user, mapId);
         }
@@ -106,6 +108,8 @@ public class MapAccessPermissionEvaluation implements PermissionEvaluator {
         final Account user = Utils.getUser();
         if (MapAccessPermission.READ == permission) {
             result = readAdvice.isAllowed(user, map);
+        } else if (MapAccessPermission.SHARED == permission) {
+            result = readAdvice.getMindmapService().isSharedWith(user, map);
         } else {
             result = updateAdvice.isAllowed(user, map);
         }

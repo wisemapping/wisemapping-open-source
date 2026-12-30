@@ -19,6 +19,7 @@
 package com.wisemapping.collaboration;
 
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.messaging.simp.stomp.StompCommand;
@@ -34,7 +35,10 @@ import org.springframework.web.socket.handler.WebSocketHandlerDecorator;
 import org.springframework.web.socket.handler.WebSocketSessionDecorator;
 
 import java.io.IOException;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.locks.ReentrantLock;
@@ -42,6 +46,10 @@ import java.util.concurrent.locks.ReentrantLock;
 /**
  * Ends the connections of browsers. For a browser an ERROR frame is final, and it does not come back; after any
  * other end it connects again.
+ *
+ * <p>Also knows which maps each connection listens to: a subscription to a map's topics gets what they send
+ * whether its browser joined the room or not, so whoever loses the access to a map must lose these connections
+ * too, not only the tabs in its room.
  */
 @Component
 class StompConnections {
@@ -50,6 +58,8 @@ class StompConnections {
     private static final long REASON_WAIT_MS = 2_000;
 
     private final Map<String, Connection> connections = new ConcurrentHashMap<>();
+    /** For each map, the connections subscribed to its destinations, with their accounts. */
+    private final Map<Integer, Map<String, Integer>> listeners = new HashMap<>();
     private final StompEncoder encoder = new StompEncoder();
 
     /** Knows the connections, to be able to end them. */
@@ -66,7 +76,7 @@ class StompConnections {
             @Override
             public void afterConnectionClosed(@NotNull WebSocketSession session, @NotNull CloseStatus status)
                     throws Exception {
-                connections.remove(session.getId());
+                forget(session.getId());
                 super.afterConnectionClosed(session, status);
             }
         };
@@ -81,7 +91,7 @@ class StompConnections {
     void close(@NotNull String sessionId, @NotNull String reason) {
         final StompHeaderAccessor headers = StompHeaderAccessor.create(StompCommand.ERROR);
         headers.setMessage(reason);
-        final Connection connection = connections.remove(sessionId);
+        final Connection connection = forget(sessionId);
         if (connection != null) {
             connection.end(new TextMessage(encoder.encode(headers.getMessageHeaders(), new byte[0])));
         }
@@ -92,10 +102,66 @@ class StompConnections {
      * browser would wait for its answer for ever, and this way it tries again.
      */
     void drop(@NotNull String sessionId) {
-        final Connection connection = connections.remove(sessionId);
+        final Connection connection = forget(sessionId);
         if (connection != null) {
             connection.end(CloseStatus.SERVER_ERROR);
         }
+    }
+
+    /**
+     * A subscription to a destination of the map was accepted. It counts until the connection ends: after an
+     * UNSUBSCRIBE the connection is still taken for a listener, and closing it only makes the browser connect
+     * again.
+     */
+    synchronized void listens(@NotNull String sessionId, int accountId, int mapId) {
+        // Not for one that has already ended: nothing would forget it.
+        if (connections.containsKey(sessionId)) {
+            listeners.computeIfAbsent(mapId, id -> new HashMap<>()).put(sessionId, accountId);
+        }
+    }
+
+    /** The accounts with a connection that listens to the map. */
+    @NotNull
+    synchronized Set<Integer> accountsListening(int mapId) {
+        return new HashSet<>(listeners.getOrDefault(mapId, Map.of()).values());
+    }
+
+    /** The maps that a connection listens to. */
+    @NotNull
+    synchronized Set<Integer> mapIds() {
+        return new HashSet<>(listeners.keySet());
+    }
+
+    /** The maps that a connection of the account listens to. */
+    @NotNull
+    synchronized Set<Integer> mapsListenedBy(int accountId) {
+        final Set<Integer> result = new HashSet<>();
+        listeners.forEach((mapId, sessions) -> {
+            if (sessions.containsValue(accountId)) {
+                result.add(mapId);
+            }
+        });
+        return result;
+    }
+
+    /** Closes, with the reason, every connection of the account that listens to the map. */
+    void closeListeners(int mapId, int accountId, @NotNull String reason) {
+        final Set<String> sessionIds = new HashSet<>();
+        synchronized (this) {
+            listeners.getOrDefault(mapId, Map.of()).forEach((sessionId, account) -> {
+                if (account == accountId) {
+                    sessionIds.add(sessionId);
+                }
+            });
+        }
+        // Outside the lock: it waits for what is being sent.
+        sessionIds.forEach(sessionId -> close(sessionId, reason));
+    }
+
+    @Nullable
+    private synchronized Connection forget(@NotNull String sessionId) {
+        listeners.values().removeIf(sessions -> sessions.remove(sessionId) != null && sessions.isEmpty());
+        return connections.remove(sessionId);
     }
 
     /** Sends one message at a time, also those of this class. */

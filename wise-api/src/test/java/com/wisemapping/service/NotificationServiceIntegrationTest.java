@@ -72,6 +72,31 @@ class NotificationServiceIntegrationTest {
     }
 
     @Test
+    void whatTheUserWroteCanNotAddMarkupToTheInvitation() {
+        LocaleContextHolder.setLocale(Locale.ENGLISH);
+        final Mindmap mindmap = createMindmap(123, "</a><a href=\"https://evil.example\">Session expired, sign in</a>");
+        final Account user = createAccount("<b>John</b>", "Doe", "john@example.com");
+
+        notificationService.newCollaboration(createCollaboration("collaborator@example.com"), mindmap, user,
+                "<a href=\"https://evil.example\">Verify</a>");
+
+        @SuppressWarnings("unchecked")
+        final ArgumentCaptor<Map<String, Object>> modelCaptor =
+                (ArgumentCaptor<Map<String, Object>>) (Object) ArgumentCaptor.forClass(Map.class);
+        verify(mailerService).sendEmail(anyString(), eq("collaborator@example.com"), anyString(),
+                modelCaptor.capture(), eq("newCollaboration.vm"));
+        final Map<String, Object> model = modelCaptor.getValue();
+        for (final String key : new String[]{"emailTitle", "emailClickToOpen", "message", "ownerName"}) {
+            final String value = (String) model.get(key);
+            assertFalse(value.contains("evil.example\">") || value.contains("<b>"), key + ": " + value);
+        }
+        // Shown as text, and the link of the message bundle is still a link.
+        assertTrue(((String) model.get("emailTitle")).contains("&lt;/a&gt;&lt;a href=&quot;https://evil.example&quot;&gt;"));
+        assertTrue(((String) model.get("emailTitle")).contains("<a href=\"https://app.wisemapping.com/c/maps/"));
+        assertEquals("&lt;a href=&quot;https://evil.example&quot;&gt;Verify&lt;/a&gt;", model.get("message"));
+    }
+
+    @Test
     void testNewCollaboration_EnglishParameterSubstitution() {
         // Set English locale
         LocaleContextHolder.setLocale(Locale.ENGLISH);

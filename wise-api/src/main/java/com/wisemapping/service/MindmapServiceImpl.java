@@ -104,26 +104,35 @@ public class MindmapServiceImpl
 
     @Override
     public boolean hasPermissions(@Nullable Account user, @Nullable Mindmap map, @NotNull CollaborationRole role) {
+        // In case, users should have access to public maps.
+        return map != null && (isSharedWith(user, map, role) || (map.isPublic() && role == CollaborationRole.VIEWER));
+    }
+
+    @Override
+    public boolean isSharedWith(@Nullable Account user, @Nullable Mindmap map) {
+        return map != null && isSharedWith(user, map, CollaborationRole.VIEWER);
+    }
+
+    @Override
+    public boolean isSharedWith(@Nullable Account user, int mapId) {
+        return isSharedWith(user, mindmapManager.getMindmapById(mapId));
+    }
+
+    /** Whether the user has the role on the map as the administrator, its creator or a collaborator: not as a visitor. */
+    private boolean isSharedWith(@Nullable Account user, @NotNull Mindmap map, @NotNull CollaborationRole role) {
         boolean result = false;
-        if (map != null) {
-            // Admin always has access
-            if (isAdmin(user)) {
+        // Admin always has access
+        if (isAdmin(user)) {
+            result = true;
+        } else if (user != null) {
+            // Check if user is the creator/owner
+            if (map.isCreator(user)) {
                 result = true;
-            } else if (user != null) {
-                // Check if user is the creator/owner
-                if (map.isCreator(user)) {
-                    result = true;
-                } else {
-                    // Check collaboration permissions first
-                    final Optional<Collaboration> collaboration = map.findCollaboration(user);
-                    if (collaboration.isPresent()) {
-                        result = collaboration.get().hasPermissions(role);
-                    }
+            } else {
+                final Optional<Collaboration> collaboration = map.findCollaboration(user);
+                if (collaboration.isPresent()) {
+                    result = collaboration.get().hasPermissions(role);
                 }
-            }
-            // In case, users should have access to public maps.
-            if (!result) {
-                result = map.isPublic() && role == CollaborationRole.VIEWER;
             }
         }
         return result;
@@ -333,7 +342,8 @@ public class MindmapServiceImpl
     }
 
     @Override
-    @PreAuthorize("hasAnyRole('USER', 'ADMIN') && hasPermission(#mapId, 'READ')")
+    // Not READ: the history of a public map has what it was before being published.
+    @PreAuthorize("hasAnyRole('USER', 'ADMIN') && hasPermission(#mapId, 'SHARED')")
     public List<MindMapHistory> findMindmapHistory(int mapId) {
         return mindmapManager.getHistoryFrom(mapId);
     }
@@ -351,7 +361,7 @@ public class MindmapServiceImpl
     }
 
     @Override
-    @PreAuthorize("hasAnyRole('USER', 'ADMIN') && hasPermission(#mapId, 'READ')")
+    @PreAuthorize("hasAnyRole('USER', 'ADMIN') && hasPermission(#mapId, 'SHARED')")
     public MindMapHistory findMindmapHistory(int mapId, int hid) throws WiseMappingException {
         final List<MindMapHistory> mindmapHistory = this.findMindmapHistory(mapId);
         MindMapHistory result = null;

@@ -101,9 +101,15 @@ public class RestMindmap {
         mindmap.setHash(id);
     }
 
+    /** The email of the creator, only for those the map is shared with: that it is public does not make it public. */
+    @Nullable
     public String getCreator() {
         final Account creator = mindmap.getCreator();
-        return creator != null ? creator.getEmail() : null;
+        return creator != null && isSharedWithCollaborator() ? creator.getEmail() : null;
+    }
+
+    private boolean isSharedWithCollaborator() {
+        return mindmap.hasPermissions(collaborator, CollaborationRole.VIEWER);
     }
 
     public void setCreator(String creatorUser) {
@@ -161,9 +167,9 @@ public class RestMindmap {
         }
     }
 
+    @Nullable
     public String getOwner() {
-        final Account owner = mindmap.getCreator();
-        return owner != null ? owner.getEmail() : null;
+        return getCreator();
     }
 
     public void setOwner(String owner) {

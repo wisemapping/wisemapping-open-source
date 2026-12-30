@@ -71,7 +71,7 @@ that crashes before its next save.
 | Rule | Detail |
 | :--- | :--- |
 | Permissions do not change | A person with the viewer role never edits. The API reads the role from the database, when it changes and every minute |
-| Somebody loses the access, or their account | They leave the map at once, and their browser does not come back |
+| Somebody loses the access, or their account | They leave the map at once, and their browser does not come back. Every connection of theirs subscribed to the map's topics is closed, also one that never joined the room or left it: a subscription gets what the topics send whether it joined or not |
 | Somebody is writing in a topic | Nobody else changes that topic. Deleting or moving it, or a branch that has it, is refused with the name of the person |
 | Somebody is dragging a topic | Nobody else moves or deletes it, nor deletes the topic it goes to |
 | Two people start at the same time | The first to reach the API goes on. The editor of the other closes with a notice |

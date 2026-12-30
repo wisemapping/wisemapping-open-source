@@ -214,6 +214,13 @@ resilience4j:
         limitForPeriod: 20
         limitRefreshPeriod: 1s
         timeoutDuration: 0
+      # Invitation emails, for each account: one per new collaborator and per change of role, sent from our
+      # address to any address. A request that would go over the limit is refused whole (429), so one that
+      # invites more people than limitForPeriod at once never passes.
+      collaborationInviteLimiter:
+        limitForPeriod: 100
+        limitRefreshPeriod: 1h
+        timeoutDuration: 0
       passwordResetLimiter:
         limitForPeriod: 50      # max 50 password reset requests per window
         limitRefreshPeriod: 1m  # 1-minute sliding window

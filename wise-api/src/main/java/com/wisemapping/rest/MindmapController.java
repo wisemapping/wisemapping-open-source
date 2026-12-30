@@ -89,6 +89,9 @@ public class MindmapController {
     private SaveLimiter saveLimiter;
 
     @Autowired
+    private InvitationLimiter invitationLimiter;
+
+    @Autowired
     private SpamDetectionService spamDetectionService;
 
     @Autowired
@@ -548,6 +551,7 @@ public class MindmapController {
 
         // Do not allow more than 10 inactive collabs total across all maps
         verifyActiveCollabs(restCollabs, user);
+        invitationLimiter.check(user.getId(), countInvitations(mindMap, restCollabs));
 
         // Compare one by one if some of the elements has been changed ....
         final Set<Collaboration> collabsToRemove = new HashSet<>(mindMap.getCollaborations());
@@ -616,6 +620,7 @@ public class MindmapController {
         if (!invalidEmails.isEmpty()) {
             throw new InvalidEmailException(String.join(", ", invalidEmails));
         }
+        invitationLimiter.check(user.getId(), countInvitations(mindMap, restCollabs));
 
         // Has any role changed ?
         final Map<String, Collaboration> collabByEmail = mindMap
@@ -656,6 +661,23 @@ public class MindmapController {
                  metricsService.trackMindmapShared(mindMap, newRole.name(), user);
             }
         }
+    }
+
+    /**
+     * How many invitation emails a request sends: one to each new collaborator, and one to each whose role changes
+     * (see {@link MindmapService#addCollaboration}). The owner role is never given, so it sends none.
+     */
+    private static int countInvitations(@NotNull Mindmap mindMap, @NotNull RestCollaborationList restCollabs) {
+        return (int) restCollabs.getCollaborations().stream()
+                .filter(collab -> collab.getRole() != null
+                        && !CollaborationRole.OWNER.name().equalsIgnoreCase(collab.getRole()))
+                .filter(collab -> {
+                    final Collaboration current = mindMap.findCollaboration(collab.getEmail());
+                    return current == null || !current.getRole().name().equalsIgnoreCase(collab.getRole());
+                })
+                .map(RestCollaboration::getEmail)
+                .distinct()
+                .count();
     }
 
     @PreAuthorize("isAuthenticated() and hasRole('ROLE_USER')")

@@ -92,7 +92,10 @@ public class RestMindmapMetadata {
 
         // Extended fields
         this.description = mindmap.getDescription();
-        this.createdBy = mindmap.getCreator() != null ? mindmap.getCreator().getEmail() : null;
+        // Only for those the map is shared with: that it is public does not make the email of its creator public.
+        // The others have creatorFullName.
+        this.createdBy = mindmap.getCreator() != null && !"none".equals(role)
+                ? mindmap.getCreator().getEmail() : null;
         Calendar creationTime = mindmap.getCreationTime();
         this.creationTime = creationTime != null ? TimeUtils.toISO8601(creationTime.getTime()) : null;
 
