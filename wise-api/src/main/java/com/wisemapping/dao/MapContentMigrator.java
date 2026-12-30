@@ -39,6 +39,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionCallback;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import java.time.Instant;
@@ -53,7 +54,7 @@ import java.util.List;
  *     <li>reads the bytes of the row, in a short transaction;</li>
  *     <li>uploads them as a new object, outside any transaction, in the turn the shared limit gives;</li>
  *     <li>locks the row, and points it to the object only if it is still in the column with the same bytes. If
- *     somebody saved meanwhile, or the row is gone, the object goes to the garbage.</li>
+ *     somebody saved meanwhile, the row is gone, or this transaction fails, the object goes to the garbage.</li>
  * </ol>
  *
  * <p>The column keeps its bytes, so that the map still opens if the bucket is turned off, or the API goes back to a
@@ -151,7 +152,7 @@ public class MapContentMigrator {
         try {
             final String key = upload(new ContentOrigin((Integer) read[1], (String) read[2], ContentKind.CURRENT,
                     (Integer) read[3], (Integer) read[4], (Instant) read[5], source, version), column);
-            final boolean taken = Boolean.TRUE.equals(transaction.execute(status -> {
+            final boolean taken = attach(key, status -> {
                 final InactiveMindmap inactive = entityManager.find(InactiveMindmap.class, inactiveId,
                         LockModeType.PESSIMISTIC_WRITE);
                 if (inactive == null || inactive.getStorageKey() != null
@@ -167,7 +168,7 @@ public class MapContentMigrator {
                         .setParameter("id", inactiveId)
                         .executeUpdate();
                 return true;
-            }));
+            });
             return new Moved(taken ? 1 : 0, 0);
         } catch (RuntimeException e) {
             logger.warn("The content of archived map {} could not be moved to the bucket ({}): it stays in the "
@@ -213,7 +214,7 @@ public class MapContentMigrator {
         final String version = ContentVersion.ofZipped(column);
         final String key = upload(new ContentOrigin(map.id(), map.hash(), ContentKind.CURRENT, map.creatorId(),
                 map.editorId(), map.savedAt(), source, version), column);
-        final boolean taken = Boolean.TRUE.equals(transaction.execute(status -> {
+        final boolean taken = attach(key, status -> {
             final MindmapXml xml = entityManager.find(MindmapXml.class, map.id(), LockModeType.PESSIMISTIC_WRITE);
             if (xml == null || xml.getStorageKey() != null || !version.equals(ContentVersion.ofZipped(xml.getColumn()))) {
                 garbage.discard(List.of(key));
@@ -227,7 +228,7 @@ public class MapContentMigrator {
                     .setParameter("id", map.id())
                     .executeUpdate();
             return true;
-        }));
+        });
         return new Moved(taken ? 1 : 0, 0);
     }
 
@@ -249,7 +250,7 @@ public class MapContentMigrator {
         final String version = ContentVersion.ofZipped(column);
         final String key = upload(new ContentOrigin(map.id(), map.hash(), ContentKind.HISTORY, map.creatorId(),
                 (Integer) read[1], (Instant) read[2], source, version), column);
-        final boolean taken = Boolean.TRUE.equals(transaction.execute(status -> {
+        final boolean taken = attach(key, status -> {
             final MindMapHistory history = entityManager.find(MindMapHistory.class, historyId,
                     LockModeType.PESSIMISTIC_WRITE);
             if (history == null || history.getStorageKey() != null
@@ -264,8 +265,27 @@ public class MapContentMigrator {
                     .setParameter("id", historyId)
                     .executeUpdate();
             return true;
-        }));
+        });
         return new Moved(taken ? 1 : 0, 0);
+    }
+
+    /**
+     * Points a row to the object just uploaded, in a transaction of its own. If that transaction fails (the row stays
+     * locked by a save past the wait, a deadlock, the database goes away), nothing points to the object, so it goes
+     * to the garbage; the sweep deletes it only if no row points to it, so a commit whose answer was lost keeps it.
+     */
+    boolean attach(@NotNull String key, @NotNull TransactionCallback<Boolean> pointTo) {
+        try {
+            return Boolean.TRUE.equals(transaction.execute(pointTo));
+        } catch (RuntimeException e) {
+            try {
+                transaction.executeWithoutResult(status -> garbage.discard(List.of(key)));
+            } catch (RuntimeException discardFailed) {
+                logger.warn("An object moved to the bucket could not be discarded ({}): the reconcile finds it",
+                        discardFailed.getClass().getSimpleName());
+            }
+            throw e;
+        }
     }
 
     /** Outside any transaction, so no connection waits on the bucket. */
