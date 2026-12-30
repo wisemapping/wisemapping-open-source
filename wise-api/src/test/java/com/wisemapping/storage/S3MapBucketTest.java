@@ -68,8 +68,8 @@ class S3MapBucketTest extends MapBucketContract {
         settings.setAllowInsecureEndpoint(true);
         settings.setPathStyle(true);
         settings.setBucket(BUCKET);
-        settings.setAccessKey("test");
-        settings.setSecretKey("test");
+        settings.setAccessKey("wm-test-access-key-9f3c71");
+        settings.setSecretKey("wm-test-secret-key-4b8e02");
         return settings;
     }
 

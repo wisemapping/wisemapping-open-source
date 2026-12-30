@@ -150,11 +150,51 @@ tables. That is an operations step, outside the API.
   replaced content, a deleted map or version, a deleted account. It waits 15 minutes after a row
   stops pointing to an object, and never deletes one that a row points to again.
 - **`map-content-reconcile`** (the first of each month) lists the bucket and reports the objects
-  that no row points to, which a crash between an upload and its commit can leave. It deletes
-  nothing unless `app.batch.map-content-reconcile.delete` is `true`, and even then not if more than
-  1% of the objects look unreferenced, as after restoring the database from an older backup.
+  that no row points to, which a crash between an upload and its commit can leave. (When a move
+  can not point its row to the object it uploaded, because the row stayed locked or the database
+  failed, the object goes to the sweep instead.) It deletes nothing unless
+  `app.batch.map-content-reconcile.delete` is `true`, and even then not if more than 1% of the
+  objects look unreferenced, as after restoring the database from an older backup.
 
 Neither runs on its schedule without a bucket.
+
+## Rolling it out
+
+1. **Deploy with it off.** Flyway runs `V5__map_content_storage.sql` at startup. Adding the columns
+   changes only the catalog; the four indexes read their tables, and each blocks the writes to its
+   table while it is built. On PostgreSQL 15 with 1M maps and 10M versions, the whole script took
+   1.4 seconds (1.2 of them for `mindmap_history`). On a much larger or slower database, create the
+   indexes beforehand with `CREATE INDEX CONCURRENTLY` (PostgreSQL) and the names in the script,
+   which then finds them made. The release reads and writes the version of each content (`content_version`) from
+   then on, also with the bucket off.
+2. **Turn it on**: set the `S3_*` variables and `app.storage.map-content.type: s3`
+   (`APP_STORAGE_MAP_CONTENT_TYPE=s3`), and restart. The log says `New map contents are kept in
+   the bucket`, and an error if the bucket does not answer. New contents go to the bucket, and the
+   maps people open follow.
+3. **Move the rest** when it suits: `map-content-migration`, then, once you would not go back,
+   `map-content-release-database` (see [Moving the rest](#moving-the-rest)).
+
+Turning it off again (`type: database`, with the `S3_*` variables kept) keeps every map readable:
+new saves go back to the column. Removing the `S3_*` variables while some rows point to the bucket
+stops the API at startup, with a message that says so, instead of serving those maps empty.
+
+### What it costs in time
+
+Measured through the repository, each operation in a transaction of its own, against PostgreSQL 15
+on the same machine, with maps of 220 topics (2.8 KB zipped). The S3 server was S3Mock on the same
+machine, so the network to the bucket is missing: with Spaces in the same region, add one request
+(some 20 to 60 ms, more at the p99) to a save and to an open that the cache does not have.
+
+| p50 / p99 (ms)    | database   | bucket (S3Mock) |
+| ----------------- | ---------- | --------------- |
+| save              | 3.4 / 6.6  | 10.3 / 15.0     |
+| open, not cached  | 1.5 / 2.0  | 4.9 / 10.6      |
+| open, cached      | 1.4 / 2.1  | 2.3 / 3.5       |
+
+The editor saves in the background, so nobody waits on a save. The upload happens before the
+transaction, so no database connection waits on the bucket. To measure again, on any database or
+bucket: `WM_BENCH=1 mvn test -Dtest=MapContentLatencyBench -DskipBucketTests`, with the settings in
+the environment; it appends to `target/map-content-bench.txt`.
 
 ## Moving between providers
 

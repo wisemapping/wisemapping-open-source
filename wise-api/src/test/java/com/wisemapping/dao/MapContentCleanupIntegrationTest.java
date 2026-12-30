@@ -87,9 +87,9 @@ class MapContentCleanupIntegrationTest {
         final JobResult result = cleanup.sweep();
 
         assertTrue(bucket.get(old).isEmpty(), "Deleted from the bucket");
-        assertTrue(garbage.findDue(inAnHour(), 1000).stream().noneMatch(old::equals), "And forgotten");
+        assertTrue(!isDiscarded(old), "And forgotten");
         assertTrue(bucket.get(recent).isPresent(), "A request may still be reading it");
-        assertTrue(garbage.findDue(inAnHour(), 1000).contains(recent));
+        assertTrue(isDiscarded(recent));
         assertTrue(result.changed() >= 1);
     }
 
@@ -102,7 +102,7 @@ class MapContentCleanupIntegrationTest {
         cleanup.sweep();
 
         assertTrue(bucket.get(key).isPresent());
-        assertTrue(garbage.findDue(inAnHour(), 1000).stream().noneMatch(key::equals), "Forgotten, not deleted");
+        assertTrue(!isDiscarded(key), "Forgotten, not deleted");
     }
 
     @Test
@@ -114,7 +114,7 @@ class MapContentCleanupIntegrationTest {
 
         assertEquals(0, result.changed());
         assertTrue(bucket.get(orphan).isPresent());
-        assertFalse(garbage.findDue(inAnHour(), 100_000).contains(orphan));
+        assertFalse(isDiscarded(orphan));
     }
 
     @Test
@@ -127,10 +127,9 @@ class MapContentCleanupIntegrationTest {
 
         reconcileThatDeletes(1.0).reconcile();
 
-        final List<String> due = garbage.findDue(inAnHour(), 100_000);
-        assertTrue(due.contains(orphan));
-        assertFalse(due.contains(fresh), "Maybe of a save not committed yet");
-        assertFalse(due.contains(used));
+        assertTrue(isDiscarded(orphan));
+        assertFalse(isDiscarded(fresh), "Maybe of a save not committed yet");
+        assertFalse(isDiscarded(used));
         assertTrue(bucket.get(orphan).isPresent(), "The sweep deletes it, once it checks again");
     }
 
@@ -142,10 +141,11 @@ class MapContentCleanupIntegrationTest {
         bucket.setLastModified(orphan, Instant.now().minus(Duration.ofDays(2)));
         bucket.setLastModified(other, Instant.now().minus(Duration.ofDays(2)));
 
-        final JobResult result = reconcileThatDeletes(0.01).reconcile();
+        // None may look unreferenced: the bucket of the tests also holds the objects of the other tests.
+        final JobResult result = reconcileThatDeletes(0).reconcile();
 
         assertEquals(0, result.changed());
-        assertFalse(garbage.findDue(inAnHour(), 100_000).contains(orphan));
+        assertFalse(isDiscarded(orphan));
     }
 
     @NotNull
@@ -195,10 +195,10 @@ class MapContentCleanupIntegrationTest {
         return map;
     }
 
-    @NotNull
-    private static Calendar inAnHour() {
-        final Calendar result = Calendar.getInstance();
-        result.add(Calendar.HOUR, 1);
-        return result;
+
+    /** Whether the key waits in the garbage for the sweep. */
+    private boolean isDiscarded(@NotNull String key) {
+        entityManager.flush();
+        return entityManager.find(com.wisemapping.model.MapContentGarbage.class, key) != null;
     }
 }

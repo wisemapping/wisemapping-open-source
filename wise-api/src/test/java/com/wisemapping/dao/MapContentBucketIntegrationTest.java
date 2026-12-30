@@ -112,8 +112,8 @@ class MapContentBucketIntegrationTest {
         final String after = map.getMindmapXml().getStorageKey();
         assertNotEquals(before, after, "An object is never overwritten");
         assertTrue(map.getXmlStr().contains("after"));
-        assertTrue(garbage.findDue(inAnHour(), 100).contains(before));
-        assertFalse(garbage.findDue(inAnHour(), 100).contains(after));
+        assertTrue(isDiscarded(before));
+        assertFalse(isDiscarded(after));
         assertTrue(bucket.get(before).isPresent(), "It is only deleted by the sweep");
     }
 
@@ -196,7 +196,7 @@ class MapContentBucketIntegrationTest {
 
         mindmapManager.removeMindmap(map);
 
-        assertTrue(garbage.findDue(inAnHour(), 100).containsAll(keys));
+        assertTrue(keys.stream().allMatch(this::isDiscarded));
         assertTrue(garbage.findReferenced(keys).isEmpty(), "No row points to them any more");
     }
 
@@ -293,10 +293,10 @@ class MapContentBucketIntegrationTest {
         }
     }
 
-    @NotNull
-    private static Calendar inAnHour() {
-        final Calendar result = Calendar.getInstance();
-        result.add(Calendar.HOUR, 1);
-        return result;
+
+    /** Whether the key waits in the garbage for the sweep. */
+    private boolean isDiscarded(@NotNull String key) {
+        entityManager.flush();
+        return entityManager.find(com.wisemapping.model.MapContentGarbage.class, key) != null;
     }
 }
