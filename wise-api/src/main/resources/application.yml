@@ -84,8 +84,10 @@ spring:
           use_query_cache: true
           region:
             factory_class: org.hibernate.cache.jcache.JCacheRegionFactory
-        # Configure JCache provider (EHCache)
-        jakarta:
+        # Configure JCache provider (EHCache). Hibernate reads hibernate.javax.cache.*, even on
+        # Jakarta: under hibernate.jakarta.cache.* it ignored ehcache.xml and used Ehcache's
+        # default cache manager, so none of the limits and expiries of ehcache.xml applied.
+        javax:
           cache:
             provider: org.ehcache.jsr107.EhcacheCachingProvider
             uri: classpath:ehcache.xml
@@ -187,7 +189,9 @@ logging:
                   InitializeUserDetailsBeanManagerConfigurer: ERROR
         web:
           servlet:
-            DispatcherServlet: DEBUG
+            # INFO, not DEBUG: DEBUG logs two lines for every request (about 175 a minute in
+            # production). Set it to DEBUG in the deployment's config to trace requests.
+            DispatcherServlet: INFO
 
       apache:
         tomcat: INFO

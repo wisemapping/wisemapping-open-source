@@ -1,100 +1,65 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <config xmlns="http://www.ehcache.org/v3"
         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
-        xmlns:jsr107="http://www.ehcache.org/v3/jsr107"
-        xsi:schemaLocation="
-            http://www.ehcache.org/v3 http://www.ehcache.org/schema/ehcache-core.xsd
-            http://www.ehcache.org/v3/jsr107 http://www.ehcache.org/schema/ehcache-107-ext.xsd">
+        xsi:schemaLocation="http://www.ehcache.org/v3 http://www.ehcache.org/schema/ehcache-core.xsd">
 
-    <!-- 
-        NOTE: Mindmap-related entities (MindmapSpamInfo, MindmapLabel) are NOT cached
-        to prevent inconsistencies. Mindmap data changes frequently and must always
-        reflect the latest state in the database.
-        
-        IMPORTANT CACHE CONSISTENCY CONSIDERATION:
-        - Mindmap entity uses EAGER fetch for Account creator (@ManyToOne fetch = EAGER)
-        - Account cache TTL reduced to 60s idle, 300s total (from 600s/3600s) - IMPLEMENTED
-        - Explicit cache eviction added on Account suspension/activation updates - IMPLEMENTED
-        - This minimizes stale Account data when loading Mindmap
-        - Critical fields protected: suspended status, activation status
-        - Long-term evaluation: Monitor if Account caching is still beneficial given consistency requirements
+    <!--
+        The second-level cache of Hibernate (hibernate.javax.cache.uri in application.yml).
+
+        Mindmap-related entities (Mindmap, MindmapSpamInfo, MindmapLabel) are NOT cached, to
+        prevent inconsistencies: map data changes often and must always reflect the database.
+
+        Each region is declared here, so it exists when Hibernate opens it (otherwise
+        Hibernate creates it with the provider's defaults and logs HHH90001006). Ehcache 3
+        takes one expiry per cache: either tti or ttl, not both.
     -->
 
-    <service>
-        <jsr107:defaults>
-            <jsr107:cache name="com.wisemapping.model.Collaborator" template="collaborator-template"/>
-            <jsr107:cache name="com.wisemapping.model.Account" template="account-template"/>
-            <jsr107:cache name="default-query-results-region" template="query-results-template"/>
-            <jsr107:cache name="default-update-timestamps-region" template="update-timestamps-template"/>
-        </jsr107:defaults>
-    </service>
-    
-    <!-- 
-        Entity Cache Regions - Second Level Cache for JPA Entities
-        These caches store entity instances across sessions.
+    <!--
+        Collaborator, and Account with it: Account is a JOINED subclass of Collaborator, and
+        Hibernate keeps a whole entity hierarchy in the region of its root. Since Mindmap
+        loads its creator Account eagerly, an Account must not stay stale for long: 300 s at
+        most, besides the explicit evictions on suspension and activation (UserManagerImpl,
+        MindmapManagerImpl).
     -->
-    <cache-template name="collaborator-template">
+    <cache alias="com.wisemapping.model.Collaborator">
         <key-type>java.lang.Object</key-type>
         <value-type>java.lang.Object</value-type>
         <expiry>
-            <tti unit="seconds">600</tti>
-            <ttl unit="seconds">3600</ttl>
-        </expiry>
-        <resources>
-            <heap unit="entries">2000</heap>
-        </resources>
-    </cache-template>
-
-    <!-- 
-        Account cache: Reduced TTL (60s idle, 300s total) to minimize staleness when
-        loaded by non-cached Mindmap entities.
-    -->
-    <cache-template name="account-template">
-        <key-type>java.lang.Object</key-type>
-        <value-type>java.lang.Object</value-type>
-        <expiry>
-            <tti unit="seconds">60</tti>
             <ttl unit="seconds">300</ttl>
         </expiry>
         <resources>
             <heap unit="entries">2000</heap>
         </resources>
-    </cache-template>
-    
-    <!-- 
-        default-query-results-region: Stores query results (IDs and values)
-        Limit: 2000 entries
-        TTL: 3600 seconds (1 hour) - queries can become stale, so we limit lifetime
-        TTI: 600 seconds (10 minutes) - evict unused queries after 10 minutes
+    </cache>
+
+    <!--
+        Query results (ids and values). Hibernate invalidates them through the update
+        timestamps below; the ttl only bounds how long an unused one takes memory.
     -->
-    <cache-template name="query-results-template">
+    <cache alias="default-query-results-region">
         <key-type>java.lang.Object</key-type>
         <value-type>java.lang.Object</value-type>
         <expiry>
-            <tti unit="seconds">600</tti>
-            <ttl unit="seconds">3600</ttl>
+            <ttl unit="seconds">600</ttl>
         </expiry>
         <resources>
             <heap unit="entries">2000</heap>
         </resources>
-    </cache-template>
-    
-    <!-- 
-        default-update-timestamps-region: Tracks when database tables were last updated
-        Used by Hibernate to invalidate query cache when underlying data changes.
-        Limit: 1000 entries (one per table typically)
-        TTL: 3600 seconds (1 hour) 
-        TTI: 600 seconds (10 minutes)
+    </cache>
+
+    <!--
+        When each table last changed, which tells Hibernate whether a cached query result is
+        still valid. It must not expire nor be evicted (one entry per table): a missing
+        timestamp would let a stale query result through.
     -->
-    <cache-template name="update-timestamps-template">
+    <cache alias="default-update-timestamps-region">
         <key-type>java.lang.Object</key-type>
         <value-type>java.lang.Object</value-type>
         <expiry>
-            <tti unit="seconds">600</tti>
-            <ttl unit="seconds">3600</ttl>
+            <none/>
         </expiry>
         <resources>
             <heap unit="entries">1000</heap>
         </resources>
-    </cache-template>
+    </cache>
 </config>

@@ -29,7 +29,10 @@ RUN mkdir -p /app && \
 WORKDIR /app
 USER wisemapping
 
-ENV JAVA_OPTS="-XX:InitialRAMPercentage=60 -XX:MaxRAMPercentage=60"
+# The heap takes half of the container's memory. The other half is for what lives outside
+# it: the classes (Spring, Hibernate, the AWS SDK), the threads, the code cache and the
+# New Relic agent. At 60%, a 1 GB container ran at 85-100% of its memory and restarted.
+ENV JAVA_OPTS="-XX:InitialRAMPercentage=50 -XX:MaxRAMPercentage=50"
 
 # -XX:-UseBASE64Intrinsics mitigates CVE-2026-114938 ("Java4Shell") on JDKs older
 # than 27.0.1.1. Kept outside JAVA_OPTS so overriding JAVA_OPTS cannot drop it.
