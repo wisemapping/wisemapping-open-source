@@ -101,6 +101,26 @@ class BatchJobRunnerTest {
     }
 
     @Test
+    void aLongJobRecordsWhatItDidWhileItRuns() {
+        final List<String> whileRunning = new ArrayList<>();
+        when(mapContentMigration.migrate(any())).thenAnswer(call -> {
+            final JobProgress progress = call.getArgument(0);
+            progress.report(500, 40);
+            whileRunning.add(last.getStatus() + " " + last.getItemsProcessed() + "/" + last.getItemsChanged());
+            progress.report(1000, 90);
+            whileRunning.add(last.getStatus() + " " + last.getItemsProcessed() + "/" + last.getItemsChanged());
+            return new JobResult(1200, 100);
+        });
+
+        runner.run(BatchJob.MAP_CONTENT_MIGRATION, Trigger.MANUAL);
+
+        assertEquals(List.of("RUNNING 500/40", "RUNNING 1000/90"), whileRunning);
+        assertEquals(List.of(Status.RUNNING, Status.RUNNING, Status.RUNNING, Status.SUCCEEDED), recorded);
+        assertEquals(1200, last.getItemsProcessed());
+        assertEquals(100, last.getItemsChanged());
+    }
+
+    @Test
     void recordsAFailureAndLetsTheJobRunAgain() {
         when(historyPurge.purgeHistory()).thenThrow(new IllegalStateException("Database gone")).thenReturn(3);
 

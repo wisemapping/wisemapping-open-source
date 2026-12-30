@@ -174,7 +174,10 @@ public class BatchJobRunner {
 
         final long start = System.nanoTime();
         try {
-            final JobResult result = work(job);
+            final JobResult result = work(job, (processed, changed) -> {
+                run.progress(processed, changed);
+                record(run);
+            });
             run.succeed(elapsedMs(start), result.processed(), result.changed());
             logger.info("Job {} finished in {} ms: {} processed, {} changed", job.getId(), run.getDurationMs(),
                     result.processed(), result.changed());
@@ -191,7 +194,7 @@ public class BatchJobRunner {
     }
 
     @NotNull
-    private JobResult work(@NotNull BatchJob job) {
+    private JobResult work(@NotNull BatchJob job, @NotNull JobProgress progress) {
         return switch (job) {
             case SPAM_DETECTION -> spamDetection.processPublicMapsSpamDetection();
             case SPAM_USER_SUSPENSION -> spamUserSuspension.processSpamUserSuspension();
@@ -200,8 +203,8 @@ public class BatchJobRunner {
             case HISTORY_CLEANUP -> new JobResult(null, historyPurge.purgeHistory());
             case MAP_CONTENT_SWEEP -> mapContentCleanup.sweep();
             case MAP_CONTENT_RECONCILE -> mapContentCleanup.reconcile();
-            case MAP_CONTENT_MIGRATION -> mapContentMigration.migrate();
-            case MAP_CONTENT_RELEASE_DATABASE -> mapContentMigration.release();
+            case MAP_CONTENT_MIGRATION -> mapContentMigration.migrate(progress);
+            case MAP_CONTENT_RELEASE_DATABASE -> mapContentMigration.release(progress);
         };
     }
 
