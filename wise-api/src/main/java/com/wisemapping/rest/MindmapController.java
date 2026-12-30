@@ -21,6 +21,7 @@ package com.wisemapping.rest;
 import com.wisemapping.collaboration.MapRoomService;
 import com.wisemapping.collaboration.MapRoomService.SharedDocument;
 import com.wisemapping.exceptions.*;
+import com.wisemapping.mindmap.MapPreviewDocument;
 import com.wisemapping.model.*;
 import com.wisemapping.rest.model.*;
 import com.wisemapping.security.Utils;
@@ -351,6 +352,39 @@ public class MindmapController {
     @ResponseBody
     public byte[] retrieveDocument(@PathVariable String id, @NotNull HttpServletResponse response)
             throws WiseMappingException, IOException {
+        final Mindmap mindmap = findDocumentToRead(id);
+
+        // While several people edit it, the last changes are not in the database yet.
+        final Optional<SharedDocument> shared = mapRoomService.findSharedDocument(mindmap.getId());
+        shared.ifPresent(document -> response.setHeader(SharedDocument.HEADER, document.sequence()));
+        String xmlStr = shared.isPresent() ? shared.get().xml() : getMapXmlString(mindmap);
+        response.setHeader(MapVersion.HEADER, MapVersion.of(mindmap.getUnzipXml()));
+        setDownloadOnly(response);
+        return xmlStr.getBytes(StandardCharsets.UTF_8);
+    }
+
+    /**
+     * The map with only what its preview draws (see {@link MapPreviewDocument}), to whoever may read the whole one.
+     * {@code 204 No Content} when it has no preview.
+     */
+    @PreAuthorize("permitAll()")
+    @RequestMapping(method = RequestMethod.GET, value = "/{id}/document/preview", produces = {
+            "application/xml; charset=UTF-8" })
+    @ResponseBody
+    public ResponseEntity<byte[]> retrievePreviewDocument(@PathVariable String id,
+            @NotNull HttpServletResponse response) throws WiseMappingException {
+        final Mindmap mindmap = findDocumentToRead(id);
+        final Optional<SharedDocument> shared = mapRoomService.findSharedDocument(mindmap.getId());
+        final String xml = shared.isPresent() ? shared.get().xml() : getMapXmlString(mindmap);
+        setDownloadOnly(response);
+        return MapPreviewDocument.of(xml)
+                .map(preview -> ResponseEntity.ok(preview.getBytes(StandardCharsets.UTF_8)))
+                .orElseGet(() -> ResponseEntity.noContent().build());
+    }
+
+    /** The map, if whoever asks may read its document. */
+    @NotNull
+    private Mindmap findDocumentToRead(@NotNull String id) throws WiseMappingException {
         final Account user = Utils.getUser(false);
         final Mindmap mindmap = findMindmapById(id);
 
@@ -365,14 +399,7 @@ public class MindmapController {
                     "This map is no longer available because the creator's account has been suspended.",
                     "SUSPENDED_USER_MAP_NOT_AVAILABLE");
         }
-
-        // While several people edit it, the last changes are not in the database yet.
-        final Optional<SharedDocument> shared = mapRoomService.findSharedDocument(mindmap.getId());
-        shared.ifPresent(document -> response.setHeader(SharedDocument.HEADER, document.sequence()));
-        String xmlStr = shared.isPresent() ? shared.get().xml() : getMapXmlString(mindmap);
-        response.setHeader(MapVersion.HEADER, MapVersion.of(mindmap.getUnzipXml()));
-        setDownloadOnly(response);
-        return xmlStr.getBytes(StandardCharsets.UTF_8);
+        return mindmap;
     }
 
     /**
