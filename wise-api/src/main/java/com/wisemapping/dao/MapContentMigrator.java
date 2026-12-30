@@ -20,7 +20,9 @@
 package com.wisemapping.dao;
 
 import com.wisemapping.model.Account;
+import com.wisemapping.model.ContentLocation;
 import com.wisemapping.model.ContentVersion;
+import com.wisemapping.model.InactiveMindmap;
 import com.wisemapping.model.MapHash;
 import com.wisemapping.model.MindMapHistory;
 import com.wisemapping.model.Mindmap;
@@ -122,6 +124,56 @@ public class MapContentMigrator {
             transaction.executeWithoutResult(status -> refreshLocation(mindmapId));
         }
         return result;
+    }
+
+    /** Moves the content of an archived map, which has no history of its own. */
+    @NotNull
+    public Moved moveInactive(int inactiveId, @NotNull String source) {
+        if (!store.writesToBucket()) {
+            return new Moved(0, 0);
+        }
+        final Object[] read = transaction.execute(status -> {
+            final InactiveMindmap inactive = entityManager.find(InactiveMindmap.class, inactiveId);
+            if (inactive == null || inactive.getStorageKey() != null || !MapHash.isValid(inactive.getHash())) {
+                return null;
+            }
+            final Calendar savedAt = inactive.getLastModificationTime() != null ? inactive.getLastModificationTime()
+                    : inactive.getCreationTime();
+            return new Object[]{inactive.getColumn(), inactive.getOriginalMindmapId(), inactive.getHash(),
+                    idOf(inactive.getCreator()), idOf(inactive.getLastEditor()),
+                    savedAt == null ? Instant.EPOCH : savedAt.toInstant()};
+        });
+        if (read == null || ((byte[]) read[0]).length == 0) {
+            return new Moved(0, 0);
+        }
+        final byte[] column = (byte[]) read[0];
+        final String version = ContentVersion.ofZipped(column);
+        try {
+            final String key = upload(new ContentOrigin((Integer) read[1], (String) read[2], ContentKind.CURRENT,
+                    (Integer) read[3], (Integer) read[4], (Instant) read[5], source, version), column);
+            final boolean taken = Boolean.TRUE.equals(transaction.execute(status -> {
+                final InactiveMindmap inactive = entityManager.find(InactiveMindmap.class, inactiveId,
+                        LockModeType.PESSIMISTIC_WRITE);
+                if (inactive == null || inactive.getStorageKey() != null
+                        || !version.equals(ContentVersion.ofZipped(inactive.getColumn()))) {
+                    garbage.discard(List.of(key));
+                    return false;
+                }
+                entityManager.createQuery("UPDATE com.wisemapping.model.InactiveMindmap i SET i.storageKey = :key, "
+                                + "i.contentVersion = :version, i.contentLocation = :location WHERE i.id = :id")
+                        .setParameter("key", key)
+                        .setParameter("version", version)
+                        .setParameter("location", ContentLocation.S3)
+                        .setParameter("id", inactiveId)
+                        .executeUpdate();
+                return true;
+            }));
+            return new Moved(taken ? 1 : 0, 0);
+        } catch (RuntimeException e) {
+            logger.warn("The content of archived map {} could not be moved to the bucket ({}): it stays in the "
+                    + "database", inactiveId, e.getClass().getSimpleName());
+            return new Moved(0, 1);
+        }
     }
 
     @Nullable

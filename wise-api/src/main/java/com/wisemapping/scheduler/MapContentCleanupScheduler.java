@@ -26,9 +26,10 @@ import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
 /**
- * Runs the sweep of the objects that no row needs, and the monthly reconcile of the bucket. Neither runs on its
- * schedule when there is no bucket, so a server that keeps the maps in the database records no empty runs; an
- * administrator can still start them.
+ * Runs the jobs of the bucket on their schedules: the sweep of the objects that no row needs, the monthly reconcile,
+ * and, only if a schedule is set for them, the migration and the release of the database. None runs on its schedule
+ * when there is no bucket, so a server that keeps the maps in the database records no empty runs; an administrator
+ * can still start them, and the migration and the release then refuse.
  */
 @Component
 public class MapContentCleanupScheduler {
@@ -44,17 +45,33 @@ public class MapContentCleanupScheduler {
     @Scheduled(cron = "${app.batch.map-content-sweep.cron-expression:0 */15 * * * *}")
     @Async
     public void sweep() {
-        if (store.hasBucket() && jobRunner.isEnabled(BatchJob.MAP_CONTENT_SWEEP)) {
-            jobRunner.run(BatchJob.MAP_CONTENT_SWEEP, Trigger.SCHEDULE);
-        }
+        runWithBucket(BatchJob.MAP_CONTENT_SWEEP);
     }
 
     /** On the first of each month, at 4 AM: only a report, unless {@code delete} is set. */
     @Scheduled(cron = "${app.batch.map-content-reconcile.cron-expression:0 0 4 1 * *}")
     @Async
     public void reconcile() {
-        if (store.hasBucket() && jobRunner.isEnabled(BatchJob.MAP_CONTENT_RECONCILE)) {
-            jobRunner.run(BatchJob.MAP_CONTENT_RECONCILE, Trigger.SCHEDULE);
+        runWithBucket(BatchJob.MAP_CONTENT_RECONCILE);
+    }
+
+    /** None by default ({@code -}): an administrator starts it, or sets a nightly schedule until nothing is left. */
+    @Scheduled(cron = "${app.batch.map-content-migration.cron-expression:-}")
+    @Async
+    public void migrate() {
+        runWithBucket(BatchJob.MAP_CONTENT_MIGRATION);
+    }
+
+    /** None by default ({@code -}). */
+    @Scheduled(cron = "${app.batch.map-content-release-database.cron-expression:-}")
+    @Async
+    public void releaseDatabase() {
+        runWithBucket(BatchJob.MAP_CONTENT_RELEASE_DATABASE);
+    }
+
+    private void runWithBucket(@NotNull BatchJob job) {
+        if (store.hasBucket() && jobRunner.isEnabled(job)) {
+            jobRunner.run(job, Trigger.SCHEDULE);
         }
     }
 }

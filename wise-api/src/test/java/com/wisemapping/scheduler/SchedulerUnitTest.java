@@ -66,11 +66,13 @@ class SchedulerUnitTest {
         final MapContentCleanupScheduler mapContentCleanup = new MapContentCleanupScheduler(jobRunner, store);
         mapContentCleanup.sweep();
         mapContentCleanup.reconcile();
+        mapContentCleanup.migrate();
+        mapContentCleanup.releaseDatabase();
 
         for (BatchJob job : BatchJob.values()) {
             verify(jobRunner).run(job, Trigger.SCHEDULE);
         }
-        verify(jobRunner, times(2)).isEnabled(any());
+        verify(jobRunner, times(4)).isEnabled(any());
         verifyNoMoreInteractions(jobRunner);
     }
 
@@ -79,6 +81,8 @@ class SchedulerUnitTest {
         final MapContentCleanupScheduler mapContentCleanup = new MapContentCleanupScheduler(jobRunner, store);
         mapContentCleanup.sweep();
         mapContentCleanup.reconcile();
+        mapContentCleanup.migrate();
+        mapContentCleanup.releaseDatabase();
 
         verifyNoInteractions(jobRunner);
     }

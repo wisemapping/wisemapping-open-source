@@ -363,6 +363,21 @@ app:
       delete: false  # By default it only reports. True sends what no row points to to the sweep
       max-unreferenced-ratio: 0.01  # Deletes nothing if more than 1% of the objects look unreferenced
       max-unreferenced: 100000  # ... or more than this many
+    # Copies to the bucket the maps that nobody opens (the opened ones move by themselves), the most recently edited
+    # first, then the archived ones; the database keeps its copy. Started from the admin console; it refuses unless
+    # app.storage.map-content.type is s3. Each run picks up where the last one stopped.
+    map-content-migration:
+      enabled: true
+      cron-expression: "-"  # None. For example "0 0 2 * * *" runs it each night until nothing is left
+      threads: 8
+      max-duration-minutes: 180  # A run stops after this, so it does not hold the jobs for days
+      max-failure-ratio: 0.01  # The run stops if more than 1% of a page of maps fails
+    # Empties the database copy of each row whose object holds the same bytes. After it, a map opens only from the
+    # bucket: run it once app.storage.map-content.type=s3 is there to stay.
+    map-content-release-database:
+      enabled: true
+      cron-expression: "-"
+      max-duration-minutes: 180
   #  accounts:
   #    exclusion:
   # Mindmap content configuration
@@ -371,6 +386,26 @@ app:
       max-length: 10000  # Maximum allowed characters in mindmap notes
     list:
       max-size: 500  # Maximum number of mindmaps to load in retrieveList() to prevent memory issues
+  # Where the content of the maps and of their history is kept. See doc/storage/README.md: turning the bucket on
+  # is a one-way door for the releases before it.
+  storage:
+    map-content:
+      type: database  # database (default) | s3: new contents go to the bucket of app.storage.s3
+      move-on-access: true  # With s3: a map still in the database moves when it is opened or edited
+      move:
+        threads: 2
+        queue-size: 10000  # Maps waiting to move; when full, a map waits for the next time it is opened
+        max-requests-per-second: 100  # Shared by the moves on access and the map-content-migration job
+      cache-size: 52428800  # Bytes of contents read from the bucket kept in memory
+    s3:
+      endpoint: ${S3_ENDPOINT:}  # https://<region>.digitaloceanspaces.com; empty for AWS S3
+      region: ${S3_REGION:us-east-1}
+      bucket: ${S3_BUCKET:}  # Empty: no bucket
+      prefix: ${S3_PREFIX:}  # Such as prod/, for several environments in one bucket
+      access-key: ${S3_ACCESS_KEY:}  # Empty: the AWS SDK's default chain (an IAM role, for instance)
+      secret-key: ${S3_SECRET_KEY:}
+      path-style: false  # True for MinIO
+      allow-insecure-endpoint: false  # True only for a local MinIO over http
   # Account registration options dialog
   registration:
     enabled: true

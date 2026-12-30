@@ -150,6 +150,14 @@ public class MapContentStore implements ContentReader {
         if (cached != null) {
             return cached;
         }
+        final byte[] content = fetchFromBucket(key, expectedVersion);
+        cache.put(key, content);
+        return content;
+    }
+
+    /** The object as the bucket has it now, checked, and not from the cache: what is compared before a release. */
+    @NotNull
+    public byte[] fetchFromBucket(@NotNull String key, @NotNull String expectedVersion) {
         final String mapHash = keys.mapHashOf(key)
                 .orElseThrow(() -> new IllegalArgumentException("Not a key of the content of a map"));
         final MapBucket.StoredObject object = timed("get", () -> bucket().get(key))
@@ -160,7 +168,6 @@ public class MapContentStore implements ContentReader {
         if (!expectedVersion.equals(ContentVersion.ofZipped(object.content()))) {
             throw integrityFailure(mapHash, "is another one in the bucket: it is not the version of its row");
         }
-        cache.put(key, object.content());
         return object.content();
     }
 

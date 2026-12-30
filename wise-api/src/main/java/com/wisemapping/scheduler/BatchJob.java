@@ -31,7 +31,9 @@ public enum BatchJob {
     INACTIVE_MINDMAP_MIGRATION("inactive-mindmap-migration", BatchJob.ARGENTINA),
     HISTORY_CLEANUP("history-cleanup", BatchJob.ARGENTINA),
     MAP_CONTENT_SWEEP("map-content-sweep", null),
-    MAP_CONTENT_RECONCILE("map-content-reconcile", null);
+    MAP_CONTENT_RECONCILE("map-content-reconcile", null),
+    MAP_CONTENT_MIGRATION("map-content-migration", null),
+    MAP_CONTENT_RELEASE_DATABASE("map-content-release-database", null);
 
     /** The time zone of the schedules, as their {@code @Scheduled} says. */
     public static final String ARGENTINA = "America/Argentina/Buenos_Aires";

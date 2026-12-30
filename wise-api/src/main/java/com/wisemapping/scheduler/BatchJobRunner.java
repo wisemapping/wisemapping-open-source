@@ -26,6 +26,7 @@ import com.wisemapping.service.HistoryPurgeService;
 import com.wisemapping.service.InactiveMindmapMigrationService;
 import com.wisemapping.service.InactiveUserService;
 import com.wisemapping.service.MapContentCleanupService;
+import com.wisemapping.service.MapContentMigrationService;
 import com.wisemapping.service.SpamDetectionBatchService;
 import com.wisemapping.service.SpamUserSuspensionService;
 import org.jetbrains.annotations.NotNull;
@@ -69,6 +70,7 @@ public class BatchJobRunner {
     private final InactiveMindmapMigrationService inactiveMindmaps;
     private final HistoryPurgeService historyPurge;
     private final MapContentCleanupService mapContentCleanup;
+    private final MapContentMigrationService mapContentMigration;
 
     private final Calendar createdAt = Calendar.getInstance();
     private final Set<BatchJob> active = Collections.synchronizedSet(EnumSet.noneOf(BatchJob.class));
@@ -77,7 +79,8 @@ public class BatchJobRunner {
             @NotNull @Qualifier("taskExecutor") TaskExecutor taskExecutor,
             @NotNull SpamDetectionBatchService spamDetection, @NotNull SpamUserSuspensionService spamUserSuspension,
             @NotNull InactiveUserService inactiveUsers, @NotNull InactiveMindmapMigrationService inactiveMindmaps,
-            @NotNull HistoryPurgeService historyPurge, @NotNull MapContentCleanupService mapContentCleanup) {
+            @NotNull HistoryPurgeService historyPurge, @NotNull MapContentCleanupService mapContentCleanup,
+            @NotNull MapContentMigrationService mapContentMigration) {
         this.runs = runs;
         this.environment = environment;
         this.taskExecutor = taskExecutor;
@@ -87,6 +90,7 @@ public class BatchJobRunner {
         this.inactiveMindmaps = inactiveMindmaps;
         this.historyPurge = historyPurge;
         this.mapContentCleanup = mapContentCleanup;
+        this.mapContentMigration = mapContentMigration;
     }
 
     /** Runs the job in this thread. An error is logged and recorded, never thrown. */
@@ -196,6 +200,8 @@ public class BatchJobRunner {
             case HISTORY_CLEANUP -> new JobResult(null, historyPurge.purgeHistory());
             case MAP_CONTENT_SWEEP -> mapContentCleanup.sweep();
             case MAP_CONTENT_RECONCILE -> mapContentCleanup.reconcile();
+            case MAP_CONTENT_MIGRATION -> mapContentMigration.migrate();
+            case MAP_CONTENT_RELEASE_DATABASE -> mapContentMigration.release();
         };
     }
 
