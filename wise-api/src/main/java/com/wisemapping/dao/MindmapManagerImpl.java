@@ -17,14 +17,12 @@
  */
 package com.wisemapping.dao;
 
-import java.util.Arrays;
 import java.time.Duration;
-import java.io.UncheckedIOException;
-import java.io.IOException;
-import com.wisemapping.util.ZipUtils;
 import com.wisemapping.service.SavedVersion;
-import com.wisemapping.service.MapVersion;
 import com.wisemapping.model.*;
+import com.wisemapping.storage.ContentKind;
+import com.wisemapping.storage.ContentOrigin;
+import com.wisemapping.storage.MapContentStore;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.Query;
 import jakarta.persistence.PersistenceContext;
@@ -58,6 +56,10 @@ public class MindmapManagerImpl
     private EntityManager entityManager;
     @Autowired
     private jakarta.persistence.EntityManagerFactory entityManagerFactory;
+    @Autowired
+    private MapContentStore contentStore;
+    @Autowired
+    private MapContentGarbageManager garbage;
 
     @Override
     public Collaborator findCollaborator(@NotNull final String email) {
@@ -296,9 +298,13 @@ public class MindmapManagerImpl
     @Override
     public void saveMindmap(Mindmap mindMap) {
         assert mindMap != null : "Save Mindmap: Mindmap is required!";
+        mindMap.setContentLocation(isInBucket(mindMap) ? ContentLocation.S3 : ContentLocation.DATABASE);
         entityManager.persist(mindMap);
         // Flush to ensure the mindmap is persisted and has an ID
         entityManager.flush();
+        // With its id, which the metadata of its object has. A new map has no history yet.
+        writeContent(mindMap, "create");
+        mindMap.setContentLocation(isInBucket(mindMap) ? ContentLocation.S3 : ContentLocation.DATABASE);
         // Handle spam info after the mindmap has been persisted and has an ID
         MindmapSpamInfo spamInfo = mindMap.getSpamInfo();
         if (spamInfo != null) {
@@ -320,11 +326,88 @@ public class MindmapManagerImpl
             spamInfo.markStored();
         }
         // Before a history entry of what is saved now, what it replaces would be lost.
-        keepPrevious(mindMap, saveHistory);
-        entityManager.merge(mindMap);
+        final Mindmap.StoredContent previous = mindMap.getReplacedContent().orElse(null);
+        boolean historyInDatabase = keepPrevious(mindMap, saveHistory, previous);
+        writeContent(mindMap, "save");
+        final Mindmap managed = entityManager.merge(mindMap);
         if (saveHistory) {
-            saveHistory(mindMap);
+            historyInDatabase |= saveHistory(managed);
         }
+        refreshContentLocation(managed, historyInDatabase);
+        mindMap.setContentLocation(managed.getContentLocation());
+    }
+
+    /**
+     * Writes the content of the map, when it is a new one, to where new contents go: the bucket, or the column. The
+     * object it replaces, if it was in the bucket, is discarded.
+     */
+    private void writeContent(@NotNull Mindmap mindMap, @NotNull String source) {
+        final MindmapXml xml = mindMap.getMindmapXml();
+        if (xml == null || !xml.isChanged()) {
+            return;
+        }
+        final String replacedKey = xml.getStoredKey();
+        if (contentStore.writesToBucket()) {
+            xml.storedAt(contentStore.put(origin(mindMap, ContentKind.CURRENT, source, xml.getContentVersion(),
+                    mindMap.getLastEditor(), Calendar.getInstance()), xml.getZippedXml()));
+        } else {
+            xml.markWritten();
+        }
+        if (replacedKey != null && !replacedKey.equals(xml.getStorageKey())) {
+            garbage.discard(List.of(replacedKey));
+        }
+    }
+
+    /**
+     * Where the content of the map and of its history is now. It reads the history only when that can have changed.
+     *
+     * @param historyInDatabase whether a version just added to its history went to the column
+     */
+    private void refreshContentLocation(@NotNull Mindmap mindMap, boolean historyInDatabase) {
+        final boolean currentInBucket = isInBucket(mindMap);
+        if (!contentStore.hasBucket()) {
+            mindMap.setContentLocation(ContentLocation.DATABASE);
+        } else if (currentInBucket && !historyInDatabase && mindMap.getContentLocation() == ContentLocation.S3) {
+            // All of it was in the bucket, and what was just written went there too.
+            return;
+        } else {
+            mindMap.setContentLocation(ContentLocations.of(entityManager, mindMap.getId(), currentInBucket));
+        }
+    }
+
+    private static boolean isInBucket(@NotNull Mindmap mindMap) {
+        return mindMap.getMindmapXml() != null && mindMap.getMindmapXml().getStorageKey() != null;
+    }
+
+    /** What the object of a content of the map says of itself. */
+    @NotNull
+    private static ContentOrigin origin(@NotNull Mindmap mindMap, @NotNull ContentKind kind, @NotNull String source,
+                                        @NotNull String version, @Nullable Account editor, @NotNull Calendar savedAt) {
+        final Account creator = mindMap.getCreator();
+        return new ContentOrigin(mindMap.getId(), mindMap.getHash(), kind, creator == null ? null : creator.getId(),
+                editor == null ? null : editor.getId(), savedAt.toInstant(), source, version);
+    }
+
+    /**
+     * Gives a version of the history its content: a copy of the object when the content is in the bucket, a new
+     * object when new contents go there, and the column otherwise.
+     *
+     * @return whether it went to the column
+     */
+    private boolean storeHistoryContent(@NotNull MindMapHistory history, @NotNull Mindmap mindMap, @NotNull byte[] column,
+                                        @Nullable String storageKey, @NotNull String version) {
+        final ContentOrigin origin = origin(mindMap, ContentKind.HISTORY, "history", version, history.getEditor(),
+                history.getCreationTime());
+        if (storageKey != null) {
+            history.setStored(contentStore.copy(storageKey, origin), version);
+            return false;
+        }
+        if (contentStore.writesToBucket()) {
+            history.setStored(contentStore.put(origin, column), version);
+            return false;
+        }
+        history.setZippedXml(column);
+        return true;
     }
 
     /**
@@ -333,12 +416,12 @@ public class MindmapManagerImpl
      * long is always kept: it is what somebody finished, however short the session was.
      *
      * @param always whether it is kept in any case
+     * @return whether a version was kept in the column
      */
-    private void keepPrevious(@NotNull Mindmap mindMap, boolean always) {
-        final Mindmap.StoredContent previous = mindMap.getReplacedContent().orElse(null);
+    private boolean keepPrevious(@NotNull Mindmap mindMap, boolean always, @Nullable Mindmap.StoredContent previous) {
         if (previous == null) {
             // Something else of the map changes, such as its title.
-            return;
+            return false;
         }
         // Without its content, which most saves do not need.
         final List<Object[]> last = entityManager.createQuery(
@@ -351,19 +434,22 @@ public class MindmapManagerImpl
             final boolean isDue = isIntervalBetween((Calendar) last.getFirst()[1], previous.savedAt());
             final boolean endsSession = isIntervalBetween(previous.savedAt(), mindMap.getLastModificationTime());
             if (!isDue && !endsSession && !always) {
-                return;
+                return false;
             }
+            // By their version: the content of the entry may be in the bucket.
             final MindMapHistory entry = entityManager.find(MindMapHistory.class, last.getFirst()[0]);
-            if (entry != null && Arrays.equals(entry.getZippedXml(), previous.zippedXml())) {
-                return;
+            if (entry != null && entry.getContentVersion().equals(previous.version())) {
+                return false;
             }
         }
         final MindMapHistory history = new MindMapHistory();
-        history.setZippedXml(previous.zippedXml());
         history.setCreationTime(previous.savedAt());
         history.setEditor(editorOrCreator(previous.editor(), mindMap));
         history.setMindmapId(mindMap.getId());
+        final boolean inDatabase = storeHistoryContent(history, mindMap, previous.zippedXml(), previous.storageKey(),
+                previous.version());
         entityManager.persist(history);
+        return inDatabase;
     }
 
     private static boolean isIntervalBetween(@NotNull Calendar from, @NotNull Calendar to) {
@@ -449,6 +535,8 @@ public class MindmapManagerImpl
                 entityManager.remove(collaboration);
             }
         }
+        // Its history goes with it, by the foreign key: its objects first.
+        garbage.discard(garbage.keysOfMap(mindmapId));
         entityManager.remove(managedMindmap);
         entityManager.flush();
         // Evict caches after the delete is safely flushed
@@ -1097,13 +1185,18 @@ public class MindmapManagerImpl
         return editor != null ? editor : mindMap.getCreator();
     }
 
-    private void saveHistory(@NotNull final Mindmap mindMap) {
+    /** @return whether the version went to the column */
+    private boolean saveHistory(@NotNull final Mindmap mindMap) {
         final MindMapHistory history = new MindMapHistory();
-        history.setZippedXml(mindMap.getZippedXml());
         history.setCreationTime(Calendar.getInstance());
         history.setEditor(editorOrCreator(mindMap.getLastEditor(), mindMap));
         history.setMindmapId(mindMap.getId());
+        final MindmapXml xml = mindMap.getMindmapXml();
+        final String key = xml == null ? null : xml.getStorageKey();
+        final boolean inDatabase = storeHistoryContent(history, mindMap, key == null ? mindMap.getZippedXml() : new byte[]{},
+                key, mindMap.getContentVersion());
         entityManager.persist(history);
+        return inDatabase;
     }
 
     /**
@@ -1162,17 +1255,20 @@ public class MindmapManagerImpl
     @Override
     @NotNull
     public Optional<SavedVersion> findSavedVersion(int mindmapId) {
+        // Its version, without its content, which may be in the bucket.
         final TypedQuery<Object[]> query = entityManager.createQuery(
-                "SELECT x.zippedXml, e.id FROM com.wisemapping.model.Mindmap m " +
+                "SELECT x.contentVersion, x.storageKey, e.id FROM com.wisemapping.model.Mindmap m " +
                         "JOIN m.mindmapXml x LEFT JOIN m.lastEditor e WHERE m.id = :mindmapId",
                 Object[].class);
         query.setParameter("mindmapId", mindmapId);
         return query.getResultStream().findFirst().map(row -> {
-            try {
-                return new SavedVersion(MapVersion.of(ZipUtils.zipToBytes((byte[]) row[0])), (Integer) row[1]);
-            } catch (IOException e) {
-                throw new UncheckedIOException("The content of map " + mindmapId + " can not be read", e);
-            }
+            // The kept one only for a content in the bucket (see MindmapXml#getContentVersion).
+            final String version = row[0] != null && row[1] != null ? (String) row[0] : ContentVersion.ofZipped(entityManager.createQuery(
+                            "SELECT x.zippedXml FROM com.wisemapping.model.MindmapXml x WHERE x.mindmapId = :mindmapId",
+                            byte[].class)
+                    .setParameter("mindmapId", mindmapId)
+                    .getSingleResult());
+            return new SavedVersion(version, (Integer) row[2]);
         });
     }
 
@@ -1207,6 +1303,14 @@ public class MindmapManagerImpl
         keepQuery.setParameter("mindmapId", mindmapId);
         keepQuery.setMaxResults(maxEntries);
         List<Integer> keepIds = keepQuery.getResultList();
+        // Their objects, if they are in the bucket
+        garbage.discard(entityManager.createQuery(
+                        "SELECT h.storageKey FROM com.wisemapping.model.MindMapHistory h "
+                                + "WHERE h.mindmapId = :mindmapId AND h.id NOT IN :keepIds AND h.storageKey IS NOT NULL",
+                        String.class)
+                .setParameter("mindmapId", mindmapId)
+                .setParameter("keepIds", keepIds)
+                .getResultList());
         // Delete all entries except the ones we want to keep
         final Query deleteQuery = entityManager.createQuery(
                 "DELETE FROM com.wisemapping.model.MindMapHistory h " +
@@ -1595,6 +1699,11 @@ public class MindmapManagerImpl
     @Override
     @Transactional
     public int removeHistoryByMindmapId(int mindmapId) {
+        garbage.discard(entityManager.createQuery(
+                        "SELECT h.storageKey FROM com.wisemapping.model.MindMapHistory h "
+                                + "WHERE h.mindmapId = :mindmapId AND h.storageKey IS NOT NULL", String.class)
+                .setParameter("mindmapId", mindmapId)
+                .getResultList());
         final Query query = entityManager.createQuery(
                 "DELETE FROM com.wisemapping.model.MindMapHistory mh WHERE mh.mindmapId = :mindmapId");
         query.setParameter("mindmapId", mindmapId);

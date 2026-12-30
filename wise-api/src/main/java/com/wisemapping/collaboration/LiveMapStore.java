@@ -23,7 +23,6 @@ import com.wisemapping.dao.UserManager;
 import com.wisemapping.exceptions.WiseMappingException;
 import com.wisemapping.model.Account;
 import com.wisemapping.model.Mindmap;
-import com.wisemapping.service.MapVersion;
 import com.wisemapping.service.spam.MapContentStamp;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -67,7 +66,7 @@ public class LiveMapStore {
         // Not the one that the request which changed it may have loaded before.
         final Mindmap mindmap = mindmapManager.reloadMindmap(mapId);
         return mindmap == null ? Optional.empty()
-                : Optional.of(new StoredMap(mindmap.getXmlStr(), MapVersion.of(mindmap.getUnzipXml())));
+                : Optional.of(new StoredMap(mindmap.getXmlStr(), mindmap.getContentVersion()));
     }
 
     /**
@@ -83,7 +82,7 @@ public class LiveMapStore {
         if (mindmap == null) {
             return Optional.empty();
         }
-        final boolean isExpected = MapVersion.of(mindmap.getUnzipXml()).equals(expected);
+        final boolean isExpected = mindmap.getContentVersion().equals(expected);
         if (!isExpected) {
             logger.warn("Shared map {} was changed from outside its room: that version goes to its history", mapId);
         }
@@ -92,6 +91,6 @@ public class LiveMapStore {
         contentStamp.stamp(mindmap, Stream.of(editor, mindmap.getLastEditor(), mindmap.getCreator())
                 .filter(Objects::nonNull).findFirst().orElse(null));
         mindmapManager.updateMindmap(mindmap, !isExpected);
-        return Optional.of(MapVersion.of(mindmap.getUnzipXml()));
+        return Optional.of(mindmap.getContentVersion());
     }
 }

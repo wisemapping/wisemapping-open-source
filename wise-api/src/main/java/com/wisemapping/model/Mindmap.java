@@ -125,6 +125,14 @@ public class Mindmap implements Serializable {
     @JsonIgnore
     private MindmapXml mindmapXml;
 
+    /** Where its content and its history are: see {@link ContentLocation}. */
+    @Column(name = "content_store")
+    @Convert(converter = ContentLocationConverter.class)
+    private ContentLocation contentLocation;
+
+    @Column(name = "content_store_changed_at")
+    private Calendar contentLocationChangedAt;
+
     @Formula("(select count(distinct c.id) from collaboration c where c.mindmap_id = id)")
     private int collaboratorCount;
 
@@ -150,17 +158,57 @@ public class Mindmap implements Serializable {
         storedEditor = lastEditor;
     }
 
-    /** What a save of the map replaces in the database. */
-    public record StoredContent(@NotNull byte[] zippedXml, @NotNull Calendar savedAt, @Nullable Account editor) {
+    /**
+     * What a save of the map replaces: the content it was read with, in the column or in the bucket, and its
+     * version.
+     *
+     * @param zippedXml  the column, empty when the content is only in the bucket
+     * @param storageKey its object in the bucket, null while it is in the column
+     */
+    public record StoredContent(@NotNull byte[] zippedXml, @Nullable String storageKey, @NotNull String version,
+                                @NotNull Calendar savedAt, @Nullable Account editor) {
     }
 
     /** The content that the map was loaded with, when it is another one now. */
     @JsonIgnore
     @NotNull
     public Optional<StoredContent> getReplacedContent() {
-        final byte[] xml = mindmapXml == null ? null : mindmapXml.getStoredXml();
-        return xml == null || storedTime == null || Arrays.equals(xml, getZippedXml()) ? Optional.empty()
-                : Optional.of(new StoredContent(xml, storedTime, storedEditor));
+        final MindmapXml.Stored stored = mindmapXml == null ? null : mindmapXml.getStored();
+        if (stored == null || storedTime == null) {
+            return Optional.empty();
+        }
+        // As MindmapXml#getContentVersion: the one kept only for a content in the bucket.
+        final String version = stored.storageKey() != null && stored.contentVersion() != null
+                ? stored.contentVersion() : ContentVersion.ofZipped(stored.column());
+        return version.equals(getContentVersion()) ? Optional.empty()
+                : Optional.of(new StoredContent(stored.column(), stored.storageKey(), version, storedTime, storedEditor));
+    }
+
+    /** The {@link ContentVersion} of its content, without reading the bucket. */
+    @JsonIgnore
+    @NotNull
+    public String getContentVersion() {
+        return mindmapXml == null ? ContentVersion.ofZipped(new byte[]{}) : mindmapXml.getContentVersion();
+    }
+
+    @JsonIgnore
+    @NotNull
+    public ContentLocation getContentLocation() {
+        return contentLocation == null ? ContentLocation.DATABASE : contentLocation;
+    }
+
+    /** Where its content is now. */
+    public void setContentLocation(@NotNull ContentLocation location) {
+        if (contentLocation != location) {
+            contentLocation = location;
+            contentLocationChangedAt = Calendar.getInstance();
+        }
+    }
+
+    @JsonIgnore
+    @Nullable
+    public Calendar getContentLocationChangedAt() {
+        return contentLocationChangedAt;
     }
 
     public void setUnzipXml(@NotNull byte[] value) {
@@ -207,6 +255,11 @@ public class Mindmap implements Serializable {
 
     public void setZippedXml(@NotNull byte[] value) {
         ensureXmlContainer().setZippedXml(value);
+    }
+
+    /** The content of another row, such as that of an archived map, kept where it is: see {@link MindmapXml#takeContent}. */
+    public void takeContent(@NotNull byte[] column, @Nullable String storageKey, @Nullable String contentVersion) {
+        ensureXmlContainer().takeContent(column, storageKey, contentVersion);
     }
 
     @JsonIgnore

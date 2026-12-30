@@ -18,6 +18,10 @@
 
 package com.wisemapping.model;
 
+import com.wisemapping.storage.ContentReader;
+import com.wisemapping.storage.MapContentBinding;
+import com.wisemapping.storage.MapContents;
+import com.wisemapping.storage.ReadsContent;
 import com.wisemapping.util.ZipUtils;
 import org.hibernate.annotations.LazyGroup;
 import org.jetbrains.annotations.NotNull;
@@ -29,7 +33,8 @@ import java.util.Calendar;
 
 @Entity
 @Table(name = "mindmap_history")
-public class MindMapHistory {
+@EntityListeners(MapContentBinding.class)
+public class MindMapHistory implements ReadsContent {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private int id;
@@ -50,6 +55,26 @@ public class MindMapHistory {
 
     @Column(name = "mindmap_id")
     private int mindmapId;
+
+    /** The object of the bucket with this version; null while it is in the column. */
+    @Column(name = "storage_key")
+    private String storageKey;
+
+    /** The {@link ContentVersion}; null in the rows written before it was kept. */
+    @Column(name = "content_version")
+    private String contentVersion;
+
+    /** Read from the bucket. */
+    /** Where it reads its content from the bucket: the store of the API that loaded it. */
+    @Transient
+    private ContentReader reader;
+
+    @Transient
+    private byte[] content;
+
+    /** The version of a row written before it was kept, worked out from the column. Not written back. */
+    @Transient
+    private String computedVersion;
 
     public MindMapHistory() {
 
@@ -89,15 +114,64 @@ public class MindMapHistory {
         this.editor = editor;
     }
 
+    /** The content, read from the bucket when it is there. */
+    @NotNull
     public byte[] getZippedXml() {
-        return zippedXml;
+        if (content == null) {
+            content = storageKey == null ? getColumn() : MapContents.read(reader, storageKey, getContentVersion(), this::getColumn);
+        }
+        return content;
     }
 
-    public void setZippedXml(byte[] value) {
+    /** A content kept in the column. */
+    public void setZippedXml(@NotNull byte[] value) {
         zippedXml = value;
+        content = value;
+        storageKey = null;
+        contentVersion = ContentVersion.ofZipped(value);
+        computedVersion = contentVersion;
+    }
+
+    /** A content kept in the bucket, with that key. */
+    public void setStored(@NotNull String storageKey, @NotNull String contentVersion) {
+        this.zippedXml = new byte[]{};
+        this.content = null;
+        this.storageKey = storageKey;
+        this.contentVersion = contentVersion;
+    }
+
+    /** The column as it is, without the content of the bucket. */
+    @NotNull
+    public byte[] getColumn() {
+        return zippedXml != null ? zippedXml : new byte[]{};
+    }
+
+    @Nullable
+    public String getStorageKey() {
+        return storageKey;
+    }
+
+    /**
+     * Kept for a row in the bucket, which is checked against it. A row in the column has it worked out from the
+     * bytes: the release before this one writes the column without it, so after a rollback it may be out of date.
+     */
+    @NotNull
+    public String getContentVersion() {
+        if (storageKey != null && contentVersion != null) {
+            return contentVersion;
+        }
+        if (computedVersion == null) {
+            computedVersion = ContentVersion.ofZipped(getColumn());
+        }
+        return computedVersion;
     }
 
     public byte[] getUnzipXml() throws IOException {
         return ZipUtils.zipToBytes(getZippedXml());
+    }
+
+    @Override
+    public void readWith(@NotNull ContentReader reader) {
+        this.reader = reader;
     }
 }

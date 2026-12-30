@@ -19,6 +19,7 @@
 package com.wisemapping.scheduler;
 
 import com.wisemapping.model.BatchJobRun.Trigger;
+import com.wisemapping.storage.MapContentStore;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -50,6 +51,9 @@ class SchedulerUnitTest {
     @InjectMocks
     private HistoryCleanupScheduler historyCleanup;
 
+    @Mock
+    private MapContentStore store;
+
     @Test
     void eachScheduleRunsItsJob() {
         spamDetection.processSpamDetection();
@@ -57,11 +61,30 @@ class SchedulerUnitTest {
         inactiveUserSuspension.processInactiveUserSuspension();
         inactiveMindmapMigration.processInactiveMindmapMigration();
         historyCleanup.cleanupHistory();
+        when(store.hasBucket()).thenReturn(true);
+        when(jobRunner.isEnabled(any())).thenReturn(true);
+        final MapContentCleanupScheduler mapContentCleanup = new MapContentCleanupScheduler(jobRunner, store);
+        mapContentCleanup.sweep();
+        mapContentCleanup.reconcile();
+        mapContentCleanup.migrate();
+        mapContentCleanup.releaseDatabase();
 
         for (BatchJob job : BatchJob.values()) {
             verify(jobRunner).run(job, Trigger.SCHEDULE);
         }
+        verify(jobRunner, times(4)).isEnabled(any());
         verifyNoMoreInteractions(jobRunner);
+    }
+
+    @Test
+    void theCleanupOfTheBucketDoesNotRunWithoutOne() {
+        final MapContentCleanupScheduler mapContentCleanup = new MapContentCleanupScheduler(jobRunner, store);
+        mapContentCleanup.sweep();
+        mapContentCleanup.reconcile();
+        mapContentCleanup.migrate();
+        mapContentCleanup.releaseDatabase();
+
+        verifyNoInteractions(jobRunner);
     }
 
     @Test

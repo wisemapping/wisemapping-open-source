@@ -33,6 +33,9 @@
         <git.commit.id.full>unknown</git.commit.id.full>
         <git.commit.time>unknown</git.commit.time>
         <jacoco.version>0.8.16</jacoco.version>
+        <!-- The S3 client of the bucket of the map contents (app.storage). Pinned, and kept by Dependabot. -->
+        <aws-sdk.version>2.46.7</aws-sdk.version>
+        <skipBucketTests>false</skipBucketTests>
         <!-- Populated by jacoco:prepare-agent; empty by default so that the
              surefire argLine below still resolves when coverage is skipped
              (e.g. -Djacoco.skip=true). -->
@@ -277,6 +280,28 @@
             <artifactId>opentelemetry-exporter-otlp</artifactId>
         </dependency>
 
+        <!-- The bucket of the map contents, when app.storage.map-content.type is s3: only the S3 module, with
+             its blocking HTTP client. The Netty one is for the asynchronous client, which the API does not use. -->
+        <dependency>
+            <groupId>software.amazon.awssdk</groupId>
+            <artifactId>s3</artifactId>
+            <version>${aws-sdk.version}</version>
+            <exclusions>
+                <exclusion>
+                    <groupId>software.amazon.awssdk</groupId>
+                    <artifactId>netty-nio-client</artifactId>
+                </exclusion>
+            </exclusions>
+        </dependency>
+
+        <!-- An S3 server (Adobe S3Mock, in Docker) for the tests of the bucket; they are skipped where there is
+             no Docker. -->
+        <dependency>
+            <groupId>org.testcontainers</groupId>
+            <artifactId>testcontainers-junit-jupiter</artifactId>
+            <scope>test</scope>
+        </dependency>
+
     </dependencies>
 
     <!-- Import the OpenTelemetry BOM so every io.opentelemetry artifact
@@ -320,6 +345,35 @@
                         -Dnet.bytebuddy.experimental=true -Duser.language=en -Duser.country=US</argLine>
                     <forkedProcessExitTimeoutInSeconds>120</forkedProcessExitTimeoutInSeconds>
                 </configuration>
+                <executions>
+                    <!-- The tests of the repository, the services and the API once more, with the contents of the
+                         maps in a bucket (app.storage.map-content.type=s3): a bucket in a temporary folder, which
+                         keeps the contract of the S3 one (MapBucketContract). -DskipBucketTests skips it. -->
+                    <execution>
+                        <id>bucket-tests</id>
+                        <phase>test</phase>
+                        <goals>
+                            <goal>test</goal>
+                        </goals>
+                        <configuration>
+                            <skip>${skipBucketTests}</skip>
+                            <includes>
+                                <include>com/wisemapping/dao/**/*Test.java</include>
+                                <include>com/wisemapping/model/**/*Test.java</include>
+                                <include>com/wisemapping/service/**/*Test.java</include>
+                                <include>com/wisemapping/collaboration/**/*Test.java</include>
+                                <include>com/wisemapping/scheduler/**/*Test.java</include>
+                                <include>com/wisemapping/storage/**/*IntegrationTest.java</include>
+                                <include>com/wisemapping/test/**/*Test.java</include>
+                            </includes>
+                            <systemPropertyVariables>
+                                <app.storage.map-content.type>s3</app.storage.map-content.type>
+                                <test.storage.bucket>filesystem</test.storage.bucket>
+                            </systemPropertyVariables>
+                            <reportsDirectory>${project.build.directory}/surefire-reports-bucket</reportsDirectory>
+                        </configuration>
+                    </execution>
+                </executions>
             </plugin>
             <!-- Code coverage. `mvn test` writes target/jacoco.exec and the
                  HTML/XML report to target/site/jacoco/. Reporting only: the
