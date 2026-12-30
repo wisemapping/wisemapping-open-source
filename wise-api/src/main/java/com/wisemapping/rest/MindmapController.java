@@ -87,6 +87,9 @@ public class MindmapController {
     private MapRoomService mapRoomService;
 
     @Autowired
+    private MapContentMover mapContentMover;
+
+    @Autowired
     private SaveLimiter saveLimiter;
 
     @Autowired
@@ -180,7 +183,7 @@ public class MindmapController {
             final Optional<SharedDocument> shared = mapRoomService.findSharedDocument(mindmap.getId());
             metadata.setXml(shared.isPresent() ? shared.get().xml() : getMapXmlString(mindmap));
             metadata.setSequence(shared.map(SharedDocument::sequence).orElse(null));
-            metadata.setVersion(MapVersion.of(mindmap.getUnzipXml()));
+            metadata.setVersion(mindmap.getContentVersion());
         }
 
         return metadata;
@@ -289,7 +292,7 @@ public class MindmapController {
             final CollaborationProperties collaborationProperties = mindmap.findCollaborationProperties(user);
             collaborationProperties.setMindmapProperties(properties);
             saveContent(mindmap, xml, minor, user);
-            final String savedVersion = MapVersion.of(mindmap.getUnzipXml());
+            final String savedVersion = mindmap.getContentVersion();
             response.setHeader(MapVersion.HEADER, savedVersion);
             return savedVersion;
         });
@@ -358,8 +361,10 @@ public class MindmapController {
         final Optional<SharedDocument> shared = mapRoomService.findSharedDocument(mindmap.getId());
         shared.ifPresent(document -> response.setHeader(SharedDocument.HEADER, document.sequence()));
         String xmlStr = shared.isPresent() ? shared.get().xml() : getMapXmlString(mindmap);
-        response.setHeader(MapVersion.HEADER, MapVersion.of(mindmap.getUnzipXml()));
+        response.setHeader(MapVersion.HEADER, mindmap.getContentVersion());
         setDownloadOnly(response);
+        // Opened in the editor or as a public map, not by a preview or a list: the most used maps move first.
+        mapContentMover.opened(mindmap);
         return xmlStr.getBytes(StandardCharsets.UTF_8);
     }
 

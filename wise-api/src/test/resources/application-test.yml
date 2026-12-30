@@ -130,6 +130,14 @@ app:
     history-purge:
       enabled: false
       startup-enabled: false
+    map-content-sweep:
+      enabled: false
+    map-content-reconcile:
+      enabled: false
+    map-content-migration:
+      enabled: false
+    map-content-release-database:
+      enabled: false
   # LDAP disabled for tests by default
   ldap:
     enabled: false
