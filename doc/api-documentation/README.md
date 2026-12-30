@@ -115,6 +115,7 @@ http://localhost:8080/api/restful
 | GET | `/maps/{id}/metadata` | Get mindmap metadata | No* |
 | PUT | `/maps/{id}/document` | Update mindmap document | Yes |
 | GET | `/maps/{id}/document/xml` | Get mindmap XML | Yes |
+| GET | `/maps/{id}/document/preview` | Get the mindmap XML with only what a small preview draws: the same format, without notes, links, icons, tasks and images, and with the central topic and two levels under it. `204 No Content` when it has no preview: more than 200 topics are left, or it can not be read | No* |
 | PUT | `/maps/{id}/document/xml` | Update mindmap XML | Yes |
 | PUT | `/maps/{id}/title` | Update mindmap title | Yes |
 | PUT | `/maps/{id}/description` | Update mindmap description | Yes |
