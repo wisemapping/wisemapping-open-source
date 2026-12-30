@@ -41,6 +41,8 @@ public class InactiveMindmapManagerImpl implements InactiveMindmapManager {
 
     @PersistenceContext
     private EntityManager entityManager;
+    @org.springframework.beans.factory.annotation.Autowired
+    private MapContentGarbageManager garbage;
 
     @Override
     @Transactional
@@ -132,6 +134,11 @@ public class InactiveMindmapManagerImpl implements InactiveMindmapManager {
         final Root<InactiveMindmap> root = cd.from(InactiveMindmap.class);
         
         cd.where(cb.lessThanOrEqualTo(root.get("creationTime"), cutoffDate));
+        // Their objects, if they are in the bucket
+        garbage.discard(entityManager.createQuery("SELECT im.storageKey FROM InactiveMindmap im "
+                        + "WHERE im.creationTime <= :cutoff AND im.storageKey IS NOT NULL", String.class)
+                .setParameter("cutoff", cutoffDate)
+                .getResultList());
         
         return entityManager.createQuery(cd).executeUpdate();
     }
@@ -167,6 +174,10 @@ public class InactiveMindmapManagerImpl implements InactiveMindmapManager {
     @Transactional
     public void removeInactiveMindmap(@NotNull InactiveMindmap inactiveMindmap) {
         assert inactiveMindmap != null : "inactiveMindmap is null";
+        // A restored map keeps the object: the sweep only deletes it if no row points to it.
+        if (inactiveMindmap.getStorageKey() != null) {
+            garbage.discard(java.util.List.of(inactiveMindmap.getStorageKey()));
+        }
         entityManager.remove(inactiveMindmap);
     }
 }

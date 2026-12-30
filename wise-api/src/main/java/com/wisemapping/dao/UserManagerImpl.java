@@ -58,6 +58,8 @@ public class UserManagerImpl
     
     @PersistenceContext
     private EntityManager entityManager;
+    @org.springframework.beans.factory.annotation.Autowired
+    private MapContentGarbageManager garbage;
     @Autowired
     private EntityManagerFactory entityManagerFactory;
     @Autowired
@@ -220,6 +222,9 @@ public class UserManagerImpl
         int archivedRemoved = 0;
         for (InactiveMindmap archived : referencing) {
             if (archived.getCreator() != null && archived.getCreator().getId() == user.getId()) {
+                if (archived.getStorageKey() != null) {
+                    garbage.discard(List.of(archived.getStorageKey()));
+                }
                 entityManager.remove(archived);
                 archivedRemoved++;
             } else {

@@ -362,7 +362,9 @@ public class InactiveMindmapMigrationService {
         mindmap.setLastEditor(user); // Use the reactivated user as last editor
         mindmap.setCreationTime(inactiveMindmap.getCreationTime());
         mindmap.setLastModificationTime(Calendar.getInstance()); // Update modification time to now
-        mindmap.setZippedXml(inactiveMindmap.getZippedXml());
+        // Wherever it is: an object of the bucket goes back to the map, not copied.
+        mindmap.takeContent(inactiveMindmap.getColumn(), inactiveMindmap.getStorageKey(),
+                inactiveMindmap.getContentVersion());
 
         return mindmap;
     }

@@ -16,9 +16,11 @@
  *   limitations under the License.
  */
 
+
 package com.wisemapping.model;
 
 import com.fasterxml.jackson.annotation.JsonIgnore;
+import com.wisemapping.storage.MapContents;
 import jakarta.persistence.Basic;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -35,6 +37,10 @@ import java.io.Serializable;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
+/**
+ * The content a map has now. It is either in the column {@code xml} or, with {@code storage_key}, in the bucket
+ * (see {@link MapContents}); {@code content_version} is its {@link ContentVersion}, whichever it is.
+ */
 @Entity
 @Table(name = "mindmap_xml")
 public class MindmapXml implements Serializable {
@@ -49,15 +55,40 @@ public class MindmapXml implements Serializable {
     @JsonIgnore
     private Mindmap mindmap;
 
+    /** Empty while the content is in the bucket, unless its copy here has not been released yet. */
     @Lob
     @Basic(fetch = FetchType.LAZY)
     @Column(name = "xml", nullable = false)
     @org.hibernate.annotations.JdbcTypeCode(java.sql.Types.VARBINARY)
     private byte[] zippedXml = new byte[] {};
 
+    /** The object of the bucket with the content; null while it is only in the column. */
+    @Column(name = "storage_key")
+    private String storageKey;
+
+    /** Null in the rows written before it was kept. */
+    @Column(name = "content_version")
+    private String contentVersion;
+
+    /** The content once it was set, or read from the bucket. */
+    @Transient
+    private byte[] content;
+
+    /** Whether the content was set since the row was read: a save then writes it. */
+    @Transient
+    private boolean changed;
+
+    /** The version, when the row has none and it was worked out from the column. */
+    @Transient
+    private String computedVersion;
+
     /** As it was read from the database, whatever it is set to later. */
     @Transient
-    private byte[] storedXml;
+    private Stored stored;
+
+    /** What a row had when it was read. */
+    record Stored(@NotNull byte[] column, @Nullable String storageKey, @Nullable String contentVersion) {
+    }
 
     public MindmapXml() {
     }
@@ -85,20 +116,89 @@ public class MindmapXml implements Serializable {
 
     @PostLoad
     void loaded() {
-        storedXml = zippedXml;
+        stored = new Stored(getColumn(), storageKey, contentVersion);
     }
 
     @Nullable
-    byte[] getStoredXml() {
-        return storedXml;
+    Stored getStored() {
+        return stored;
     }
 
+    /** The key it was read with: the object a save replaces. */
+    @Nullable
+    public String getStoredKey() {
+        return stored == null ? null : stored.storageKey();
+    }
+
+    /** The content, read from the bucket the first time when it is there. */
     @NotNull
     public byte[] getZippedXml() {
+        if (content == null) {
+            content = storageKey == null ? getColumn() : MapContents.read(storageKey, getContentVersion(), getColumn());
+        }
+        return content;
+    }
+
+    /** A new content: a save writes it to where new contents go. */
+    public void setZippedXml(@NotNull byte[] zippedXml) {
+        this.content = zippedXml;
+        this.zippedXml = zippedXml;
+        this.storageKey = null;
+        this.contentVersion = ContentVersion.ofZipped(zippedXml);
+        this.computedVersion = null;
+        this.changed = true;
+    }
+
+    /**
+     * The content of another row, such as that of an archived map, wherever it is: it stays there, and a save does
+     * not write it again.
+     */
+    public void takeContent(@NotNull byte[] column, @Nullable String storageKey, @Nullable String contentVersion) {
+        this.zippedXml = column;
+        this.storageKey = storageKey;
+        this.contentVersion = contentVersion;
+        this.content = null;
+        this.computedVersion = null;
+        this.changed = false;
+    }
+
+    /** The content is now in the bucket, with that key: the column keeps nothing. */
+    public void storedAt(@NotNull String storageKey) {
+        final byte[] value = getZippedXml();
+        this.storageKey = storageKey;
+        this.zippedXml = new byte[] {};
+        this.content = value;
+        this.changed = false;
+    }
+
+    /** It was written where new contents go. */
+    public void markWritten() {
+        this.changed = false;
+    }
+
+    public boolean isChanged() {
+        return changed;
+    }
+
+    @Nullable
+    public String getStorageKey() {
+        return storageKey;
+    }
+
+    /** The column as it is, without the content of the bucket. */
+    @NotNull
+    public byte[] getColumn() {
         return zippedXml != null ? zippedXml : new byte[] {};
     }
 
-    public void setZippedXml(@NotNull byte[] zippedXml) {
-        this.zippedXml = zippedXml;
+    @NotNull
+    public String getContentVersion() {
+        if (contentVersion != null) {
+            return contentVersion;
+        }
+        if (computedVersion == null) {
+            computedVersion = ContentVersion.ofZipped(getColumn());
+        }
+        return computedVersion;
     }
 }

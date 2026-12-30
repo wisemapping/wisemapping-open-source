@@ -18,6 +18,7 @@
 
 package com.wisemapping.model;
 
+import com.wisemapping.storage.MapContents;
 import com.wisemapping.util.ZipUtils;
 import org.hibernate.annotations.LazyGroup;
 import org.jetbrains.annotations.NotNull;
@@ -50,6 +51,22 @@ public class MindMapHistory {
 
     @Column(name = "mindmap_id")
     private int mindmapId;
+
+    /** The object of the bucket with this version; null while it is in the column. */
+    @Column(name = "storage_key")
+    private String storageKey;
+
+    /** The {@link ContentVersion}; null in the rows written before it was kept. */
+    @Column(name = "content_version")
+    private String contentVersion;
+
+    /** Read from the bucket. */
+    @Transient
+    private byte[] content;
+
+    /** The version of a row written before it was kept, worked out from the column. Not written back. */
+    @Transient
+    private String computedVersion;
 
     public MindMapHistory() {
 
@@ -89,12 +106,52 @@ public class MindMapHistory {
         this.editor = editor;
     }
 
+    /** The content, read from the bucket when it is there. */
+    @NotNull
     public byte[] getZippedXml() {
-        return zippedXml;
+        if (content == null) {
+            content = storageKey == null ? getColumn() : MapContents.read(storageKey, getContentVersion(), getColumn());
+        }
+        return content;
     }
 
-    public void setZippedXml(byte[] value) {
+    /** A content kept in the column. */
+    public void setZippedXml(@NotNull byte[] value) {
         zippedXml = value;
+        content = value;
+        storageKey = null;
+        contentVersion = ContentVersion.ofZipped(value);
+    }
+
+    /** A content kept in the bucket, with that key. */
+    public void setStored(@NotNull String storageKey, @NotNull String contentVersion) {
+        this.zippedXml = new byte[]{};
+        this.content = null;
+        this.storageKey = storageKey;
+        this.contentVersion = contentVersion;
+    }
+
+    /** The column as it is, without the content of the bucket. */
+    @NotNull
+    public byte[] getColumn() {
+        return zippedXml != null ? zippedXml : new byte[]{};
+    }
+
+    @Nullable
+    public String getStorageKey() {
+        return storageKey;
+    }
+
+    /** Worked out from the column in the rows written before it was kept. */
+    @NotNull
+    public String getContentVersion() {
+        if (contentVersion != null) {
+            return contentVersion;
+        }
+        if (computedVersion == null) {
+            computedVersion = ContentVersion.ofZipped(getColumn());
+        }
+        return computedVersion;
     }
 
     public byte[] getUnzipXml() throws IOException {

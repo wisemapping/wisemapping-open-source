@@ -19,6 +19,7 @@
 package com.wisemapping.model;
 
 import com.fasterxml.jackson.annotation.JsonIgnore;
+import com.wisemapping.storage.MapContents;
 import jakarta.persistence.*;
 import org.hibernate.annotations.LazyGroup;
 import org.hibernate.annotations.NotFound;
@@ -78,6 +79,22 @@ public class InactiveMindmap implements Serializable {
     @org.hibernate.annotations.JdbcTypeCode(java.sql.Types.VARBINARY)
     private byte[] zippedXml;
 
+    /** The object of the bucket with the content, which it keeps from the map; null while it is in the column. */
+    @Column(name = "storage_key")
+    private String storageKey;
+
+    @Column(name = "content_version")
+    private String contentVersion;
+
+    /** Where the content of the map was when it was archived. */
+    @Column(name = "content_store")
+    @Convert(converter = ContentLocationConverter.class)
+    private ContentLocation contentLocation;
+
+    /** Read from the bucket. */
+    @Transient
+    private byte[] content;
+
     @Column(name = "migration_date")
     private Calendar migrationDate;
 
@@ -97,7 +114,17 @@ public class InactiveMindmap implements Serializable {
         this.description = originalMindmap.getDescription();
         this.isPublic = originalMindmap.isPublic();
         this.title = originalMindmap.getTitle();
-        this.zippedXml = originalMindmap.getZippedXml();
+        // Wherever it is: the content of the bucket stays where it is, and this row points to it.
+        final MindmapXml xml = originalMindmap.getMindmapXml();
+        if (xml != null) {
+            this.zippedXml = xml.getColumn();
+            this.storageKey = xml.getStorageKey();
+            this.contentVersion = xml.getContentVersion();
+        } else {
+            this.zippedXml = new byte[]{};
+            this.contentVersion = ContentVersion.ofZipped(this.zippedXml);
+        }
+        this.contentLocation = xml != null && xml.getStorageKey() != null ? ContentLocation.S3 : ContentLocation.DATABASE;
         this.migrationDate = Calendar.getInstance();
         this.migrationReason = migrationReason;
     }
@@ -183,12 +210,41 @@ public class InactiveMindmap implements Serializable {
         this.title = title;
     }
 
+    /** The content, read from the bucket when it is there. */
     public byte[] getZippedXml() {
-        return zippedXml;
+        if (content == null) {
+            content = storageKey == null ? getColumn() : MapContents.read(storageKey, getContentVersion(), getColumn());
+        }
+        return content;
     }
 
     public void setZippedXml(byte[] zippedXml) {
         this.zippedXml = zippedXml;
+        this.content = zippedXml;
+        this.storageKey = null;
+        this.contentVersion = zippedXml == null ? null : ContentVersion.ofZipped(zippedXml);
+    }
+
+    /** The column as it is, without the content of the bucket. */
+    @org.jetbrains.annotations.NotNull
+    public byte[] getColumn() {
+        return zippedXml != null ? zippedXml : new byte[]{};
+    }
+
+    @org.jetbrains.annotations.Nullable
+    public String getStorageKey() {
+        return storageKey;
+    }
+
+    /** Worked out from the column in the rows archived before it was kept. */
+    @org.jetbrains.annotations.NotNull
+    public String getContentVersion() {
+        return contentVersion != null ? contentVersion : ContentVersion.ofZipped(getColumn());
+    }
+
+    @org.jetbrains.annotations.NotNull
+    public ContentLocation getContentLocation() {
+        return contentLocation == null ? ContentLocation.DATABASE : contentLocation;
     }
 
     public Calendar getMigrationDate() {
