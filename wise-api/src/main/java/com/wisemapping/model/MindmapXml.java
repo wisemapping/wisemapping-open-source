@@ -20,10 +20,14 @@
 package com.wisemapping.model;
 
 import com.fasterxml.jackson.annotation.JsonIgnore;
+import com.wisemapping.storage.ContentReader;
+import com.wisemapping.storage.MapContentBinding;
 import com.wisemapping.storage.MapContents;
+import com.wisemapping.storage.ReadsContent;
 import jakarta.persistence.Basic;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EntityListeners;
 import jakarta.persistence.FetchType;
 import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
@@ -43,7 +47,8 @@ import org.jetbrains.annotations.Nullable;
  */
 @Entity
 @Table(name = "mindmap_xml")
-public class MindmapXml implements Serializable {
+@EntityListeners(MapContentBinding.class)
+public class MindmapXml implements Serializable, ReadsContent {
 
     @Id
     @Column(name = "mindmap_id")
@@ -71,6 +76,10 @@ public class MindmapXml implements Serializable {
     private String contentVersion;
 
     /** The content once it was set, or read from the bucket. */
+    /** Where it reads its content from the bucket: the store of the API that loaded it. */
+    @Transient
+    private ContentReader reader;
+
     @Transient
     private byte[] content;
 
@@ -134,7 +143,7 @@ public class MindmapXml implements Serializable {
     @NotNull
     public byte[] getZippedXml() {
         if (content == null) {
-            content = storageKey == null ? getColumn() : MapContents.read(storageKey, getContentVersion(), getColumn());
+            content = storageKey == null ? getColumn() : MapContents.read(reader, storageKey, getContentVersion(), this::getColumn);
         }
         return content;
     }
@@ -145,7 +154,7 @@ public class MindmapXml implements Serializable {
         this.zippedXml = zippedXml;
         this.storageKey = null;
         this.contentVersion = ContentVersion.ofZipped(zippedXml);
-        this.computedVersion = null;
+        this.computedVersion = this.contentVersion;
         this.changed = true;
     }
 
@@ -191,14 +200,23 @@ public class MindmapXml implements Serializable {
         return zippedXml != null ? zippedXml : new byte[] {};
     }
 
+    /**
+     * Kept for a row in the bucket, which is checked against it. A row in the column has it worked out from the
+     * bytes: the release before this one writes the column without it, so after a rollback it may be out of date.
+     */
     @NotNull
     public String getContentVersion() {
-        if (contentVersion != null) {
+        if (storageKey != null && contentVersion != null) {
             return contentVersion;
         }
         if (computedVersion == null) {
             computedVersion = ContentVersion.ofZipped(getColumn());
         }
         return computedVersion;
+    }
+
+    @Override
+    public void readWith(@NotNull ContentReader reader) {
+        this.reader = reader;
     }
 }

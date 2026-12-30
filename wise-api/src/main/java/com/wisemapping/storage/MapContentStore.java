@@ -47,7 +47,7 @@ import java.util.function.Supplier;
  * deleted right away; one that a row stops pointing to goes to {@code map_content_garbage}, for the sweep.
  */
 @Component
-public class MapContentStore {
+public class MapContentStore implements ContentReader {
     private static final Logger logger = LoggerFactory.getLogger(MapContentStore.class);
 
     private final StorageProperties.MapContent settings;
@@ -128,10 +128,12 @@ public class MapContentStore {
      * else, the copy that the row may still have in its column is served instead, as long as it is the same version.
      */
     @NotNull
-    public byte[] read(@NotNull String key, @NotNull String expectedVersion, @NotNull byte[] column) {
+    @Override
+    public byte[] read(@NotNull String key, @NotNull String expectedVersion, @NotNull Supplier<byte[]> columnOf) {
         try {
             return fetch(key, expectedVersion);
         } catch (RuntimeException e) {
+            final byte[] column = columnOf.get();
             if (column.length > 0 && ContentVersion.ofZipped(column).equals(expectedVersion)) {
                 fallbacks.increment();
                 logger.warn("The content of a map is served from the database: the bucket could not give it", e);
@@ -170,6 +172,11 @@ public class MapContentStore {
         storageKeys.forEach(keys::check);
         timed("delete", () -> bucket().delete(storageKeys));
         storageKeys.forEach(cache::remove);
+    }
+
+    /** Forgets what was read: the next read of each key goes to the bucket, and checks it again. */
+    public void clearCache() {
+        cache.clear();
     }
 
     @NotNull

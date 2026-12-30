@@ -18,7 +18,10 @@
 
 package com.wisemapping.model;
 
+import com.wisemapping.storage.ContentReader;
+import com.wisemapping.storage.MapContentBinding;
 import com.wisemapping.storage.MapContents;
+import com.wisemapping.storage.ReadsContent;
 import com.wisemapping.util.ZipUtils;
 import org.hibernate.annotations.LazyGroup;
 import org.jetbrains.annotations.NotNull;
@@ -30,7 +33,8 @@ import java.util.Calendar;
 
 @Entity
 @Table(name = "mindmap_history")
-public class MindMapHistory {
+@EntityListeners(MapContentBinding.class)
+public class MindMapHistory implements ReadsContent {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private int id;
@@ -61,6 +65,10 @@ public class MindMapHistory {
     private String contentVersion;
 
     /** Read from the bucket. */
+    /** Where it reads its content from the bucket: the store of the API that loaded it. */
+    @Transient
+    private ContentReader reader;
+
     @Transient
     private byte[] content;
 
@@ -110,7 +118,7 @@ public class MindMapHistory {
     @NotNull
     public byte[] getZippedXml() {
         if (content == null) {
-            content = storageKey == null ? getColumn() : MapContents.read(storageKey, getContentVersion(), getColumn());
+            content = storageKey == null ? getColumn() : MapContents.read(reader, storageKey, getContentVersion(), this::getColumn);
         }
         return content;
     }
@@ -121,6 +129,7 @@ public class MindMapHistory {
         content = value;
         storageKey = null;
         contentVersion = ContentVersion.ofZipped(value);
+        computedVersion = contentVersion;
     }
 
     /** A content kept in the bucket, with that key. */
@@ -142,10 +151,13 @@ public class MindMapHistory {
         return storageKey;
     }
 
-    /** Worked out from the column in the rows written before it was kept. */
+    /**
+     * Kept for a row in the bucket, which is checked against it. A row in the column has it worked out from the
+     * bytes: the release before this one writes the column without it, so after a rollback it may be out of date.
+     */
     @NotNull
     public String getContentVersion() {
-        if (contentVersion != null) {
+        if (storageKey != null && contentVersion != null) {
             return contentVersion;
         }
         if (computedVersion == null) {
@@ -156,5 +168,10 @@ public class MindMapHistory {
 
     public byte[] getUnzipXml() throws IOException {
         return ZipUtils.zipToBytes(getZippedXml());
+    }
+
+    @Override
+    public void readWith(@NotNull ContentReader reader) {
+        this.reader = reader;
     }
 }

@@ -1264,17 +1264,18 @@ public class MindmapManagerImpl
     public Optional<SavedVersion> findSavedVersion(int mindmapId) {
         // Its version, without its content, which may be in the bucket.
         final TypedQuery<Object[]> query = entityManager.createQuery(
-                "SELECT x.contentVersion, e.id FROM com.wisemapping.model.Mindmap m " +
+                "SELECT x.contentVersion, x.storageKey, e.id FROM com.wisemapping.model.Mindmap m " +
                         "JOIN m.mindmapXml x LEFT JOIN m.lastEditor e WHERE m.id = :mindmapId",
                 Object[].class);
         query.setParameter("mindmapId", mindmapId);
         return query.getResultStream().findFirst().map(row -> {
-            final String version = row[0] != null ? (String) row[0] : ContentVersion.ofZipped(entityManager.createQuery(
+            // The kept one only for a content in the bucket (see MindmapXml#getContentVersion).
+            final String version = row[0] != null && row[1] != null ? (String) row[0] : ContentVersion.ofZipped(entityManager.createQuery(
                             "SELECT x.zippedXml FROM com.wisemapping.model.MindmapXml x WHERE x.mindmapId = :mindmapId",
                             byte[].class)
                     .setParameter("mindmapId", mindmapId)
                     .getSingleResult());
-            return new SavedVersion(version, (Integer) row[1]);
+            return new SavedVersion(version, (Integer) row[2]);
         });
     }
 

@@ -20,10 +20,14 @@
 package com.wisemapping.storage;
 
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
+
+import java.util.function.Supplier;
 
 /**
- * How the entities read a content kept in the bucket. They are not beans, and a merge copies only what is persisted,
- * so they reach the store of the running API here rather than through a reference of their own.
+ * How an entity reads a content kept in the bucket: with the reader that {@link MapContentBinding} gave it when it
+ * was loaded, or else with the store of the running API. Entities are not beans, and a merge copies only what is
+ * persisted, so one that was never loaded, such as a map restored from the archive, has no reader of its own.
  */
 public final class MapContents {
     private static volatile MapContentStore store;
@@ -38,15 +42,17 @@ public final class MapContents {
     /**
      * The content of an object, checked against the version that its row says it has.
      *
-     * @param column what the row still has in the column, given when the object can not be read
+     * @param bound  the reader of the entity, if it has one
+     * @param column what the row still has in the column, only read when the object can not be
      */
     @NotNull
-    public static byte[] read(@NotNull String storageKey, @NotNull String contentVersion, @NotNull byte[] column) {
-        final MapContentStore current = store;
-        if (current == null) {
+    public static byte[] read(@Nullable ContentReader bound, @NotNull String storageKey,
+                              @NotNull String contentVersion, @NotNull Supplier<byte[]> column) {
+        final ContentReader reader = bound != null ? bound : store;
+        if (reader == null) {
             throw new IllegalStateException("The content of a map is in a bucket, and the API has none set up "
                     + "(app.storage.s3)");
         }
-        return current.read(storageKey, contentVersion, column);
+        return reader.read(storageKey, contentVersion, column);
     }
 }

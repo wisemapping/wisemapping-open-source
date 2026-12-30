@@ -19,7 +19,10 @@
 package com.wisemapping.model;
 
 import com.fasterxml.jackson.annotation.JsonIgnore;
+import com.wisemapping.storage.ContentReader;
+import com.wisemapping.storage.MapContentBinding;
 import com.wisemapping.storage.MapContents;
+import com.wisemapping.storage.ReadsContent;
 import jakarta.persistence.*;
 import org.hibernate.annotations.LazyGroup;
 import org.hibernate.annotations.NotFound;
@@ -34,7 +37,8 @@ import java.util.Calendar;
  */
 @Entity
 @Table(name = "mindmap_inactive_user")
-public class InactiveMindmap implements Serializable {
+@EntityListeners(MapContentBinding.class)
+public class InactiveMindmap implements Serializable, ReadsContent {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -92,6 +96,10 @@ public class InactiveMindmap implements Serializable {
     private ContentLocation contentLocation;
 
     /** Read from the bucket. */
+    /** Where it reads its content from the bucket: the store of the API that loaded it. */
+    @Transient
+    private ContentReader reader;
+
     @Transient
     private byte[] content;
 
@@ -213,7 +221,7 @@ public class InactiveMindmap implements Serializable {
     /** The content, read from the bucket when it is there. */
     public byte[] getZippedXml() {
         if (content == null) {
-            content = storageKey == null ? getColumn() : MapContents.read(storageKey, getContentVersion(), getColumn());
+            content = storageKey == null ? getColumn() : MapContents.read(reader, storageKey, getContentVersion(), this::getColumn);
         }
         return content;
     }
@@ -236,10 +244,13 @@ public class InactiveMindmap implements Serializable {
         return storageKey;
     }
 
-    /** Worked out from the column in the rows archived before it was kept. */
+    /**
+     * Kept for a row in the bucket, which is checked against it. A row in the column has it worked out from the
+     * bytes: the release before this one writes the column without it, so after a rollback it may be out of date.
+     */
     @org.jetbrains.annotations.NotNull
     public String getContentVersion() {
-        return contentVersion != null ? contentVersion : ContentVersion.ofZipped(getColumn());
+        return storageKey != null && contentVersion != null ? contentVersion : ContentVersion.ofZipped(getColumn());
     }
 
     @org.jetbrains.annotations.NotNull
@@ -287,5 +298,10 @@ public class InactiveMindmap implements Serializable {
                 ", migrationDate=" + migrationDate +
                 ", migrationReason='" + migrationReason + '\'' +
                 '}';
+    }
+
+    @Override
+    public void readWith(@org.jetbrains.annotations.NotNull ContentReader reader) {
+        this.reader = reader;
     }
 }

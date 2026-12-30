@@ -57,6 +57,11 @@ final class ContentCache {
         }
     }
 
+    synchronized void clear() {
+        entries.clear();
+        bytes = 0;
+    }
+
     synchronized void remove(@NotNull String key) {
         final byte[] removed = entries.remove(key);
         if (removed != null) {

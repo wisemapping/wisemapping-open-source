@@ -177,8 +177,9 @@ public class Mindmap implements Serializable {
         if (stored == null || storedTime == null) {
             return Optional.empty();
         }
-        final String version = stored.contentVersion() != null ? stored.contentVersion()
-                : ContentVersion.ofZipped(stored.column());
+        // As MindmapXml#getContentVersion: the one kept only for a content in the bucket.
+        final String version = stored.storageKey() != null && stored.contentVersion() != null
+                ? stored.contentVersion() : ContentVersion.ofZipped(stored.column());
         return version.equals(getContentVersion()) ? Optional.empty()
                 : Optional.of(new StoredContent(stored.column(), stored.storageKey(), version, storedTime, storedEditor));
     }
