@@ -96,6 +96,12 @@ public class BatchJobRun {
         startedAt = Calendar.getInstance();
     }
 
+    /** What it did so far, while it runs: the counts the end replaces. */
+    public void progress(int processed, int changed) {
+        itemsProcessed = processed;
+        itemsChanged = changed;
+    }
+
     public void succeed(long durationMs, @Nullable Integer processed, int changed) {
         status = Status.SUCCEEDED;
         this.durationMs = durationMs;
