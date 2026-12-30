@@ -371,14 +371,7 @@ public class MindmapManagerImpl
             // All of it was in the bucket, and what was just written went there too.
             return;
         } else {
-            // How many versions it has, and how many of them are in the bucket.
-            final Object[] counts = entityManager.createQuery("SELECT COUNT(h), COUNT(h.storageKey) "
-                            + "FROM com.wisemapping.model.MindMapHistory h WHERE h.mindmapId = :id", Object[].class)
-                    .setParameter("id", mindMap.getId())
-                    .getSingleResult();
-            final long all = ((Number) counts[0]).longValue();
-            final long inBucket = ((Number) counts[1]).longValue();
-            mindMap.setContentLocation(ContentLocation.of(currentInBucket, all > inBucket, inBucket > 0));
+            mindMap.setContentLocation(ContentLocations.of(entityManager, mindMap.getId(), currentInBucket));
         }
     }
 

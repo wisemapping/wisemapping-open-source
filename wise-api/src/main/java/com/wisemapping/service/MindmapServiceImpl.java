@@ -55,6 +55,8 @@ public class MindmapServiceImpl
     private String adminUser;
     @Autowired
     private ApplicationEventPublisher eventPublisher;
+    @Autowired
+    private MapContentMover mapContentMover;
 
     @Override
     public boolean hasPermissions(@Nullable Account user, int mapId, @NotNull CollaborationRole grantedRole) {
@@ -206,6 +208,8 @@ public class MindmapServiceImpl
             throw new WiseMappingException("Map seems not to be a valid mindmap: '" + xml + "'");
         }
         mindmapManager.updateMindmap(mindmap, saveHistory);
+        // Edited: what it still has in the database follows its new content to the bucket.
+        mapContentMover.opened(mindmap);
     }
 
     @Override

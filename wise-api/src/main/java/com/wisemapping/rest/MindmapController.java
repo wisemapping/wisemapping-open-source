@@ -87,6 +87,9 @@ public class MindmapController {
     private MapRoomService mapRoomService;
 
     @Autowired
+    private MapContentMover mapContentMover;
+
+    @Autowired
     private SaveLimiter saveLimiter;
 
     @Autowired
@@ -360,6 +363,8 @@ public class MindmapController {
         String xmlStr = shared.isPresent() ? shared.get().xml() : getMapXmlString(mindmap);
         response.setHeader(MapVersion.HEADER, mindmap.getContentVersion());
         setDownloadOnly(response);
+        // Opened in the editor or as a public map, not by a preview or a list: the most used maps move first.
+        mapContentMover.opened(mindmap);
         return xmlStr.getBytes(StandardCharsets.UTF_8);
     }
 
