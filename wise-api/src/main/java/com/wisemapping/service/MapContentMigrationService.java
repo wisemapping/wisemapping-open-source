@@ -21,6 +21,7 @@ package com.wisemapping.service;
 
 import com.wisemapping.dao.MapContentMigrator;
 import com.wisemapping.model.ContentLocation;
+import com.wisemapping.scheduler.JobProgress;
 import com.wisemapping.scheduler.JobResult;
 import com.wisemapping.storage.ContentIntegrityException;
 import com.wisemapping.storage.MapContentStore;
@@ -100,6 +101,12 @@ public class MapContentMigrationService {
     /** Processed are the maps it looked at, archived ones included; changed the rows it pointed to the bucket. */
     @NotNull
     public JobResult migrate() {
+        return migrate(JobProgress.NONE);
+    }
+
+    /** @param progress told the counts after each page, so the run shows them before it ends */
+    @NotNull
+    public JobResult migrate(@NotNull JobProgress progress) {
         checkBucket();
         final Instant deadline = Instant.now().plus(maxDuration);
         int processed = 0;
@@ -118,7 +125,7 @@ public class MapContentMigrationService {
                         id -> migrator.moveMap(id, "migration"));
                 processed += page.size();
                 after = page.getLast();
-                progress(processed, moved);
+                progress(progress, processed, moved);
             }
             int afterId = Integer.MIN_VALUE;
             while (Instant.now().isBefore(deadline)) {
@@ -130,7 +137,7 @@ public class MapContentMigrationService {
                         id -> migrator.moveInactive(id, "migration"));
                 processed += page.size();
                 afterId = page.getLast();
-                progress(processed, moved);
+                progress(progress, processed, moved);
             }
         } finally {
             if (workers != null) {
@@ -146,6 +153,12 @@ public class MapContentMigrationService {
     /** Processed are the rows it looked at; changed those whose column it emptied. */
     @NotNull
     public JobResult release() {
+        return release(JobProgress.NONE);
+    }
+
+    /** @param progress told the counts after each page, so the run shows them before it ends */
+    @NotNull
+    public JobResult release(@NotNull JobProgress progress) {
         checkBucket();
         final Instant deadline = Instant.now().plus(maxDuration);
         int processed = 0;
@@ -164,7 +177,7 @@ public class MapContentMigrationService {
                 }
                 processed += page.size();
                 afterId = page.getLast();
-                progress(processed, released);
+                progress(progress, processed, released);
             }
         }
         return new JobResult(processed, released);
@@ -315,9 +328,14 @@ public class MapContentMigrationService {
         return changed != null && changed == 1;
     }
 
-    private static void progress(int processed, int changed) {
-        if (processed % 10_000 < PAGE) {
-            logger.info("Map content: {} looked at, {} changed so far", processed, changed);
+    /** After each page: to the run, and to the log. */
+    private static void progress(@NotNull JobProgress progress, int processed, int changed) {
+        logger.info("Map content: {} looked at, {} changed so far", processed, changed);
+        try {
+            progress.report(processed, changed);
+        } catch (RuntimeException e) {
+            // The run goes on: only what it shows waits for the next page.
+            logger.warn("The progress of the map content job could not be recorded ({})", e.getClass().getSimpleName());
         }
     }
 }

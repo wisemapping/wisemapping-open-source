@@ -41,6 +41,8 @@ import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.nio.charset.StandardCharsets;
+import java.util.List;
+import java.util.ArrayList;
 
 import static com.wisemapping.dao.DaoTestSupport.persistAccount;
 import static com.wisemapping.dao.DaoTestSupport.persistHistory;
@@ -103,6 +105,26 @@ class MapContentMigrationIntegrationTest {
         assertNotNull(inactive.getStorageKey());
         assertEquals(ContentLocation.S3, inactive.getContentLocation());
         assertTrue(new String(ZipUtils.zipToBytes(inactive.getZippedXml()), StandardCharsets.UTF_8).contains("archived"));
+    }
+
+    @Test
+    void theMigrationTellsWhatItDidAfterEachPage() throws Exception {
+        final Account owner = persistAccount(entityManager, "migration-progress");
+        persistMindmap(entityManager, owner, "followed", false);
+        archived(owner, "followed archived");
+        entityManager.flush();
+        entityManager.clear();
+        final List<int[]> reports = new ArrayList<>();
+
+        final JobResult result = migration().migrate((processed, changed) -> reports.add(new int[]{processed, changed}));
+
+        assertTrue(reports.size() >= 2, "A page of maps and one of archived maps: " + reports.size());
+        final int[] lastReport = reports.getLast();
+        assertEquals(result.processed(), lastReport[0], "The last report is the result");
+        assertEquals(result.changed(), lastReport[1]);
+        for (int i = 1; i < reports.size(); i++) {
+            assertTrue(reports.get(i)[0] >= reports.get(i - 1)[0], "The counts only grow");
+        }
     }
 
     @Test
