@@ -25,11 +25,19 @@ import org.jetbrains.annotations.NotNull;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.time.LocalDateTime;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipInputStream;
 import java.util.zip.ZipOutputStream;
 
 public class ZipUtils {
+
+    /**
+     * The date of every entry: without one it is the current time, and the same content would be zipped to other
+     * bytes each time, when they are compared to know whether a map changed. Local, so that the time zone of the
+     * server does not matter, and after 1980-01-01, which is stored with the time zone.
+     */
+    private static final LocalDateTime ENTRY_TIME = LocalDateTime.of(2000, 1, 1, 0, 0);
 
     public static byte[] zipToBytes(byte[] zip) throws IOException {
         if (zip == null) {
@@ -49,6 +57,7 @@ public class ZipUtils {
         final ByteArrayOutputStream byteArray = new ByteArrayOutputStream();
         try (ZipOutputStream zip = new ZipOutputStream(byteArray)) {
             ZipEntry zEntry = new ZipEntry("content");
+            zEntry.setTimeLocal(ENTRY_TIME);
             zip.putNextEntry(zEntry);
             IOUtils.write(content, zip);
             zip.closeEntry();

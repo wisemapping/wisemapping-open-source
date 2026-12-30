@@ -118,7 +118,7 @@ public class StompSecurityInterceptor implements ChannelInterceptor {
             case CONNECT, STOMP -> headers.setUser(authenticate(headers));
             case SUBSCRIBE -> {
                 checkRate(headers);
-                checkSubscription(headers.getUser(), headers.getDestination());
+                checkSubscription(headers.getSessionId(), headers.getUser(), headers.getDestination());
             }
             // Not answered with the room's state: the handlers ignore whoever has not joined it.
             case SEND -> {
@@ -158,17 +158,19 @@ public class StompSecurityInterceptor implements ChannelInterceptor {
         return new UsernamePasswordAuthenticationToken(user, null, user.getAuthorities());
     }
 
-    private void checkSubscription(@Nullable Principal principal, @Nullable String destination) {
+    private void checkSubscription(@Nullable String sessionId, @Nullable Principal principal,
+                                   @Nullable String destination) {
         final UserDetails user = userOf(principal);
         final Matcher matcher = SUBSCRIPTION.matcher(destination != null ? destination : "");
         if (!matcher.matches()) {
             throw new AccessDeniedException("Destination not allowed");
         }
-        final boolean isMember = mapHashes.findId(matcher.group(1) != null ? matcher.group(1) : matcher.group(2))
-                .flatMap(mapId -> mindmapService.findMembership(user.getUserId(), mapId))
-                .isPresent();
-        if (!isMember) {
-            throw new AccessDeniedException("The map is not shared with the user");
+        final int mapId = mapHashes.findId(matcher.group(1) != null ? matcher.group(1) : matcher.group(2))
+                .filter(id -> mindmapService.findMembership(user.getUserId(), id).isPresent())
+                .orElseThrow(() -> new AccessDeniedException("The map is not shared with the user"));
+        // Whether it joins the room or not: it gets what the map's topics send, until it loses the access.
+        if (sessionId != null) {
+            connections.listens(sessionId, user.getUserId(), mapId);
         }
     }
 

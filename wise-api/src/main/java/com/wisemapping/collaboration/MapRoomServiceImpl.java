@@ -55,6 +55,7 @@ import org.springframework.transaction.event.TransactionalEventListener;
 import java.io.IOException;
 import java.time.Clock;
 import java.time.Duration;
+import java.util.HashSet;
 import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
@@ -285,11 +286,17 @@ public class MapRoomServiceImpl implements MapRoomService {
     /** An account was suspended or removed: it leaves every room at once. */
     @TransactionalEventListener(fallbackExecution = true)
     void accountClosed(@NotNull AccountClosedEvent event) {
-        permissions.execute(() -> rooms.mapsOf(event.accountId()).forEach(this::updatePermissions));
+        permissions.execute(() -> {
+            final Set<Integer> mapIds = new HashSet<>(rooms.mapsOf(event.accountId()));
+            mapIds.addAll(connections.mapsListenedBy(event.accountId()));
+            mapIds.forEach(this::updatePermissions);
+        });
     }
 
     void updateAllPermissions() {
-        rooms.mapIds().forEach(this::updatePermissions);
+        final Set<Integer> mapIds = new HashSet<>(rooms.mapIds());
+        mapIds.addAll(connections.mapIds());
+        mapIds.forEach(this::updatePermissions);
     }
 
     private void updatePermissions(int mapId) {
@@ -306,9 +313,14 @@ public class MapRoomServiceImpl implements MapRoomService {
         }
     }
 
-    /** Whoever can not edit the map any more stops doing it, and whoever has no access leaves the room. */
+    /**
+     * Whoever can not edit the map any more stops doing it, and whoever has no access leaves the room. That includes
+     * the connections that only listen to the map's topics, without having joined the room.
+     */
     private void applyPermissions(int mapId) {
-        for (final int accountId : rooms.accountsIn(mapId)) {
+        final Set<Integer> accountIds = new HashSet<>(rooms.accountsIn(mapId));
+        accountIds.addAll(connections.accountsListening(mapId));
+        for (final int accountId : accountIds) {
             final Optional<MapMembership> membership = mindmapService.findMembership(accountId, mapId);
             if (membership.isPresent()) {
                 rooms.updatePermission(mapId, accountId, membership.get().canEdit())
@@ -326,6 +338,7 @@ public class MapRoomServiceImpl implements MapRoomService {
             liveMaps.unlock(mapId, sessionId);
             connections.close(sessionId, reason);
         });
+        connections.closeListeners(mapId, accountId, reason);
     }
 
     private void leave(int mapId, @NotNull String sessionId, boolean closed) {

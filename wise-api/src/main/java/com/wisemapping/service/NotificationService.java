@@ -31,6 +31,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.i18n.LocaleContextHolder;
 import org.springframework.context.MessageSource;
 import org.springframework.stereotype.Service;
+import org.springframework.web.util.HtmlUtils;
 
 import java.util.HashMap;
 import java.util.Locale;
@@ -64,21 +65,23 @@ public class NotificationService {
             // Build the subject ...
             final String subject = messageSource.getMessage("SHARE_MAP.EMAIL_SUBJECT", new Object[]{user.getFullName()}, locale);
 
-            // Pre-render translated messages with parameters
-            final String emailTitle = messageSource.getMessage("SHARE_MAP.EMAIL_TITLE", new Object[]{mapEditUrl, mindmap.getTitle()}, locale);
-            final String emailClickToOpen = messageSource.getMessage("SHARE_MAP.EMAIL_CLICK_TO_OPEN", new Object[]{mapEditUrl, mindmap.getTitle()}, locale);
-            final String emailMessageFrom = messageSource.getMessage("SHARE_MAP.EMAIL_MESSAGE_FROM", new Object[]{user.getEmail()}, locale);
+            // Pre-render translated messages with parameters. The mail is HTML and the messages have tags: what the
+            // user wrote (the title, the message) is escaped, or it would be markup sent from our address.
+            final String title = htmlEscape(mindmap.getTitle());
+            final String emailTitle = messageSource.getMessage("SHARE_MAP.EMAIL_TITLE", new Object[]{htmlEscape(mapEditUrl), title}, locale);
+            final String emailClickToOpen = messageSource.getMessage("SHARE_MAP.EMAIL_CLICK_TO_OPEN", new Object[]{htmlEscape(mapEditUrl), title}, locale);
+            final String emailMessageFrom = messageSource.getMessage("SHARE_MAP.EMAIL_MESSAGE_FROM", new Object[]{htmlEscape(user.getEmail())}, locale);
             final String emailAccountInfo = messageSource.getMessage("SHARE_MAP.EMAIL_ACCOUNT_INFO", null, locale);
             final String emailTeam = messageSource.getMessage("SHARE_MAP.EMAIL_TEAM", null, locale);
 
             // Fill template properties ...
             final Map<String, Object> model = new HashMap<>();
             model.put("mindmap", mindmap);
-            model.put("ownerName", user.getFirstname());
+            model.put("ownerName", htmlEscape(user.getFirstname()));
             model.put("mapEditUrl", mapEditUrl);
             model.put("baseUrl", getBaseUrl());
-            model.put("senderMail", user.getEmail());
-            model.put("message", message);
+            model.put("senderMail", htmlEscape(user.getEmail()));
+            model.put("message", htmlEscape(message));
             model.put("doNotReplay", messageSource.getMessage("EMAIL.DO_NOT_REPLAY", new Object[]{mailerService.getSupportEmail()}, locale));
             
             // Add pre-rendered messages
@@ -131,7 +134,7 @@ public class NotificationService {
 
         try {
             final Map<String, Object> model = new HashMap<>();
-            model.put("firstName", user.getFirstname());
+            model.put("firstName", htmlEscape(user.getFirstname()));
             model.put("messageTitle", messageTitle);
             model.put("messageBody", messageBody);
             model.put("baseUrl", getBaseUrl());
@@ -210,4 +213,10 @@ public class NotificationService {
         this.messageSource = messageSource;
     }
 
+
+    /** For what a user wrote, in an HTML mail. */
+    @Nullable
+    private static String htmlEscape(@Nullable String text) {
+        return text != null ? HtmlUtils.htmlEscape(text) : null;
+    }
 }

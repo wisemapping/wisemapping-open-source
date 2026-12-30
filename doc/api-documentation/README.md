@@ -108,11 +108,11 @@ http://localhost:8080/api/restful
 |--------|----------|-------------|---------------|
 | GET | `/maps` | Get user's mindmaps | Yes |
 | POST | `/maps` | Create new mindmap | Yes |
-| GET | `/maps/{id}` | Get mindmap details | Yes |
+| GET | `/maps/{id}` | Get mindmap details. `creator` and `owner` (emails) are `null` for whoever the map is not shared with | Yes |
 | PUT | `/maps/{id}` | Update mindmap properties | Yes |
 | DELETE | `/maps/{id}` | Delete mindmap | Yes |
 | GET | `/maps/legacy/{number}` | Get the `id` of a map from the number in an old link | No* |
-| GET | `/maps/{id}/metadata` | Get mindmap metadata | No* |
+| GET | `/maps/{id}/metadata` | Get mindmap metadata. `createdBy` (email) is `null` for whoever the map is not shared with; `creatorFullName` is always there | No* |
 | PUT | `/maps/{id}/document` | Update mindmap document | Yes |
 | GET | `/maps/{id}/document/xml` | Get mindmap XML | Yes |
 | GET | `/maps/{id}/document/preview` | Get the mindmap XML with only what a small preview draws: the same format, without notes, links, icons, tasks and images, and with the central topic and two levels under it. `204 No Content` when it has no preview: more than 200 topics are left, or it can not be read | No* |
@@ -122,9 +122,9 @@ http://localhost:8080/api/restful
 | PUT | `/maps/{id}/publish` | Update publish status | Yes |
 | GET | `/maps/{id}/starred` | Get starred status | Yes |
 | PUT | `/maps/{id}/starred` | Update starred status | Yes |
-| GET | `/maps/{id}/history` | Get mindmap history | Yes |
+| GET | `/maps/{id}/history` | Get mindmap history. `403 Forbidden` for whoever the map is not shared with, also when it is public | Yes |
 | POST | `/maps/{id}/history/{hid}` | Revert to history version | Yes |
-| GET | `/maps/{id}/{hid}/document/xml` | Get XML from history | Yes |
+| GET | `/maps/{id}/{hid}/document/xml` | Get XML from history. `403 Forbidden` for whoever the map is not shared with, also when it is public | Yes |
 | POST | `/maps/{id}` | Duplicate mindmap | Yes |
 | DELETE | `/maps/batch` | Delete multiple mindmaps | Yes |
 | POST | `/maps/validate-note` | Validate note content | Yes |
@@ -182,8 +182,8 @@ Maps and rooms live in the memory of the API, so they need a single API instance
 | Method | Endpoint | Description | Auth Required |
 |--------|----------|-------------|---------------|
 | GET | `/maps/{id}/collabs` | Get mindmap collaborators, with their emails. `403 Forbidden` for whoever the map is not shared with, also when it is public | Yes |
-| POST | `/maps/{id}/collabs` | Add collaborators | Yes |
-| PUT | `/maps/{id}/collabs` | Update collaborators | Yes |
+| POST | `/maps/{id}/collabs` | Add collaborators. Each one new, or whose role changes, gets an email; `429 Too Many Requests`, with nothing changed, past the invitations an account may send (`collaborationInviteLimiter`, 100 an hour) | Yes |
+| PUT | `/maps/{id}/collabs` | Update collaborators. Same emails and limit as `POST` | Yes |
 | DELETE | `/maps/{id}/collabs` | Remove collaborator | Yes |
 
 ### Labels
