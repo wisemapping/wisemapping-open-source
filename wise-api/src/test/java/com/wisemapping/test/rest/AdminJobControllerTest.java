@@ -76,7 +76,7 @@ class AdminJobControllerTest {
     void listsTheJobsWithTheirSchedule() throws Exception {
         final JsonNode jobs = json(admin.getForEntity(JOBS, String.class), HttpStatus.OK);
 
-        assertEquals(5, jobs.size());
+        assertEquals(7, jobs.size());
         assertEquals("spam-detection", jobs.get(0).get("id").asText());
         assertTrue(jobs.get(0).get("enabled").asBoolean());
         assertTrue(jobs.get(0).hasNonNull("nextRun"));

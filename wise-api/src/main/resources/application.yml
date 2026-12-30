@@ -349,6 +349,20 @@ app:
       batch-size: 25  # Number of users to process in each batch (reduced for memory efficiency)
       mindmap-batch-size: 10  # Number of mindmaps to process in each sub-batch (memory optimization)
       dry-run: false  # Set to true for testing without actual migration
+    # With the maps in a bucket (app.storage): deletes the objects that no row needs any more. Neither runs on its
+    # schedule without a bucket.
+    map-content-sweep:
+      enabled: true
+      cron-expression: "0 */15 * * * *"  # Every 15 minutes, server time
+      delay-minutes: 15  # An object is deleted this long after its row stopped needing it
+      batch-size: 1000  # Keys per DeleteObjects (at most 1000)
+    map-content-reconcile:
+      enabled: true
+      cron-expression: "0 0 4 1 * *"  # The first of each month at 4 AM, server time
+      min-age-hours: 24  # Only objects older than this: a newer one may belong to a save not committed yet
+      delete: false  # By default it only reports. True sends what no row points to to the sweep
+      max-unreferenced-ratio: 0.01  # Deletes nothing if more than 1% of the objects look unreferenced
+      max-unreferenced: 100000  # ... or more than this many
   #  accounts:
   #    exclusion:
   # Mindmap content configuration

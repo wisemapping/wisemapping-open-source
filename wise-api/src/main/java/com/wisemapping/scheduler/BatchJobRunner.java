@@ -25,6 +25,7 @@ import com.wisemapping.model.BatchJobRun.Trigger;
 import com.wisemapping.service.HistoryPurgeService;
 import com.wisemapping.service.InactiveMindmapMigrationService;
 import com.wisemapping.service.InactiveUserService;
+import com.wisemapping.service.MapContentCleanupService;
 import com.wisemapping.service.SpamDetectionBatchService;
 import com.wisemapping.service.SpamUserSuspensionService;
 import org.jetbrains.annotations.NotNull;
@@ -67,6 +68,7 @@ public class BatchJobRunner {
     private final InactiveUserService inactiveUsers;
     private final InactiveMindmapMigrationService inactiveMindmaps;
     private final HistoryPurgeService historyPurge;
+    private final MapContentCleanupService mapContentCleanup;
 
     private final Calendar createdAt = Calendar.getInstance();
     private final Set<BatchJob> active = Collections.synchronizedSet(EnumSet.noneOf(BatchJob.class));
@@ -75,7 +77,7 @@ public class BatchJobRunner {
             @NotNull @Qualifier("taskExecutor") TaskExecutor taskExecutor,
             @NotNull SpamDetectionBatchService spamDetection, @NotNull SpamUserSuspensionService spamUserSuspension,
             @NotNull InactiveUserService inactiveUsers, @NotNull InactiveMindmapMigrationService inactiveMindmaps,
-            @NotNull HistoryPurgeService historyPurge) {
+            @NotNull HistoryPurgeService historyPurge, @NotNull MapContentCleanupService mapContentCleanup) {
         this.runs = runs;
         this.environment = environment;
         this.taskExecutor = taskExecutor;
@@ -84,6 +86,7 @@ public class BatchJobRunner {
         this.inactiveUsers = inactiveUsers;
         this.inactiveMindmaps = inactiveMindmaps;
         this.historyPurge = historyPurge;
+        this.mapContentCleanup = mapContentCleanup;
     }
 
     /** Runs the job in this thread. An error is logged and recorded, never thrown. */
@@ -191,6 +194,8 @@ public class BatchJobRunner {
             case INACTIVE_USER_SUSPENSION -> inactiveUsers.processInactiveUsers();
             case INACTIVE_MINDMAP_MIGRATION -> inactiveMindmaps.processInactiveMindmapMigration();
             case HISTORY_CLEANUP -> new JobResult(null, historyPurge.purgeHistory());
+            case MAP_CONTENT_SWEEP -> mapContentCleanup.sweep();
+            case MAP_CONTENT_RECONCILE -> mapContentCleanup.reconcile();
         };
     }
 

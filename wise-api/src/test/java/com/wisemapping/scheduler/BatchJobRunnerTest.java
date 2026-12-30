@@ -24,6 +24,7 @@ import com.wisemapping.model.BatchJobRun;
 import com.wisemapping.model.BatchJobRun.Status;
 import com.wisemapping.model.BatchJobRun.Trigger;
 import com.wisemapping.service.HistoryPurgeService;
+import com.wisemapping.service.MapContentCleanupService;
 import com.wisemapping.service.InactiveMindmapMigrationService;
 import com.wisemapping.service.InactiveUserService;
 import com.wisemapping.service.SpamDetectionBatchService;
@@ -59,6 +60,8 @@ class BatchJobRunnerTest {
     private InactiveMindmapMigrationService inactiveMindmaps;
     @Mock
     private HistoryPurgeService historyPurge;
+    @Mock
+    private MapContentCleanupService mapContentCleanup;
 
     private final MockEnvironment environment = new MockEnvironment();
     /** What was left to the background, run by hand. */
@@ -75,7 +78,7 @@ class BatchJobRunnerTest {
             return last;
         });
         runner = new BatchJobRunner(runs, environment, background::add, spamDetection, spamUserSuspension,
-                inactiveUsers, inactiveMindmaps, historyPurge);
+                inactiveUsers, inactiveMindmaps, historyPurge, mapContentCleanup);
     }
 
     @Test

@@ -29,7 +29,9 @@ public enum BatchJob {
     SPAM_USER_SUSPENSION("spam-user-suspension", BatchJob.ARGENTINA),
     INACTIVE_USER_SUSPENSION("inactive-user-suspension", BatchJob.ARGENTINA),
     INACTIVE_MINDMAP_MIGRATION("inactive-mindmap-migration", BatchJob.ARGENTINA),
-    HISTORY_CLEANUP("history-cleanup", BatchJob.ARGENTINA);
+    HISTORY_CLEANUP("history-cleanup", BatchJob.ARGENTINA),
+    MAP_CONTENT_SWEEP("map-content-sweep", null),
+    MAP_CONTENT_RECONCILE("map-content-reconcile", null);
 
     /** The time zone of the schedules, as their {@code @Scheduled} says. */
     public static final String ARGENTINA = "America/Argentina/Buenos_Aires";
