@@ -36,8 +36,14 @@ public class VelocityEngineWrapper {
         // Enable backward compatibility settings
         properties.setProperty("introspector.conversion_handler.class", "none");
         properties.setProperty("parser.space_gobbling", "bc");
-        properties.setProperty("parser.allow_hyphen_in_identifiers", "true");
         properties.setProperty("velocimacro.enable_bc_mode", "true");
+
+        // The templates (mail/*.vm, samples/tutorial.vm) use no hyphenated identifiers and
+        // no math, so they need neither deprecated option: identifiers keep the default
+        // (no hyphens) and math is strict. With nothing deprecated left, the warning that
+        // deprecation warnings are on is only noise at every startup.
+        properties.setProperty("runtime.strict_math", "true");
+        properties.setProperty("runtime.deprecation.warn", "false");
 
         this.velocityEngine = new VelocityEngine();
         velocityEngine.setProperties(properties);
