@@ -138,7 +138,7 @@ public class InactiveMindmapManagerImpl implements InactiveMindmapManager {
         garbage.discard(entityManager.createQuery("SELECT im.storageKey FROM InactiveMindmap im "
                         + "WHERE im.creationTime <= :cutoff AND im.storageKey IS NOT NULL", String.class)
                 .setParameter("cutoff", cutoffDate)
-                .getResultList());
+                .getResultList(), MapContentGarbageManager.Reason.ARCHIVE);
         
         return entityManager.createQuery(cd).executeUpdate();
     }
@@ -176,7 +176,7 @@ public class InactiveMindmapManagerImpl implements InactiveMindmapManager {
         assert inactiveMindmap != null : "inactiveMindmap is null";
         // A restored map keeps the object: the sweep only deletes it if no row points to it.
         if (inactiveMindmap.getStorageKey() != null) {
-            garbage.discard(java.util.List.of(inactiveMindmap.getStorageKey()));
+            garbage.discard(java.util.List.of(inactiveMindmap.getStorageKey()), MapContentGarbageManager.Reason.ARCHIVE);
         }
         entityManager.remove(inactiveMindmap);
     }

@@ -36,6 +36,7 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Calendar;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 
@@ -91,6 +92,9 @@ public class MapContentCleanupService {
         if (!store.hasBucket()) {
             return new JobResult(0, 0);
         }
+        // Where what it deletes comes from: the keys discarded since the last sweep, which are about those it deletes
+        // now, 15 minutes later.
+        final Map<MapContentGarbageManager.Reason, Long> sources = garbage.drainDiscarded();
         final Calendar before = Calendar.getInstance();
         before.add(Calendar.SECOND, (int) -sweepDelay.toSeconds());
 
@@ -119,6 +123,10 @@ public class MapContentCleanupService {
             if (processed % 100_000 < done[0]) {
                 logger.info("Map content sweep: {} objects deleted so far", deleted);
             }
+        }
+        if (processed > 0 || !sources.isEmpty()) {
+            logger.info("Map content sweep: {} objects deleted of {} in the queue; discarded since the last sweep: {}",
+                    deleted, processed, sources.isEmpty() ? "none" : sources);
         }
         return new JobResult(processed, deleted);
     }
@@ -170,7 +178,7 @@ public class MapContentCleanupService {
         // To the garbage, so that the sweep checks the references again before it deletes them.
         for (int from = 0; from < unreferenced.size(); from += batchSize) {
             final List<String> batch = unreferenced.subList(from, Math.min(from + batchSize, unreferenced.size()));
-            transaction.executeWithoutResult(status -> garbage.discard(batch));
+            transaction.executeWithoutResult(status -> garbage.discard(batch, MapContentGarbageManager.Reason.RECONCILE));
         }
         return new JobResult(listed, unreferenced.size());
     }

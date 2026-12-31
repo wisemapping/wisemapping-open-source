@@ -429,9 +429,10 @@ public interface MindmapManager {
     /**
      * Remove history entries for a specific mindmap
      * @param mindmapId the mindmap ID
+     * @param reason why, for the count of the objects of the bucket it discards
      * @return number of history entries removed
      */
-    int removeHistoryByMindmapId(int mindmapId);
+    int removeHistoryByMindmapId(int mindmapId, @NotNull com.wisemapping.dao.MapContentGarbageManager.Reason reason);
 
     /**
      * Remove excess history entries for a mindmap, keeping only the most recent ones

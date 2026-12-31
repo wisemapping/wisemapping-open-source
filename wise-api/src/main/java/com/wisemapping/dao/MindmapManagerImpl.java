@@ -354,7 +354,7 @@ public class MindmapManagerImpl
             xml.markWritten();
         }
         if (replacedKey != null && !replacedKey.equals(xml.getStorageKey())) {
-            garbage.discard(List.of(replacedKey));
+            garbage.discard(List.of(replacedKey), MapContentGarbageManager.Reason.SAVE);
         }
     }
 
@@ -536,7 +536,7 @@ public class MindmapManagerImpl
             }
         }
         // Its history goes with it, by the foreign key: its objects first.
-        garbage.discard(garbage.keysOfMap(mindmapId));
+        garbage.discard(garbage.keysOfMap(mindmapId), MapContentGarbageManager.Reason.MAP_DELETED);
         entityManager.remove(managedMindmap);
         entityManager.flush();
         // Evict caches after the delete is safely flushed
@@ -1310,7 +1310,7 @@ public class MindmapManagerImpl
                         String.class)
                 .setParameter("mindmapId", mindmapId)
                 .setParameter("keepIds", keepIds)
-                .getResultList());
+                .getResultList(), MapContentGarbageManager.Reason.HISTORY_CLEANUP);
         // Delete all entries except the ones we want to keep
         final Query deleteQuery = entityManager.createQuery(
                 "DELETE FROM com.wisemapping.model.MindMapHistory h " +
@@ -1698,12 +1698,12 @@ public class MindmapManagerImpl
 
     @Override
     @Transactional
-    public int removeHistoryByMindmapId(int mindmapId) {
+    public int removeHistoryByMindmapId(int mindmapId, @NotNull MapContentGarbageManager.Reason reason) {
         garbage.discard(entityManager.createQuery(
                         "SELECT h.storageKey FROM com.wisemapping.model.MindMapHistory h "
                                 + "WHERE h.mindmapId = :mindmapId AND h.storageKey IS NOT NULL", String.class)
                 .setParameter("mindmapId", mindmapId)
-                .getResultList());
+                .getResultList(), reason);
         final Query query = entityManager.createQuery(
                 "DELETE FROM com.wisemapping.model.MindMapHistory mh WHERE mh.mindmapId = :mindmapId");
         query.setParameter("mindmapId", mindmapId);

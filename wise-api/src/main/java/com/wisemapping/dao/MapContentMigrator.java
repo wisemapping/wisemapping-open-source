@@ -182,7 +182,7 @@ public class MapContentMigrator {
                         LockModeType.PESSIMISTIC_WRITE);
                 if (inactive == null || inactive.getStorageKey() != null
                         || !version.equals(ContentVersion.ofZipped(inactive.getColumn()))) {
-                    garbage.discard(List.of(key));
+                    garbage.discard(List.of(key), MapContentGarbageManager.Reason.MOVE);
                     return false;
                 }
                 entityManager.createQuery("UPDATE com.wisemapping.model.InactiveMindmap i SET i.storageKey = :key, "
@@ -242,7 +242,7 @@ public class MapContentMigrator {
         final boolean taken = attach(key, status -> {
             final MindmapXml xml = entityManager.find(MindmapXml.class, map.id(), LockModeType.PESSIMISTIC_WRITE);
             if (xml == null || xml.getStorageKey() != null || !version.equals(ContentVersion.ofZipped(xml.getColumn()))) {
-                garbage.discard(List.of(key));
+                garbage.discard(List.of(key), MapContentGarbageManager.Reason.MOVE);
                 return false;
             }
             // Without writing the column again.
@@ -280,7 +280,7 @@ public class MapContentMigrator {
                     LockModeType.PESSIMISTIC_WRITE);
             if (history == null || history.getStorageKey() != null
                     || !version.equals(ContentVersion.ofZipped(history.getColumn()))) {
-                garbage.discard(List.of(key));
+                garbage.discard(List.of(key), MapContentGarbageManager.Reason.MOVE);
                 return false;
             }
             entityManager.createQuery("UPDATE com.wisemapping.model.MindMapHistory h SET h.storageKey = :key, "
@@ -304,7 +304,7 @@ public class MapContentMigrator {
             return Boolean.TRUE.equals(transaction.execute(pointTo));
         } catch (RuntimeException e) {
             try {
-                transaction.executeWithoutResult(status -> garbage.discard(List.of(key)));
+                transaction.executeWithoutResult(status -> garbage.discard(List.of(key), MapContentGarbageManager.Reason.MOVE));
             } catch (RuntimeException discardFailed) {
                 logger.warn("An object moved to the bucket could not be discarded ({}): the reconcile finds it",
                         discardFailed.getClass().getSimpleName());

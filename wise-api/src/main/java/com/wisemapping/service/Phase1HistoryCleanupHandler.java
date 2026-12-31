@@ -40,6 +40,7 @@ public class Phase1HistoryCleanupHandler extends AbstractHistoryCleanupHandler {
         logger.debug("Phase 1 - Cleaning ALL history for mindmap ID {} (creator ID: {}) - between {} and {} years old", 
                   mindmapId, creatorId, lowerBoundaryYears, upperBoundaryYears);
         
-        return mindmapManager.removeHistoryByMindmapId(mindmapId);
+        return mindmapManager.removeHistoryByMindmapId(mindmapId,
+                com.wisemapping.dao.MapContentGarbageManager.Reason.HISTORY_CLEANUP);
     }
 }
