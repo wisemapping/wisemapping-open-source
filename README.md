@@ -12,6 +12,7 @@ WiseMapping provides a comprehensive set of features for creating, managing and 
 - **Layouts**: Radial mind map (balanced on both sides), top-down tree, or list, with one topic per row and each branch indented; switching is instant and can be undone
 - **Topic styling**: Shapes (rectangle, rounded rectangle, ellipse, line, none, image), fill and border colours, border styles (solid, dashed, dotted), and font family, size, weight, style and colour
 - **Connector styles**: Seven connector shapes — thin and thick curved, arc, straight and curved polyline, heartbeat and neuron — with per-branch colour overrides
+- **Boundaries**: A frame around a topic and its whole branch, with an optional text, a solid, dashed or dotted line and its own colour; the layout makes room for it, and one can be inside another
 - **Relationships**: Free-form connections between any two topics, with configurable colour, line type, start/end arrowheads and solid/dashed/dotted strokes
 - **Themes**: Seven built-in themes — Classic, Prism, Robot, Sunrise, Ocean, Aurora and Retro — plus light and dark mode
 - **Canvas**: Configurable background colour and pattern (solid, grid, dots) with adjustable grid size and colour; pan, zoom, zoom-to-fit, two-finger/trackpad zoom, and remembered scroll and zoom position
