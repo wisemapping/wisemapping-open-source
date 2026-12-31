@@ -83,6 +83,14 @@ class MapPreviewDocumentTest {
     }
 
     @Test
+    void keepsTheStickyNotesAndCountsThem() {
+        final String topic = "<topic central=\"true\" id=\"1\"/>";
+        final String note = "<sticky bgColor=\"#ff0000\" id=\"1\" position=\"1,2\"><text><![CDATA[a\nb]]></text></sticky>";
+        assertEquals(map(topic + note), preview(topic + note));
+        assertTrue(MapPreviewDocument.of(map(topic + note.repeat(MapPreviewDocument.MAX_TOPICS))).isEmpty());
+    }
+
+    @Test
     void keepsTheTextAsItWasWritten() throws Exception {
         final String topic = "<topic central=\"true\" id=\"1\"><text><![CDATA[a <b>\n& 😀 日本]]></text>"
                 + "<topic id=\"2\" text=\"&lt;x&gt; &amp;&#10;ñ\"/></topic>";

@@ -13,6 +13,7 @@
       <xs:sequence>
         <xs:element name="topic" type="wm:TopicType" minOccurs="1" maxOccurs="1"/>
         <xs:element name="relationship" type="wm:RelationshipType" minOccurs="0" maxOccurs="unbounded"/>
+        <xs:element name="sticky" type="wm:StickyNoteType" minOccurs="0" maxOccurs="unbounded"/>
       </xs:sequence>
       <xs:element name="node" type="wm:NodeType" minOccurs="1" maxOccurs="1"/>
     </xs:choice>
@@ -116,6 +117,17 @@
     <xs:attribute name="destCtrlPoint" type="wm:PositionType" use="optional"/>
     <xs:attribute name="endArrow" type="xs:boolean" use="optional"/>
     <xs:attribute name="startArrow" type="xs:boolean" use="optional"/>
+  </xs:complexType>
+
+  <!-- A note stuck anywhere on the map -->
+  <xs:complexType name="StickyNoteType">
+    <xs:sequence>
+      <xs:element name="text" type="xs:string" minOccurs="0" maxOccurs="1"/>
+    </xs:sequence>
+    <xs:attribute name="id" type="xs:integer" use="required"/>
+    <xs:attribute name="position" type="wm:PositionType" use="required"/>
+    <xs:attribute name="text" type="xs:string" use="optional"/>
+    <xs:attribute name="bgColor" type="wm:ColorType" use="optional"/>
   </xs:complexType>
 
   <!-- Node type definition (for simple maps) -->

@@ -214,4 +214,14 @@ public class MindmapParserTest {
         assertTrue(extractedText.contains("Note for child 1"));
         assertTrue(extractedText.contains("http://example1.com"));
     }
+
+    @Test
+    void theTextOfTheStickyNotesIsSeenToo() throws Exception {
+        final String xml = "<map version=\"tango\"><topic central=\"true\" id=\"1\" text=\"Title\"/>"
+                + "<sticky id=\"1\" position=\"0,0\" text=\"Visit https://spam.example\"/>"
+                + "<sticky id=\"2\" position=\"0,0\"><text><![CDATA[two\nlines]]></text></sticky></map>";
+        assertEquals(java.util.List.of("Title", "Visit https://spam.example", "two\nlines"),
+                MindmapParser.parseXml(xml).getAllTextContent());
+        assertEquals("Title", MindmapParser.parseXml(xml).getCentralTopic().getText());
+    }
 }

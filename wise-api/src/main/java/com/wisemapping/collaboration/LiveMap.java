@@ -250,7 +250,10 @@ final class LiveMap {
                 .sum();
         final long relationships = Stream.concat(action.relationships().removed().stream(),
                 action.relationships().changed().stream()).mapToLong(String::length).sum();
-        return action.part().length() + items * ITEM_SIZE + signs + relationships;
+        final MapAction.StickyNotes notes = action.stickyNotes();
+        final long noteItems = notes == null ? 0
+                : notes.removed().size() + notes.changed().size() + notes.added().size();
+        return action.part().length() + (items + noteItems) * ITEM_SIZE + signs + relationships;
     }
 
     /** {@code lockOfChange} of TopicLock.ts. */
