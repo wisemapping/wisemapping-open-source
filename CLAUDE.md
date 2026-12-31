@@ -38,7 +38,26 @@ Default seed credentials in dev: `test@wisemapping.org` / `password`, or the adm
 
 ## Building the whole project (API and frontend)
 
-When asked to compile, build or start "the whole project", do both repositories: this one and `wisemapping-frontend`, next to it. The commands are in one place, [README.md](README.md) > "Option 2" > **Manual**: read it and follow its steps in order. Do not stop at the API. While you do:
+When asked to compile, build or start "the whole project", do both repositories: this one and `wisemapping-frontend`, next to it. Do not stop at the API.
+
+```sh
+# Needs JDK 27, Maven 3, Node 24 or later, and corepack (npm install -g corepack)
+git clone -b develop https://github.com/wisemapping/wisemapping-frontend.git ../wisemapping-frontend   # only if it is not there
+
+# Compile, from the root of this repository
+mvn -f wise-api/pom.xml clean package               # -> wise-api/target/wisemapping-api.jar (-DskipTests to only compile)
+(cd ../wisemapping-frontend && corepack yarn install --immutable && APP_CONFIG_TYPE=file:prod corepack yarn build)   # -> packages/webapp/dist
+
+# Start, each in its own terminal: the API on :8080 and the web app on :3000
+java -jar wise-api/target/wisemapping-api.jar
+(cd ../wisemapping-frontend && APP_CONFIG_TYPE=file:dev corepack yarn workspace @wisemapping/webapp dev)
+
+# Test
+mvn -f wise-api/pom.xml test
+(cd ../wisemapping-frontend && corepack yarn lint && corepack yarn test)   # needs Chrome, and macOS for the screenshots; test:unit does not
+```
+
+Follow these steps:
 
 1. **Tools.** Check all of them first, and say which are missing or too old. Ask before installing any. `mvn -v` has to say Java 27: Maven may use another JDK than `java`.
 2. **Repositories.** If `../wisemapping-frontend` is not there, clone it on the same branch as this one. If it is there, use it as it is: do not switch its branch, pull or discard changes, and say which branch and commit you built.
@@ -49,7 +68,7 @@ When asked to compile, build or start "the whole project", do both repositories:
 
 The Docker image with both clones the frontend from GitHub: it does not have the local changes of `../wisemapping-frontend`.
 
-When a step of the build changes, change the README; here goes only what is for an agent.
+The same steps for people, with the values of `APP_CONFIG_TYPE` and the Docker image, are in [README.md](README.md) > "Option 2" > **Manual**. When a step of the build changes, change both.
 
 ## Configuration model
 
