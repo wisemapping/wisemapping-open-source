@@ -31,7 +31,7 @@ import java.util.regex.Pattern;
 
 /** The XML documents of the maps: what they may have, and how they are read. */
 public final class MapDocuments {
-    /** With more, a map is not saved. */
+    /** With more, a map is not saved. Its sticky notes count too. */
     public static final int MAX_TOPICS = 4000;
     /**
      * How many topics may hang one from another. Java stops at 100 elements by itself, which people reach; without
@@ -41,14 +41,14 @@ public final class MapDocuments {
     /** The map around the topics, and what a topic has inside. */
     private static final int OTHER_LEVELS = 10;
 
-    /** A topic, or the start of what may only talk of one, such as a note, with how each of those ends. */
-    private static final Pattern TOPIC = Pattern.compile("<topic[\\s/>]|<!\\[CDATA\\[|<!--|<\\?");
+    /** A topic or a sticky note, or the start of what may only talk of one, such as a note, with how each of those ends. */
+    private static final Pattern TOPIC = Pattern.compile("<(?:topic|sticky)[\\s/>]|<!\\[CDATA\\[|<!--|<\\?");
     private static final Map<String, String> ENDS = Map.of("<![CDATA[", "]]>", "<!--", "-->", "<?", "?>");
 
     private MapDocuments() {
     }
 
-    /** How many topics a document has, without parsing it. */
+    /** How many topics and sticky notes a document has, without parsing it. */
     public static int countTopics(@NotNull String xml) {
         final Matcher matcher = TOPIC.matcher(xml);
         int result = 0;

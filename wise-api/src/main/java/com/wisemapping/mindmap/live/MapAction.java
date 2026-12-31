@@ -20,8 +20,10 @@ package com.wisemapping.mindmap.live;
 
 import com.fasterxml.jackson.annotation.JsonFormat;
 import com.fasterxml.jackson.annotation.JsonIgnore;
+import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonPropertyOrder;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.HashSet;
 import java.util.List;
@@ -35,12 +37,14 @@ import java.util.Set;
  *
  * @param type the command that did it
  * @param part a map document with what is new
+ * @param stickyNotes null when none changes, and the browsers leave it out then too
  */
 public record MapAction(@NotNull ActionType type, @NotNull String part, @NotNull List<MapStyle> style,
                         @NotNull List<Changed> changed, @NotNull List<Features> features, @NotNull List<Long> added,
                         @NotNull List<Long> removed, @NotNull List<Children> children,
                         @NotNull List<Floating> floating, @NotNull List<Collapsed> collapsed,
-                        @NotNull Relationships relationships) {
+                        @NotNull Relationships relationships,
+                        @Nullable @JsonInclude(JsonInclude.Include.NON_NULL) StickyNotes stickyNotes) {
 
     /** The properties of a topic to take from the part. */
     @JsonFormat(shape = JsonFormat.Shape.ARRAY)
@@ -88,6 +92,16 @@ public record MapAction(@NotNull ActionType type, @NotNull String part, @NotNull
         }
     }
 
+    /** The sticky notes that go, what to take from the part of those that change, and which of the part are new. */
+    public record StickyNotes(@NotNull List<Long> removed, @NotNull List<ChangedNote> changed,
+                              @NotNull List<Long> added) {
+    }
+
+    @JsonFormat(shape = JsonFormat.Shape.ARRAY)
+    @JsonPropertyOrder({"id", "keys"})
+    public record ChangedNote(long id, @NotNull List<StickyNoteKey> keys) {
+    }
+
     /** Whether it only changes what its type does: what a browser sends is not to be trusted. */
     @JsonIgnore
     public boolean isConsistent() {
@@ -98,6 +112,16 @@ public record MapAction(@NotNull ActionType type, @NotNull String part, @NotNull
         addIf(changes, ActionType.Change.PLACES, !children.isEmpty() || !floating.isEmpty());
         addIf(changes, ActionType.Change.COLLAPSED, !collapsed.isEmpty());
         addIf(changes, ActionType.Change.RELATIONSHIPS, !relationships.isEmpty());
+        if (stickyNotes != null) {
+            addIf(changes, ActionType.Change.NOTES_ADDED, !stickyNotes.added().isEmpty());
+            addIf(changes, ActionType.Change.NOTES_REMOVED, !stickyNotes.removed().isEmpty());
+            stickyNotes.changed().stream().flatMap(change -> change.keys().stream()).forEach(key ->
+                    changes.add(switch (key) {
+                        case TEXT -> ActionType.Change.NOTE_TEXT;
+                        case COLOR -> ActionType.Change.NOTE_COLOR;
+                        case POSITION -> ActionType.Change.NOTE_PLACE;
+                    }));
+        }
         return type.allows(changes)
                 && type.allowsStyles(style)
                 && changed.stream().allMatch(change -> type.allowsKeys(change.keys()));

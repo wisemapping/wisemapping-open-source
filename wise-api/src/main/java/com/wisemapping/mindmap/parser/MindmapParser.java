@@ -187,7 +187,8 @@ public class MindmapParser {
     }
     
     /**
-     * Extracts topic nodes from XML element.
+     * Extracts topic nodes from XML element. A sticky note is one more: whoever goes through what a map says,
+     * as the spam detection does, has to see its text too.
      */
     @NotNull
     private static List<Topic> extractTopics(@NotNull Element element) {
@@ -197,7 +198,8 @@ public class MindmapParser {
         for (int i = 0; i < children.getLength(); i++) {
             Node child = children.item(i);
             
-            if (child.getNodeType() == Node.ELEMENT_NODE && "topic".equals(child.getNodeName())) {
+            if (child.getNodeType() == Node.ELEMENT_NODE
+                    && ("topic".equals(child.getNodeName()) || "sticky".equals(child.getNodeName()))) {
                 Element topicElement = (Element) child;
                 Topic topic = extractTopicNode(topicElement);
                 topics.add(topic);

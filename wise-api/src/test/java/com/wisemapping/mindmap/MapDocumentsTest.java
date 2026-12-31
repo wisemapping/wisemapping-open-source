@@ -41,6 +41,7 @@ class MapDocumentsTest {
             "2 | <map><!-- <![CDATA[ --><topic/><topic/></map>",
             "2 | <map><?a <![CDATA[ ?><topic/><topic/></map>",
             "1 | <map><![CDATA[<topic/></map>",
+            "3 | <map><topic/><sticky id='1'/><sticky><text/></sticky></map>",
             "0 | <map><topics/></map>"
     })
     void topicsAreCountedAndNotWhatOnlyTalksOfThem(int expected, String xml) {
