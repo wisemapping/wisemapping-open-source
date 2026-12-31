@@ -86,10 +86,8 @@ The following steps are intended for local development only (not production). Fo
 
 ## Prerequisites
 
-* JDK 27 or higher
-* Maven v3.x or higher (<http://maven.apache.org/>)
-* Yarn v4 or higher
-* Node v24 or higher
+* Option 1 only needs Docker.
+* Option 2 needs JDK 27, Maven 3, Node 24 and Corepack, or higher. Its manual steps say how to check them.
 
 ## Option 1: Quick Start with Docker Compose
 
@@ -112,34 +110,127 @@ with password *password*, or as an administrator with *admin@wisemapping.org* / 
 
 ## Option 2: Start Frontend and Backend API
 
-### Compile and Start API
+WiseMapping is two repositories: this one (the API) and
+[wisemapping-frontend](https://github.com/wisemapping/wisemapping-frontend) (the web app). Clone them
+side by side, on the same branch:
 
+```sh
+git clone -b develop https://github.com/wisemapping/wisemapping-open-source.git
+git clone -b develop https://github.com/wisemapping/wisemapping-frontend.git
 ```
-$ mvn -f wise-api/pom.xml package
-$ cd wise-api
-$ mvn spring-boot:run
+
+Then choose how to compile them. Click one to open it:
+
+<details>
+<summary><b>🤖 Using Claude</b></summary>
+
+<br>
+
+With [Claude Code](https://claude.com/claude-code) installed, start it with access to both repositories:
+
+```sh
+cd wisemapping-open-source
+claude --add-dir ../wisemapping-frontend
 ```
 
-The API starts on :8080 backed by an in-memory HSQLDB, so no database setup is needed for
-development. Point it at PostgreSQL, MySQL or MariaDB with an external config overlay (see
-[Configuration](#configuration)).
+And ask it:
 
-### Compile and Start Frontend
+> Compile the whole project, the API and the frontend, start both and check that I can log in. Follow
+> "Building the whole project" in CLAUDE.md. If a tool is missing, tell me before you install it.
 
-You need to checkout https://github.com/wisemapping/wisemapping-frontend first. Then, follow the next steps:
+It follows the steps of the manual way, and asks for your permission before it runs commands.
 
+</details>
+
+<details>
+<summary><b>🛠️ Manual</b></summary>
+
+#### 1. Install the tools
+
+| Tool | Version | Check it with | Get it from |
+| :--- | :--- | :--- | :--- |
+| JDK | 27 or higher | `java -version` | <https://adoptium.net> |
+| Maven | 3.x | `mvn -v` (it also has to say Java 27) | <https://maven.apache.org> |
+| Node | 24 or higher | `node -v` | <https://nodejs.org> |
+| Corepack | any | `corepack --version` | `npm install -g corepack` (recent versions of Node do not include it) |
+
+Corepack runs the version of Yarn that the frontend needs: do not install Yarn yourself.
+
+#### 2. Compile the API
+
+```sh
+cd wisemapping-open-source
+mvn -f wise-api/pom.xml clean package        # add -DskipTests to skip the tests
 ```
-$ export APP_CONFIG_TYPE="file:dev"
 
-$ cd wisemapping-frontend
-$ yarn install
-$ yarn build
+The result is `wise-api/target/wisemapping-api.jar`.
 
-$ cd packages/webapp; yarn start
+#### 3. Compile the frontend
+
+```sh
+cd ../wisemapping-frontend
+corepack yarn install --immutable
+APP_CONFIG_TYPE=file:prod corepack yarn build
 ```
-Application will start at http://localhost:3000/c/login. The dev server proxies `/api` to the API on
-:8080. You can login using *test@wisemapping.org* with password *password*, or as an administrator
-with *admin@wisemapping.org* / *testAdmin123*.
+
+It compiles `web2d`, `mindplot`, `editor` and `webapp`, in that order. The result is
+`packages/webapp/dist`, the static files of the web app.
+
+`APP_CONFIG_TYPE` chooses the backend of the web app. **Without it everything compiles, but the app
+uses sample data and never calls the API.**
+
+| Value | The web app |
+| :--- | :--- |
+| `file:prod` | asks the API for its settings, at the `url` of `packages/webapp/config.prod.json`. It is `localhost:3000`: change it before you compile for another address |
+| `file:dev` | has the settings of `packages/webapp/config.dev.json`, for local development |
+| `remote` | has the settings given as JSON in `APP_CONFIG_JSON` |
+| not set, or `file:mock` | uses sample data, with no backend |
+
+#### 4. Start both
+
+Each one in its own terminal:
+
+```sh
+# In wisemapping-open-source: the API, on :8080
+java -jar wise-api/target/wisemapping-api.jar
+
+# In wisemapping-frontend: the web app, on :3000
+APP_CONFIG_TYPE=file:dev corepack yarn workspace @wisemapping/webapp dev
+```
+
+The API uses an in-memory HSQLDB, so it needs no database, and **the maps are lost when it stops**. To
+keep them, point it at PostgreSQL, MySQL or MariaDB (see [Configuration](#configuration)).
+
+#### 5. Check that it works
+
+Open <http://localhost:3000/c/login> and log in with *test@wisemapping.org* / *password*, or as an
+administrator with *admin@wisemapping.org* / *testAdmin123*. The web app sends `/api` to the API on
+:8080, so both have to be running.
+
+#### 6. Run the tests (optional)
+
+```sh
+mvn -f wise-api/pom.xml test                 # in wisemapping-open-source
+corepack yarn lint && corepack yarn test     # in wisemapping-frontend
+```
+
+Those of the frontend need Google Chrome, and their screenshots only match on macOS.
+`corepack yarn test:unit` runs without either.
+
+#### 7. Make a Docker image with both (optional)
+
+It only needs Docker, and not the steps before. In `wisemapping-open-source`:
+
+```sh
+docker build -f distribution/app/Dockerfile \
+  --build-arg FRONTEND_BRANCH=develop --build-arg CACHEBUST=$(date +%s) -t wisemapping:local .
+docker run --rm -p 80:80 wisemapping:local   # http://localhost
+```
+
+The API comes from your checkout, but the frontend is **cloned from GitHub**: changes of the frontend
+that are not pushed are not in the image.
+
+</details>
 
 ## Supportability Matrix
 

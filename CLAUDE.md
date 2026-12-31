@@ -34,7 +34,71 @@ docker compose up --build       # uses distribution/app-postgresql/docker-compos
 cd distribution/app-postgresql && docker compose up --build
 ```
 
-Default seed credentials in dev: `test@wisemapping.org` / `test`.
+Default seed credentials in dev: `test@wisemapping.org` / `password`, or the administrator `admin@wisemapping.org` / `testAdmin123`.
+
+## Building the whole project (API and frontend)
+
+When asked to compile, build or start "the whole project", do both repositories: this one and `wisemapping-frontend`, next to it. Do not stop at the API.
+
+### Required tools
+
+| Tool | Version | For | Check |
+| :--- | :--- | :--- | :--- |
+| Git | any | Both: getting the code | `git --version` |
+| JDK | 27 or later | The API: compile and run (a JRE is not enough) | `javac -version` |
+| Maven | 3.x | The API: compile and test | `mvn -v`, which also has to say Java 27 or later |
+| Node | 24 or later (`.nvmrc` of the frontend has the one it is developed with) | The frontend | `node -v` |
+| Corepack | any | The frontend: it runs the Yarn 4 of its `package.json` | `corepack --version` |
+| Google Chrome | current | Only the integration tests of the frontend | |
+| Docker | current, and running | Only the image with both, and the databases of `distribution/` | `docker info` |
+
+Not needed: Yarn (Corepack brings it; a Yarn 1 installed globally is the wrong one), a database (the API starts with HSQLDB in memory) or a web server.
+
+```sh
+# macOS (Homebrew)
+brew install --cask temurin
+brew install git maven node corepack
+brew install --cask google-chrome docker-desktop      # optional: tests of the frontend, Docker image
+
+# Windows (winget). Run the commands of this section in Git Bash or WSL: `APP_CONFIG_TYPE=... command` is not for cmd or PowerShell
+winget install Git.Git EclipseAdoptium.Temurin.27.JDK OpenJS.NodeJS.LTS
+npm install -g corepack
+# Maven is not in winget: unzip it from https://maven.apache.org/download.cgi and add its bin to PATH
+winget install Google.Chrome Docker.DockerDesktop     # optional
+```
+
+On Linux, take git and Maven from the packages of the distribution, the JDK from [Adoptium](https://adoptium.net/installation/linux/) (`temurin-27-jdk`) and Node from [nodejs.org](https://nodejs.org/en/download), as those of the distribution are often older; then `npm install -g corepack`. If `mvn -v` says another Java, set `JAVA_HOME` to the JDK 27.
+
+### Commands
+
+```sh
+git clone -b develop https://github.com/wisemapping/wisemapping-frontend.git ../wisemapping-frontend   # only if it is not there
+
+# Compile, from the root of this repository
+mvn -f wise-api/pom.xml clean package               # -> wise-api/target/wisemapping-api.jar (-DskipTests to only compile)
+(cd ../wisemapping-frontend && corepack yarn install --immutable && APP_CONFIG_TYPE=file:prod corepack yarn build)   # -> packages/webapp/dist
+
+# Start, each in its own terminal: the API on :8080 and the web app on :3000
+java -jar wise-api/target/wisemapping-api.jar
+(cd ../wisemapping-frontend && APP_CONFIG_TYPE=file:dev corepack yarn workspace @wisemapping/webapp dev)
+
+# Test
+mvn -f wise-api/pom.xml test
+(cd ../wisemapping-frontend && corepack yarn lint && corepack yarn test)   # needs Chrome, and macOS for the screenshots; test:unit does not
+```
+
+Follow these steps:
+
+1. **Tools.** Check the required ones first, and say which are missing or too old. Ask before installing any. The optional ones only matter if their part is asked for.
+2. **Repositories.** If `../wisemapping-frontend` is not there, clone it on the same branch as this one. If it is there, use it as it is: do not switch its branch, pull or discard changes, and say which branch and commit you built.
+3. **Compile both.** Neither build needs the other, so they can run at the same time. Always set `APP_CONFIG_TYPE` for the frontend: without it the build works, but the app uses a mock client and never calls the API.
+4. **Start both**, if asked to run or check it, in the background. If `:8080` or `:3000` is taken, do not stop what is there: tell the user.
+5. **Check it through the web app**, on `:3000`, which also proves that it reaches the API: `/c/login` answers 200, and so does a `POST` to `/api/restful/authenticate` with the seed credentials (`{"email": "...", "password": "..."}`).
+6. **Report** what was built and where (`wise-api/target/wisemapping-api.jar`, `packages/webapp/dist`), which tests ran, and what was skipped or failed. Stop what you started, unless the user wants to use it.
+
+The Docker image with both clones the frontend from GitHub: it does not have the local changes of `../wisemapping-frontend`.
+
+The same steps for people, with the values of `APP_CONFIG_TYPE` and the Docker image, are in [README.md](README.md) > "Option 2" > **Manual**. When a step of the build changes, change both.
 
 ## Configuration model
 
