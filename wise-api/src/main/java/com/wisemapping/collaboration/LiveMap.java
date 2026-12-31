@@ -58,10 +58,15 @@ import java.util.stream.Stream;
  * changes in the same order.
  */
 final class LiveMap {
-    /** How long after the last change it is saved... */
-    static final Duration SAVE_DELAY = Duration.ofSeconds(1);
-    /** ...and the longest a change waits, while people keep editing. */
-    static final Duration MAX_SAVE_DELAY = Duration.ofSeconds(3);
+    /**
+     * How long after the last change it is saved, by default ({@code app.collaboration.save-delay-seconds})... Each
+     * save writes the whole map, a new object of the bucket and one to delete, so not every few seconds. What a crash
+     * loses meanwhile is not lost: each browser keeps its own changes until it is told they are saved, and sends them
+     * again to the server that starts.
+     */
+    static final Duration SAVE_DELAY = Duration.ofSeconds(5);
+    /** ...and the longest a change waits, while people keep editing ({@code max-save-delay-seconds}). */
+    static final Duration MAX_SAVE_DELAY = Duration.ofSeconds(30);
     /** Who works on something says so again more often than this. */
     static final Duration LOCK_TIME = Duration.ofSeconds(90);
     /** The changes that somebody who comes back after a cut may have missed. With more, they download the map. */
@@ -99,12 +104,21 @@ final class LiveMap {
     private Instant firstUnsaved;
     @Nullable
     private Instant lastChange;
+    private final Duration saveDelay;
+    private final Duration maxSaveDelay;
     private boolean ended;
 
     LiveMap(int mapId, @NotNull String xml, @NotNull String version, @NotNull Clock clock)
             throws UnsupportedMapException {
+        this(mapId, xml, version, clock, SAVE_DELAY, MAX_SAVE_DELAY);
+    }
+
+    LiveMap(int mapId, @NotNull String xml, @NotNull String version, @NotNull Clock clock, @NotNull Duration saveDelay,
+            @NotNull Duration maxSaveDelay) throws UnsupportedMapException {
         this.mapId = mapId;
         this.clock = clock;
+        this.saveDelay = saveDelay;
+        this.maxSaveDelay = maxSaveDelay;
         restart(xml, version);
     }
 
@@ -338,7 +352,7 @@ final class LiveMap {
     boolean isSaveDue() {
         final Instant now = clock.instant();
         return isUnsaved() && lastChange != null && firstUnsaved != null
-                && (!now.isBefore(lastChange.plus(SAVE_DELAY)) || !now.isBefore(firstUnsaved.plus(MAX_SAVE_DELAY)));
+                && (!now.isBefore(lastChange.plus(saveDelay)) || !now.isBefore(firstUnsaved.plus(maxSaveDelay)));
     }
 
     /** The database has the changes up to this one. */

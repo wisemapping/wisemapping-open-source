@@ -36,7 +36,7 @@ be saved differs:
 | | One tab | Two or more |
 | :--- | :--- | :--- |
 | Who applies the actions and saves | The browser: action, then `Mindmap`, then XML | The API: action, then `LiveMindmap`, then XML |
-| When | 3 s after the last change, at most every 10 s | 1 s after the last change, at most every 3 s |
+| When | 3 s after the last change, at most every 10 s | 5 s after the last change, at most every 30 s |
 | If it fails | The browser tries again until it works | The API tries again after 1, 2, 5, 10 and then every 30 s. The browsers keep their changes until the database has them, and send them again if needed |
 | "Saved" means | It is in the database | It is in the database |
 | Closing with something not saved | It is saved as the page closes. The browser asks first when it can not know that it will arrive | The same |
@@ -53,7 +53,7 @@ that crashes before its next save.
       └────── action 7 of Ana ─────────▶ checks role, locks, content
                                          applies it: change 42 of the map
  change 42 is mine: not pending ◀─────── 42 ──────────────────────────▶ applies it
-                                         saves, within 3 s
+                                         saves, within 30 s
  up to 42 saved ◀─────────────────────── saved, up to 42 ─────────────▶ up to 42 saved
 ```
 
@@ -131,7 +131,7 @@ result, which are copied to `wise-api/src/test/resources/mindmap-contract/`, and
   same map. More than one needs a shared broker and one owner for each map.
 - **If the database does not answer,** the API closes the connections it can not attend, without an ERROR frame, and those
   browsers connect again. With an ERROR frame a browser does not come back.
-- **If the API stops,** what it had accepted and not saved (up to 3 s) is in the browsers, which send it again when it
+- **If the API stops,** what it had accepted and not saved (up to 30 s) is in the browsers, which send it again when it
   is back.
 - **An action has at most 500 KB,** such as a very large paste. A larger one is undone, with a notice.
 - **Unfinished text is visible** to everybody on the map while it is typed.
