@@ -69,6 +69,7 @@ public enum ActionType {
     @JsonProperty("changeColorToStickyNote") CHANGE_STICKY_NOTE_COLOR(only(Change.NOTE_COLOR)),
     @JsonProperty("changeTheme") CHANGE_THEME(style(MapStyle.THEME)),
     @JsonProperty("changeCanvasStyle") CHANGE_CANVAS_STYLE(style(MapStyle.CANVAS)),
+    @JsonProperty("changeTasksToCentral") CHANGE_TASKS_TO_CENTRAL(style(MapStyle.TASKS_TO_CENTRAL)),
     @JsonProperty("changeLayout") CHANGE_LAYOUT(new Scope(Set.of(Change.PLACES, Change.COLLAPSED), Set.of(), Set.of(MapStyle.LAYOUT))),
     @JsonProperty("undo") UNDO(anything()),
     @JsonProperty("redo") REDO(anything());

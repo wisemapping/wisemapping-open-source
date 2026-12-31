@@ -25,6 +25,8 @@
     <xs:attribute name="backgroundPattern" type="wm:BackgroundPatternType" use="optional"/>
     <xs:attribute name="backgroundGridSize" type="xs:positiveInteger" use="optional"/>
     <xs:attribute name="backgroundGridColor" type="xs:string" use="optional"/>
+    <!-- Every topic with tasks under it sums them up, as far as the central one. Without it, only the tasks do -->
+    <xs:attribute name="tasksToCentral" type="xs:boolean" use="optional"/>
   </xs:complexType>
 
   <!-- Topic type definition -->
