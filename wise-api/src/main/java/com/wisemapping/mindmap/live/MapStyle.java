@@ -24,5 +24,7 @@ import com.fasterxml.jackson.annotation.JsonProperty;
 public enum MapStyle {
     @JsonProperty("theme") THEME,
     @JsonProperty("layout") LAYOUT,
-    @JsonProperty("canvasStyle") CANVAS
+    @JsonProperty("canvasStyle") CANVAS,
+    /** Whether the tasks are summed up as far as the central topic. */
+    @JsonProperty("tasksToCentral") TASKS_TO_CENTRAL
 }

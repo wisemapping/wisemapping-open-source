@@ -88,6 +88,9 @@ final class ActionPlayer {
         if (action.style().contains(MapStyle.CANVAS)) {
             mindmap.setCanvasStyle(part.canvasStyle());
         }
+        if (action.style().contains(MapStyle.TASKS_TO_CENTRAL)) {
+            mindmap.setTasksToCentral(part.tasksToCentral());
+        }
         if (action.style().contains(MapStyle.LAYOUT)) {
             mindmap.setLayout(part.layout());
             final LiveTopic central = mindmap.central();

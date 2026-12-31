@@ -149,6 +149,7 @@ final class MindmapReader {
             mindmap.setCanvasStyle(new CanvasStyle(attribute(root, "backgroundColor"), pattern,
                     parseInt(attribute(root, "backgroundGridSize")), attribute(root, "backgroundGridColor")));
         }
+        mindmap.setTasksToCentral("true".equals(root.getAttribute("tasksToCentral")));
     }
 
     private void readTopics(@NotNull Element root) {
