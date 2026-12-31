@@ -55,6 +55,9 @@ final class MindmapWriter {
             attribute("backgroundGridSize", canvas.gridSize());
             attribute("backgroundGridColor", canvas.gridColor());
         }
+        if (mindmap.tasksToCentral()) {
+            attribute("tasksToCentral", "true");
+        }
         attribute("version", MindmapReader.VERSION);
         if (mindmap.branches().isEmpty() && mindmap.stickyNotes().isEmpty()) {
             out.append("/>");

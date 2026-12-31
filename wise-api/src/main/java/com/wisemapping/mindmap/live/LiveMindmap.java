@@ -49,6 +49,7 @@ public final class LiveMindmap {
     private String layout = MINDMAP_LAYOUT;
     @Nullable
     private CanvasStyle canvasStyle;
+    private boolean tasksToCentral;
     private final List<LiveTopic> branches = new ArrayList<>();
     private List<LiveRelationship> relationships = new ArrayList<>();
     /** By id, which is how they are saved. */
@@ -138,6 +139,7 @@ public final class LiveMindmap {
         result.theme = theme;
         result.layout = layout;
         result.canvasStyle = canvasStyle;
+        result.tasksToCentral = tasksToCentral;
         branches.forEach(branch -> result.addBranch(branch.copyBranch()));
         result.relationships.addAll(relationships);
         result.stickyNotes.putAll(stickyNotes);
@@ -261,6 +263,14 @@ public final class LiveMindmap {
 
     void setCanvasStyle(@Nullable CanvasStyle canvasStyle) {
         this.canvasStyle = canvasStyle;
+    }
+
+    boolean tasksToCentral() {
+        return tasksToCentral;
+    }
+
+    void setTasksToCentral(boolean tasksToCentral) {
+        this.tasksToCentral = tasksToCentral;
     }
 
     @NotNull
