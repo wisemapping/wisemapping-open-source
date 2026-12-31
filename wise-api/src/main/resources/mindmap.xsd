@@ -45,6 +45,7 @@
     <xs:attribute name="brColor" type="wm:ColorType" use="optional"/>
     <xs:attribute name="connColor" type="wm:ColorType" use="optional"/>
     <xs:attribute name="connStyle" type="xs:nonNegativeInteger" use="optional"/>
+    <xs:attribute name="textWidth" type="xs:positiveInteger" use="optional"/>
     <xs:attribute name="shrink" type="xs:boolean" use="optional"/>
     <xs:attribute name="image" type="xs:string" use="optional"/>
     <xs:attribute name="imageEmoji" type="xs:string" use="optional"/>

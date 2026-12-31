@@ -68,6 +68,9 @@ final class MindmapReader {
     private static final String DEFAULT_STROKE = "dashed";
     /** The last LineType. */
     private static final long LAST_LINE = 8;
+    /** The widths a text may wrap at: textWidth.ts. */
+    private static final long MIN_TEXT_WIDTH = 40;
+    private static final long MAX_TEXT_WIDTH = 1000;
     private static final Set<Integer> TASK_STEPS = Set.of(0, 10, 20, 25, 30, 40, 50, 60, 70, 75, 80, 90, 100);
 
     private static final Pattern INTEGER = Pattern.compile("^[\\s\\u00a0\\ufeff]*([+-]?\\d{1,15})(?!\\d)");
@@ -192,6 +195,10 @@ final class MindmapReader {
             topic.put(ContentKey.CONNECTION_STYLE, line);
         }
         putText(topic, ContentKey.CONNECTION_COLOR, element.getAttribute("connColor"));
+        final Long textWidth = parseInt(element.getAttribute("textWidth"));
+        if (textWidth != null && textWidth >= MIN_TEXT_WIDTH && textWidth <= MAX_TEXT_WIDTH) {
+            topic.put(ContentKey.TEXT_WIDTH, textWidth);
+        }
         putText(topic, ContentKey.BORDER_COLOR, element.getAttribute("brColor"));
         putKnown(topic, ContentKey.BORDER_STYLE, element.getAttribute("brStyle"), STROKES);
         topic.setOrder(parseInt(element.getAttribute("order")));
