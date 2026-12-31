@@ -24,13 +24,18 @@ import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
 import org.jetbrains.annotations.NotNull;
 import org.springframework.stereotype.Repository;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import java.util.Calendar;
 import java.util.Collection;
+import java.util.EnumMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Objects;
+import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.atomic.AtomicLongArray;
 
 /**
  * The objects of the bucket that rows stop pointing to, and which of them can be deleted. A key can move from one
@@ -39,16 +44,65 @@ import java.util.Set;
  */
 @Repository
 public class MapContentGarbageManager {
+    /** What stopped needing an object: the sweep logs how many came from each, so a large run can be explained. */
+    public enum Reason {
+        /** A save replaced the content of the map. */
+        SAVE,
+        /** A move uploaded a content that no row took: somebody else moved or saved it meanwhile, or it failed. */
+        MOVE,
+        MAP_DELETED,
+        HISTORY_CLEANUP,
+        /** An archived map was deleted, expired or restored (a restored one keeps its object). */
+        ARCHIVE,
+        ACCOUNT_DELETED,
+        /** Left by a failure, found by the reconcile. */
+        RECONCILE
+    }
+
     @PersistenceContext
     private EntityManager entityManager;
 
+    /** The keys discarded since the sweep last asked, by reason; counted when their transaction commits. */
+    private final AtomicLongArray discarded = new AtomicLongArray(Reason.values().length);
+
     /** The keys no longer needed by the rows that pointed to them, in the transaction that drops them. */
-    public void discard(@NotNull Collection<String> storageKeys) {
+    public void discard(@NotNull Collection<String> storageKeys, @NotNull Reason reason) {
+        int added = 0;
         for (String key : new HashSet<>(storageKeys)) {
             if (key != null && entityManager.find(MapContentGarbage.class, key) == null) {
                 entityManager.persist(new MapContentGarbage(key));
+                added++;
             }
         }
+        if (added > 0) {
+            count(reason, added);
+        }
+    }
+
+    private void count(@NotNull Reason reason, int added) {
+        if (!TransactionSynchronizationManager.isSynchronizationActive()) {
+            discarded.addAndGet(reason.ordinal(), added);
+            return;
+        }
+        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+            @Override
+            public void afterCommit() {
+                discarded.addAndGet(reason.ordinal(), added);
+            }
+        });
+    }
+
+    /** The keys discarded since the last call, by reason, and those counts start again (in memory: one instance). */
+    @NotNull
+    public Map<Reason, Long> drainDiscarded() {
+        final Map<Reason, Long> result = new EnumMap<>(Reason.class);
+        for (Reason reason : Reason.values()) {
+            final long count = discarded.getAndSet(reason.ordinal(), 0);
+            if (count > 0) {
+                result.put(reason, count);
+            }
+        }
+        return result;
     }
 
     /** The keys of the map and of its history, before they are deleted. */

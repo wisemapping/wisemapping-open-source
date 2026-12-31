@@ -68,7 +68,7 @@ class MapContentMigratorTest {
                 mock(RequestRateLimiter.class), transactions);
 
         assertEquals(new MapContentMigrator.Moved(0, 1), migrator.moveInactive(3, "migration"));
-        verify(garbage).discard(eq(List.of(KEY)));
+        verify(garbage).discard(eq(List.of(KEY)), eq(MapContentGarbageManager.Reason.MOVE));
     }
 
     @Test

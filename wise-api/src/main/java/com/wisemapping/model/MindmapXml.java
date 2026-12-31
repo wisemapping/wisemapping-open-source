@@ -148,13 +148,27 @@ public class MindmapXml implements Serializable, ReadsContent {
         return content;
     }
 
-    /** A new content: a save writes it to where new contents go. */
+    /**
+     * A new content: a save writes it to where new contents go. The same content as the object it was read with is
+     * not new: the save keeps that object, rather than writing a copy and discarding it (an edit undone, a save of a
+     * map that did not change).
+     */
     public void setZippedXml(@NotNull byte[] zippedXml) {
+        final String version = ContentVersion.ofZipped(zippedXml);
+        if (stored != null && stored.storageKey() != null && version.equals(stored.contentVersion())) {
+            this.content = zippedXml;
+            this.zippedXml = stored.column();
+            this.storageKey = stored.storageKey();
+            this.contentVersion = version;
+            this.computedVersion = version;
+            this.changed = false;
+            return;
+        }
         this.content = zippedXml;
         this.zippedXml = zippedXml;
         this.storageKey = null;
-        this.contentVersion = ContentVersion.ofZipped(zippedXml);
-        this.computedVersion = this.contentVersion;
+        this.contentVersion = version;
+        this.computedVersion = version;
         this.changed = true;
     }
 
