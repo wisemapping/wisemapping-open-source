@@ -102,6 +102,8 @@ final class MindmapWriter {
         attribute("bgColor", topic.text(ContentKey.BACKGROUND_COLOR));
         attribute("brColor", topic.text(ContentKey.BORDER_COLOR));
         attribute("brStyle", topic.text(ContentKey.BORDER_STYLE));
+        attribute("boundary", topic.text(ContentKey.BOUNDARY_STYLE));
+        attribute("boundaryColor", topic.text(ContentKey.BOUNDARY_COLOR));
         attribute("connStyle", topic.get(ContentKey.CONNECTION_STYLE));
         attribute("connColor", topic.text(ContentKey.CONNECTION_COLOR));
         attribute("metadata", topic.get(ContentKey.METADATA));
