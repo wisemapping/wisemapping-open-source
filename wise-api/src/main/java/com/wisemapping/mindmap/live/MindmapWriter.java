@@ -56,13 +56,14 @@ final class MindmapWriter {
             attribute("backgroundGridColor", canvas.gridColor());
         }
         attribute("version", MindmapReader.VERSION);
-        if (mindmap.branches().isEmpty()) {
+        if (mindmap.branches().isEmpty() && mindmap.stickyNotes().isEmpty()) {
             out.append("/>");
             return;
         }
         out.append('>');
         mindmap.branches().forEach(this::topic);
         mindmap.relationships().stream().filter(mindmap::isWhole).forEach(this::relationship);
+        mindmap.stickyNotes().values().forEach(this::stickyNote);
         out.append("</map>");
     }
 
@@ -175,6 +176,25 @@ final class MindmapWriter {
         attribute("strokeColor", relationship.color());
         attribute("strokeStyle", relationship.style());
         out.append("/>");
+    }
+
+    private void stickyNote(@NotNull LiveStickyNote note) {
+        out.append('<').append(MindmapReader.STICKY_NOTE);
+        attribute("id", note.id());
+        attribute("position", note.x() + "," + note.y());
+        final String text = note.text();
+        final boolean isLong = text != null && text.indexOf('\n') != -1;
+        if (text != null && !isLong) {
+            attribute("text", withoutInvalid(text));
+        }
+        attribute("bgColor", note.color() == null ? null : withoutInvalid(note.color()));
+        if (!isLong) {
+            out.append("/>");
+            return;
+        }
+        out.append("><text>");
+        cdata(withoutInvalid(text));
+        out.append("</text></").append(MindmapReader.STICKY_NOTE).append('>');
     }
 
     /** Left out when it has no value. */

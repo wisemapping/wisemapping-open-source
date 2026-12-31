@@ -20,6 +20,7 @@ package com.wisemapping.mindmap.live;
 
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.DynamicTest;
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestFactory;
 import org.springframework.core.io.Resource;
 import org.springframework.core.io.support.PathMatchingResourcePatternResolver;
@@ -31,6 +32,8 @@ import java.util.List;
 import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
@@ -55,6 +58,35 @@ class MindmapContractTest {
         assertTrue(cases.length > 0);
         return Arrays.stream(cases).map(file -> DynamicTest.dynamicTest(file.getFilename(),
                 () -> check(JSON.readValue(file.getInputStream(), Contract.class))));
+    }
+
+    @Test
+    void anActionOfTheStickyNotesOnlyDoesWhatItsTypeSays() {
+        assertTrue(noteAction("moveStickyNote", "[[1,[\"position\"]]]", "[]").isConsistent());
+        assertFalse(noteAction("moveStickyNote", "[[1,[\"position\",\"text\"]]]", "[]").isConsistent());
+        assertFalse(noteAction("changeColorToStickyNote", "[[1,[\"text\"]]]", "[]").isConsistent());
+        assertFalse(noteAction("changeTextToTopic", "[[1,[\"text\"]]]", "[]").isConsistent());
+        assertFalse(noteAction("changeTextToStickyNote", "[]", "[1]").isConsistent());
+        assertTrue(noteAction("undo", "[[1,[\"color\",\"text\"]]]", "[2]").isConsistent());
+    }
+
+    @Test
+    void anActionWithoutStickyNotesIsSentAsItCame() {
+        final String json = JSON.writeValueAsString(noteAction("undo", "[]", "[]"));
+        assertTrue(json.contains("stickyNotes"));
+        final MapAction action = JSON.readValue(ACTION.formatted("changeTheme", ""), MapAction.class);
+        assertNull(action.stickyNotes());
+        assertFalse(JSON.writeValueAsString(action).contains("stickyNotes"));
+    }
+
+    private static final String ACTION = """
+            {"type":"%s","part":"<map/>","style":[],"changed":[],"features":[],"added":[],"removed":[],"children":[],
+            "floating":[],"collapsed":[],"relationships":{"removed":[],"changed":[],"added":0}%s}""";
+
+    @NotNull
+    private static MapAction noteAction(@NotNull String type, @NotNull String changed, @NotNull String added) {
+        return JSON.readValue(ACTION.formatted(type,
+                ",\"stickyNotes\":{\"removed\":[],\"changed\":" + changed + ",\"added\":" + added + "}"), MapAction.class);
     }
 
     private static void check(@NotNull Contract contract) throws Exception {

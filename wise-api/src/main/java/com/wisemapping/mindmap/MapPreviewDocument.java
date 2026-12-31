@@ -81,6 +81,8 @@ public final class MapPreviewDocument {
                 final Element topic = (Element) child;
                 // A floating topic is as important as a main one.
                 simplifyTopic(topic, topic.hasAttribute("central") ? LEVELS : LEVELS - 1);
+            } else if (isElement(child, "sticky")) {
+                topics++;
             } else if (!isElement(child, "relationship")) {
                 map.removeChild(child);
             }
