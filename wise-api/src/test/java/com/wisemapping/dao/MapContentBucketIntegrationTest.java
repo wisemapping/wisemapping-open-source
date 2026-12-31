@@ -118,6 +118,19 @@ class MapContentBucketIntegrationTest {
     }
 
     @Test
+    void aSaveOfTheSameContentKeepsItsObject() {
+        final int id = createMap(persistAccount(entityManager, "bucket-same"), "unchanged");
+        final String before = reload(id).getMindmapXml().getStorageKey();
+        final int objects = objectCount();
+
+        save(id, "unchanged", false);
+
+        assertEquals(before, reload(id).getMindmapXml().getStorageKey());
+        assertFalse(isDiscarded(before), "Nothing for the sweep");
+        assertEquals(objects, objectCount(), "No copy written");
+    }
+
+    @Test
     void aVersionOfTheHistoryHasItsOwnObject() throws Exception {
         final int id = createMap(persistAccount(entityManager, "bucket-history"), "kept");
 
@@ -293,6 +306,10 @@ class MapContentBucketIntegrationTest {
         }
     }
 
+
+    private int objectCount() {
+        return bucket.list("", java.util.Optional.empty(), Integer.MAX_VALUE).keys().size();
+    }
 
     /** Whether the key waits in the garbage for the sweep. */
     private boolean isDiscarded(@NotNull String key) {

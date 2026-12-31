@@ -115,10 +115,13 @@ class LiveMapTest {
         map.saved(1, "v2");
         assertFalse(map.isUnsaved());
 
-        for (int i = 2; i <= 7; i++) {
+        // A change before the last one has waited long enough, until the first has waited the longest.
+        final Duration step = LiveMap.SAVE_DELAY.dividedBy(2);
+        final long changes = LiveMap.MAX_SAVE_DELAY.dividedBy(step);
+        for (int i = 2; i < 2 + changes; i++) {
             assertFalse(map.isSaveDue(), "Change " + i);
             play("ana", "a", i, text(2, "Text " + i));
-            advance(Duration.ofMillis(500));
+            advance(step);
         }
         assertTrue(map.isSaveDue(), "People keep editing");
         map.saved(5, "v3");

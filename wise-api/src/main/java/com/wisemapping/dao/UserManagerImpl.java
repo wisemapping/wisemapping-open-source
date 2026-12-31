@@ -223,7 +223,7 @@ public class UserManagerImpl
         for (InactiveMindmap archived : referencing) {
             if (archived.getCreator() != null && archived.getCreator().getId() == user.getId()) {
                 if (archived.getStorageKey() != null) {
-                    garbage.discard(List.of(archived.getStorageKey()));
+                    garbage.discard(List.of(archived.getStorageKey()), MapContentGarbageManager.Reason.ACCOUNT_DELETED);
                 }
                 entityManager.remove(archived);
                 archivedRemoved++;

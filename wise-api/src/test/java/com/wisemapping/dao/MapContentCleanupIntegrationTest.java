@@ -81,7 +81,7 @@ class MapContentCleanupIntegrationTest {
     void theSweepDeletesWhatWasDiscardedAWhileAgo() {
         final String old = orphan();
         final String recent = orphan();
-        garbage.discard(List.of(old, recent));
+        garbage.discard(List.of(old, recent), MapContentGarbageManager.Reason.SAVE);
         discardedAgo(old, Duration.ofHours(1));
 
         final JobResult result = cleanup.sweep();
@@ -96,7 +96,7 @@ class MapContentCleanupIntegrationTest {
     @Test
     void theSweepNeverDeletesWhatARowPointsTo() {
         final String key = createMap("still used").getMindmapXml().getStorageKey();
-        garbage.discard(List.of(key));
+        garbage.discard(List.of(key), MapContentGarbageManager.Reason.SAVE);
         discardedAgo(key, Duration.ofHours(1));
 
         cleanup.sweep();

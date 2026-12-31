@@ -242,7 +242,8 @@ public class MindmapServiceImpl
     @PreAuthorize("hasAnyRole('USER', 'ADMIN') && hasPermission(#mindmap, 'READ')")
     public void removeMindmap(@NotNull Mindmap mindmap, @NotNull Account user) throws WiseMappingException {
         if (mindmap.getCreator().identityEquality(user)) {
-            mindmapManager.removeHistoryByMindmapId(mindmap.getId());
+            mindmapManager.removeHistoryByMindmapId(mindmap.getId(),
+                    com.wisemapping.dao.MapContentGarbageManager.Reason.MAP_DELETED);
             mindmapManager.removeMindmap(mindmap);
             eventPublisher.publishEvent(new CollaboratorsChangedEvent(mindmap.getId()));
         } else {
@@ -256,7 +257,8 @@ public class MindmapServiceImpl
     @Override
     @PreAuthorize("hasRole('ADMIN')")
     public void removeMindmapAsAdmin(@NotNull Mindmap mindmap) {
-        mindmapManager.removeHistoryByMindmapId(mindmap.getId());
+        mindmapManager.removeHistoryByMindmapId(mindmap.getId(),
+                    com.wisemapping.dao.MapContentGarbageManager.Reason.MAP_DELETED);
         mindmapManager.removeMindmap(mindmap);
         eventPublisher.publishEvent(new CollaboratorsChangedEvent(mindmap.getId()));
     }
