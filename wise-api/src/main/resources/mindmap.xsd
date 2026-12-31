@@ -21,6 +21,10 @@
     <xs:attribute name="version" type="xs:string" use="optional"/>
     <xs:attribute name="theme" type="wm:ThemeType" use="optional"/>
     <xs:attribute name="layout" type="wm:LayoutType" use="optional"/>
+    <xs:attribute name="backgroundColor" type="xs:string" use="optional"/>
+    <xs:attribute name="backgroundPattern" type="wm:BackgroundPatternType" use="optional"/>
+    <xs:attribute name="backgroundGridSize" type="xs:positiveInteger" use="optional"/>
+    <xs:attribute name="backgroundGridColor" type="xs:string" use="optional"/>
   </xs:complexType>
 
   <!-- Topic type definition -->
@@ -210,6 +214,14 @@
       <xs:enumeration value="ocean"/>
       <xs:enumeration value="aurora"/>
       <xs:enumeration value="retro"/>
+    </xs:restriction>
+  </xs:simpleType>
+
+  <xs:simpleType name="BackgroundPatternType">
+    <xs:restriction base="xs:string">
+      <xs:enumeration value="solid"/>
+      <xs:enumeration value="grid"/>
+      <xs:enumeration value="dots"/>
     </xs:restriction>
   </xs:simpleType>
 

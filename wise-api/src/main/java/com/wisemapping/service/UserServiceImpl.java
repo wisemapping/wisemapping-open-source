@@ -47,6 +47,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.*;
 
@@ -356,6 +357,8 @@ public class UserServiceImpl
         model.put("messages", messageSource);
         model.put("noArgs", new Object[]{});
         model.put("locale", locale);
+        // In a week, so that it is not overdue when the person sees the map for the first time.
+        model.put("dueDate", LocalDate.now().plusDays(7).toString());
 
         final String mapXml = VelocityEngineUtils
                 .mergeTemplateIntoString(velocityEngineWrapper
