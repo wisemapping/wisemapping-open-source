@@ -29,6 +29,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.TreeMap;
 
 /**
  * A map as it is edited: Mindmap.ts of the frontend, in Java.
@@ -50,6 +51,8 @@ public final class LiveMindmap {
     private CanvasStyle canvasStyle;
     private final List<LiveTopic> branches = new ArrayList<>();
     private List<LiveRelationship> relationships = new ArrayList<>();
+    /** By id, which is how they are saved. */
+    private final Map<Long, LiveStickyNote> stickyNotes = new TreeMap<>();
     /** The topics by id, built again after the tree changes. */
     @Nullable
     private Map<Long, LiveTopic> index;
@@ -108,10 +111,10 @@ public final class LiveMindmap {
         return result;
     }
 
-    /** Whether it can be saved: it has no more topics, nor deeper, than a map may. */
+    /** Whether it can be saved: it has no more topics and sticky notes, nor deeper, than a map may. */
     public boolean isWithinLimits() {
         List<LiveTopic> level = branches;
-        int topics = 0;
+        int topics = stickyNotes.size();
         for (int depth = 0; !level.isEmpty(); depth++) {
             topics += level.size();
             if (depth >= MapDocuments.MAX_DEPTH || topics > MapDocuments.MAX_TOPICS) {
@@ -119,7 +122,7 @@ public final class LiveMindmap {
             }
             level = level.stream().flatMap(topic -> topic.children().stream()).toList();
         }
-        return true;
+        return topics <= MapDocuments.MAX_TOPICS;
     }
 
     /** The topic, and those under it, by id. Empty when it is not there. */
@@ -137,6 +140,7 @@ public final class LiveMindmap {
         result.canvasStyle = canvasStyle;
         branches.forEach(branch -> result.addBranch(branch.copyBranch()));
         result.relationships.addAll(relationships);
+        result.stickyNotes.putAll(stickyNotes);
         return result;
     }
 
@@ -271,5 +275,14 @@ public final class LiveMindmap {
 
     void setRelationships(@NotNull List<LiveRelationship> relationships) {
         this.relationships = relationships;
+    }
+
+    @NotNull
+    Map<Long, LiveStickyNote> stickyNotes() {
+        return stickyNotes;
+    }
+
+    void putStickyNote(@NotNull LiveStickyNote note) {
+        stickyNotes.put(note.id(), note);
     }
 }

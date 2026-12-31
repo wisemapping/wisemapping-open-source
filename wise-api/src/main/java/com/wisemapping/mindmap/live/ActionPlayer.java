@@ -78,6 +78,7 @@ final class ActionPlayer {
             }
         });
         playRelationships();
+        playStickyNotes();
     }
 
     private void playStyle() {
@@ -250,6 +251,29 @@ final class ActionPlayer {
             }
         });
         mindmap.setRelationships(result);
+    }
+
+    private void playStickyNotes() {
+        final MapAction.StickyNotes change = action.stickyNotes();
+        if (change == null) {
+            return;
+        }
+        final Map<Long, LiveStickyNote> notes = mindmap.stickyNotes();
+        change.removed().forEach(notes::remove);
+        change.changed().forEach(changed -> {
+            final LiveStickyNote note = notes.get(changed.id());
+            final LiveStickyNote next = part.stickyNotes().get(changed.id());
+            if (note != null && next != null) {
+                mindmap.putStickyNote(note.take(next, changed.keys()));
+            }
+        });
+        change.added().forEach(id -> {
+            final LiveStickyNote note = part.stickyNotes().get(id);
+            // Received twice: it is there already.
+            if (note != null && !notes.containsKey(id)) {
+                mindmap.putStickyNote(note);
+            }
+        });
     }
 
     private static int indexOf(@NotNull List<LiveRelationship> relationships, @NotNull String key) {
