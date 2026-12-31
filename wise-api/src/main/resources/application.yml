@@ -359,7 +359,7 @@ app:
       enabled: true
       cron-expression: "0 */15 * * * *"  # Every 15 minutes, server time
       delay-minutes: 15  # An object is deleted this long after its row stopped needing it
-      batch-size: 1000  # Keys per DeleteObjects (at most 1000)
+      batch-size: 200  # Keys per DeleteObjects (at most 1000); 1000 took longer than the 10 s timeout of a call
     map-content-reconcile:
       enabled: true
       cron-expression: "0 0 4 1 * *"  # The first of each month at 4 AM, server time

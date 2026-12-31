@@ -41,9 +41,12 @@ public class MapContentCleanupScheduler {
         this.store = store;
     }
 
-    /** Every 15 minutes: the objects discarded at least {@code delay-minutes} ago. */
+    /**
+     * Every 15 minutes: the objects discarded at least {@code delay-minutes} ago. On a thread of its own, so it does
+     * not wait for a move or a release of hours.
+     */
     @Scheduled(cron = "${app.batch.map-content-sweep.cron-expression:0 */15 * * * *}")
-    @Async
+    @Async(BatchJobRunner.SWEEP_EXECUTOR)
     public void sweep() {
         runWithBucket(BatchJob.MAP_CONTENT_SWEEP);
     }
