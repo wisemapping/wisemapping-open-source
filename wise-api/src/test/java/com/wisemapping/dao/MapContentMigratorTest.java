@@ -37,6 +37,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -68,5 +69,33 @@ class MapContentMigratorTest {
 
         assertEquals(new MapContentMigrator.Moved(0, 1), migrator.moveInactive(3, "migration"));
         verify(garbage).discard(eq(List.of(KEY)));
+    }
+
+    @Test
+    void aMapBeingMovedIsSkippedByTheOtherMover() {
+        final EntityManager entityManager = mock(EntityManager.class);
+        final InactiveMindmap inactive = new InactiveMindmap();
+        inactive.setOriginalMindmapId(7);
+        inactive.setHash("0123456789abcdef0123456789abcdef");
+        inactive.setCreationTime(Calendar.getInstance());
+        inactive.setZippedXml("zipped".getBytes(StandardCharsets.UTF_8));
+        when(entityManager.find(InactiveMindmap.class, 3)).thenReturn(inactive);
+        final MapContentStore store = mock(MapContentStore.class);
+        when(store.writesToBucket()).thenReturn(true);
+        final PlatformTransactionManager transactions = mock(PlatformTransactionManager.class);
+        when(transactions.getTransaction(any())).thenReturn(new SimpleTransactionStatus());
+        final MapContentMigrator migrator = new MapContentMigrator(entityManager, store,
+                mock(MapContentGarbageManager.class), mock(RequestRateLimiter.class), transactions);
+        final List<MapContentMigrator.Moved> whileUploading = new java.util.ArrayList<>();
+        // The map is opened while the migration job uploads it.
+        when(store.put(any(ContentOrigin.class), any(byte[].class))).thenAnswer(call -> {
+            whileUploading.add(migrator.moveInactive(3, "access"));
+            return KEY;
+        });
+
+        migrator.moveInactive(3, "migration");
+
+        assertEquals(List.of(new MapContentMigrator.Moved(0, 0)), whileUploading);
+        verify(store, times(1)).put(any(ContentOrigin.class), any(byte[].class));
     }
 }

@@ -286,6 +286,26 @@ public class AppConfig implements WebMvcConfigurer {
         return executor;
     }
 
+    /**
+     * The sweep of the bucket, on a thread of its own: on that of the other jobs it waited for a move or a release of
+     * the map contents, which last hours, and the objects discarded meanwhile piled up.
+     */
+    @Bean(name = com.wisemapping.scheduler.BatchJobRunner.SWEEP_EXECUTOR)
+    public TaskExecutor mapContentSweepExecutor() {
+        final ThreadPoolTaskExecutor executor = new ThreadPoolTaskExecutor();
+        executor.setCorePoolSize(1);
+        executor.setMaxPoolSize(1);
+        executor.setQueueCapacity(10);
+        executor.setKeepAliveSeconds(10);
+        executor.setThreadNamePrefix("MapContentSweep-");
+        executor.setAllowCoreThreadTimeOut(true);
+        executor.setRejectedExecutionHandler(new java.util.concurrent.ThreadPoolExecutor.CallerRunsPolicy());
+        executor.setWaitForTasksToCompleteOnShutdown(true);
+        executor.setAwaitTerminationSeconds(30);
+        executor.initialize();
+        return executor;
+    }
+
     @Bean
     @Primary
     public LocaleResolver customLocaleResolver() {

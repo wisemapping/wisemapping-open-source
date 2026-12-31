@@ -68,7 +68,7 @@ public class MapContentCleanupService {
     public MapContentCleanupService(@NotNull MapContentStore store, @NotNull MapContentGarbageManager garbage,
             @NotNull PlatformTransactionManager transactions,
             @Value("${app.batch.map-content-sweep.delay-minutes:15}") int delayMinutes,
-            @Value("${app.batch.map-content-sweep.batch-size:1000}") int batchSize,
+            @Value("${app.batch.map-content-sweep.batch-size:200}") int batchSize,
             @Value("${app.batch.map-content-reconcile.min-age-hours:24}") int minAgeHours,
             @Value("${app.batch.map-content-reconcile.delete:false}") boolean reconcileDeletes,
             @Value("${app.batch.map-content-reconcile.max-unreferenced-ratio:0.01}") double maxUnreferencedRatio,
