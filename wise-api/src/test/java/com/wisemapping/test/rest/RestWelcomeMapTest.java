@@ -30,6 +30,7 @@ import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.test.context.ActiveProfiles;
 
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Objects;
 
@@ -62,7 +63,7 @@ public class RestWelcomeMapTest {
         final String mapUrl = "/api/restful/maps/" + maps.getFirst().getId();
         final String xml = template.getForEntity(mapUrl + "/document/xml", String.class).getBody();
         assertTrue(xml.contains("<eicon id=\"👋\"/>"), xml);
-        assertTrue(xml.contains("<task progress=\"50\" priority=\"1\"/>"), xml);
+        assertTrue(xml.contains("<task progress=\"50\" priority=\"1\" due=\"" + LocalDate.now().plusDays(7) + "\"/>"), xml);
         assertTrue(xml.contains("imageEmoji=\"🌈\""), xml);
         assertTrue(xml.contains("boundary=\"dashed\""), xml);
         assertTrue(xml.contains("<sticky "), xml);
