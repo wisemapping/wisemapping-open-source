@@ -40,8 +40,38 @@ Default seed credentials in dev: `test@wisemapping.org` / `password`, or the adm
 
 When asked to compile, build or start "the whole project", do both repositories: this one and `wisemapping-frontend`, next to it. Do not stop at the API.
 
+### Required tools
+
+| Tool | Version | For | Check |
+| :--- | :--- | :--- | :--- |
+| Git | any | Both: getting the code | `git --version` |
+| JDK | 27 or later | The API: compile and run (a JRE is not enough) | `javac -version` |
+| Maven | 3.x | The API: compile and test | `mvn -v`, which also has to say Java 27 or later |
+| Node | 24 or later (`.nvmrc` of the frontend has the one it is developed with) | The frontend | `node -v` |
+| Corepack | any | The frontend: it runs the Yarn 4 of its `package.json` | `corepack --version` |
+| Google Chrome | current | Only the integration tests of the frontend | |
+| Docker | current, and running | Only the image with both, and the databases of `distribution/` | `docker info` |
+
+Not needed: Yarn (Corepack brings it; a Yarn 1 installed globally is the wrong one), a database (the API starts with HSQLDB in memory) or a web server.
+
 ```sh
-# Needs JDK 27, Maven 3, Node 24 or later, and corepack (npm install -g corepack)
+# macOS (Homebrew)
+brew install --cask temurin
+brew install git maven node corepack
+brew install --cask google-chrome docker-desktop      # optional: tests of the frontend, Docker image
+
+# Windows (winget). Run the commands of this section in Git Bash or WSL: `APP_CONFIG_TYPE=... command` is not for cmd or PowerShell
+winget install Git.Git EclipseAdoptium.Temurin.27.JDK OpenJS.NodeJS.LTS
+npm install -g corepack
+# Maven is not in winget: unzip it from https://maven.apache.org/download.cgi and add its bin to PATH
+winget install Google.Chrome Docker.DockerDesktop     # optional
+```
+
+On Linux, take git and Maven from the packages of the distribution, the JDK from [Adoptium](https://adoptium.net/installation/linux/) (`temurin-27-jdk`) and Node from [nodejs.org](https://nodejs.org/en/download), as those of the distribution are often older; then `npm install -g corepack`. If `mvn -v` says another Java, set `JAVA_HOME` to the JDK 27.
+
+### Commands
+
+```sh
 git clone -b develop https://github.com/wisemapping/wisemapping-frontend.git ../wisemapping-frontend   # only if it is not there
 
 # Compile, from the root of this repository
@@ -59,7 +89,7 @@ mvn -f wise-api/pom.xml test
 
 Follow these steps:
 
-1. **Tools.** Check all of them first, and say which are missing or too old. Ask before installing any. `mvn -v` has to say Java 27: Maven may use another JDK than `java`.
+1. **Tools.** Check the required ones first, and say which are missing or too old. Ask before installing any. The optional ones only matter if their part is asked for.
 2. **Repositories.** If `../wisemapping-frontend` is not there, clone it on the same branch as this one. If it is there, use it as it is: do not switch its branch, pull or discard changes, and say which branch and commit you built.
 3. **Compile both.** Neither build needs the other, so they can run at the same time. Always set `APP_CONFIG_TYPE` for the frontend: without it the build works, but the app uses a mock client and never calls the API.
 4. **Start both**, if asked to run or check it, in the background. If `:8080` or `:3000` is taken, do not stop what is there: tell the user.
