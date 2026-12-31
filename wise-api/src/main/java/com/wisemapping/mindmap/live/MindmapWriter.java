@@ -109,6 +109,7 @@ final class MindmapWriter {
         attribute("boundaryText", boundaryText == null ? null : withoutInvalid(boundaryText));
         attribute("connStyle", topic.get(ContentKey.CONNECTION_STYLE));
         attribute("connColor", topic.text(ContentKey.CONNECTION_COLOR));
+        attribute("textWidth", topic.get(ContentKey.TEXT_WIDTH));
         attribute("metadata", topic.get(ContentKey.METADATA));
 
         if (!isLong && topic.features().isEmpty() && topic.children().isEmpty()) {

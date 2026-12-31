@@ -42,5 +42,6 @@ public enum ContentKey {
     @JsonProperty("boundaryText") BOUNDARY_TEXT,
     @JsonProperty("backgroundColor") BACKGROUND_COLOR,
     @JsonProperty("connectionStyle") CONNECTION_STYLE,
-    @JsonProperty("connectionColor") CONNECTION_COLOR
+    @JsonProperty("connectionColor") CONNECTION_COLOR,
+    @JsonProperty("textWidth") TEXT_WIDTH
 }
