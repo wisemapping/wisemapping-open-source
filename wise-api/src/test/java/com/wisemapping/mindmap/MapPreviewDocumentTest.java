@@ -41,7 +41,7 @@ class MapPreviewDocumentTest {
     @Test
     void keepsTheVersionAndTheLookOfTheMap() {
         final String xml = "<map layout=\"tree\" name=\"m\" theme=\"prism\" version=\"pela\">"
-                + "<topic bgColor=\"#ff0000\" central=\"true\" fontStyle=\"Arial;12;#000000;bold;;\" id=\"1\" shape=\"line\" text=\"a\"/>"
+                + "<topic bgColor=\"#ff0000\" central=\"true\" fontStyle=\"Arial;12;#000000;bold;;\" id=\"1\" shape=\"line\" text=\"a\" textWidth=\"120\"/>"
                 + "</map>";
         assertEquals(xml, MapPreviewDocument.of(xml).orElseThrow());
     }

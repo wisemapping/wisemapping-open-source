@@ -47,6 +47,7 @@ public enum ActionType {
     @JsonProperty("changeBackgroundColorToTopic") CHANGE_BACKGROUND_COLOR(content(ContentKey.BACKGROUND_COLOR)),
     @JsonProperty("changeBorderColorToTopic") CHANGE_BORDER_COLOR(content(ContentKey.BORDER_COLOR)),
     @JsonProperty("changeBorderStyleToTopic") CHANGE_BORDER_STYLE(content(ContentKey.BORDER_STYLE)),
+    @JsonProperty("changeTextWidthToTopic") CHANGE_TEXT_WIDTH(content(ContentKey.TEXT_WIDTH)),
     @JsonProperty("changeShapeTypeToTopic") CHANGE_SHAPE(content(ContentKey.SHAPE, ContentKey.IMAGE_URL, ContentKey.IMAGE_SIZE)),
     @JsonProperty("changeConnectionStyleToTopic") CHANGE_CONNECTION_STYLE(content(ContentKey.CONNECTION_STYLE)),
     @JsonProperty("changeConnectionColorToTopic") CHANGE_CONNECTION_COLOR(content(ContentKey.CONNECTION_COLOR)),
