@@ -194,6 +194,7 @@ final class MindmapReader {
         putKnown(topic, ContentKey.BORDER_STYLE, element.getAttribute("brStyle"), STROKES);
         putKnown(topic, ContentKey.BOUNDARY_STYLE, element.getAttribute("boundary"), STROKES);
         putText(topic, ContentKey.BOUNDARY_COLOR, element.getAttribute("boundaryColor"));
+        putText(topic, ContentKey.BOUNDARY_TEXT, element.getAttribute("boundaryText"));
         topic.setOrder(parseInt(element.getAttribute("order")));
         // Some maps were saved with the central topic collapsed.
         topic.setCollapsed(!topic.isCentral() && "true".equals(element.getAttribute("shrink")));
