@@ -38,52 +38,18 @@ Default seed credentials in dev: `test@wisemapping.org` / `password`, or the adm
 
 ## Building the whole project (API and frontend)
 
-WiseMapping is two repositories, each with its own build: this one (the API, Maven) and [wisemapping-frontend](https://github.com/wisemapping/wisemapping-frontend) (the web app, Yarn + Lerna). Neither build needs the other, so they can run in any order or at the same time. Check them out side by side, on the same branch (`develop`, or `main` for what is released): a change of the map model is in both.
+When asked to compile, build or start "the whole project", do both repositories: this one and `wisemapping-frontend`, next to it. The commands are in one place, [README.md](README.md) > "Option 2" > **Manual**: read it and follow its steps in order. Do not stop at the API. While you do:
 
-**Requirements**: JDK 27, Maven 3.x, Node 24 or later (`nvm use` in the frontend takes the one of its `.nvmrc`) and [corepack](https://github.com/nodejs/corepack), which runs the Yarn 4 of its `package.json`.
+1. **Tools.** Check all of them first, and say which are missing or too old. Ask before installing any. `mvn -v` has to say Java 27: Maven may use another JDK than `java`.
+2. **Repositories.** If `../wisemapping-frontend` is not there, clone it on the same branch as this one. If it is there, use it as it is: do not switch its branch, pull or discard changes, and say which branch and commit you built.
+3. **Compile both.** Neither build needs the other, so they can run at the same time. Always set `APP_CONFIG_TYPE` for the frontend: without it the build works, but the app uses a mock client and never calls the API.
+4. **Start both**, if asked to run or check it, in the background. If `:8080` or `:3000` is taken, do not stop what is there: tell the user.
+5. **Check it through the web app**, on `:3000`, which also proves that it reaches the API: `/c/login` answers 200, and so does a `POST` to `/api/restful/authenticate` with the seed credentials (`{"email": "...", "password": "..."}`).
+6. **Report** what was built and where (`wise-api/target/wisemapping-api.jar`, `packages/webapp/dist`), which tests ran, and what was skipped or failed. Stop what you started, unless the user wants to use it.
 
-```sh
-git clone -b develop https://github.com/wisemapping/wisemapping-open-source.git
-git clone -b develop https://github.com/wisemapping/wisemapping-frontend.git
+The Docker image with both clones the frontend from GitHub: it does not have the local changes of `../wisemapping-frontend`.
 
-# 1. The API -> wise-api/target/wisemapping-api.jar
-cd wisemapping-open-source
-mvn -f wise-api/pom.xml clean package               # add -DskipTests to only compile
-
-# 2. The frontend: web2d, mindplot, editor and webapp, in that order -> packages/webapp/dist
-cd ../wisemapping-frontend
-corepack yarn install --immutable
-APP_CONFIG_TYPE=file:prod corepack yarn build
-```
-
-`APP_CONFIG_TYPE` chooses the backend that the web app is built for. **Without it the build works, but the app uses a mock client and never calls the API.**
-
-| Value | The web app |
-| :--- | :--- |
-| `file:prod` | asks the API for its settings, at the `url` of `packages/webapp/config.prod.json` (`localhost:3000`: change it to deploy somewhere else) |
-| `file:dev` | has the settings of `config.dev.json`, for local development |
-| `remote` | has the settings given as JSON in `APP_CONFIG_JSON` |
-| not set, or `file:mock` | uses the mock client, with no backend |
-
-**Run both** to try the result, each in its own terminal:
-
-```sh
-java -jar wise-api/target/wisemapping-api.jar       # in wisemapping-open-source: :8080, HSQLDB in memory
-APP_CONFIG_TYPE=file:dev corepack yarn workspace @wisemapping/webapp dev    # in wisemapping-frontend: :3000
-```
-
-Open http://localhost:3000/c/login. The dev server sends `/api` to `:8080`.
-
-**Test both**: `mvn -f wise-api/pom.xml test` here, and `yarn lint && yarn test` in the frontend. The frontend's integration tests need Google Chrome, and their screenshots only match on macOS.
-
-**One Docker image with both** (nginx, the web app and the API), with only Docker installed. From the root of this repository:
-
-```sh
-docker build -f distribution/app/Dockerfile \
-  --build-arg FRONTEND_BRANCH=develop --build-arg CACHEBUST=$(date +%s) -t wisemapping:local .
-```
-
-It takes the API from this checkout, but **clones the frontend from GitHub**: local or unpushed changes of the frontend are not in the image. `CACHEBUST` makes it clone again instead of reusing the last one.
+When a step of the build changes, change the README; here goes only what is for an agent.
 
 ## Configuration model
 
