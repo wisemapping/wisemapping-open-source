@@ -14,6 +14,7 @@ WiseMapping provides a comprehensive set of features for creating, managing and 
 - **Connector styles**: Seven connector shapes — thin and thick curved, arc, straight and curved polyline, heartbeat and neuron — with per-branch colour overrides
 - **Boundaries**: A frame around a topic and its whole branch, with an optional text, a solid, dashed or dotted line and its own colour; the layout makes room for it, and one can be inside another
 - **Relationships**: Free-form connections between any two topics, with configurable colour, line type, start/end arrowheads and solid/dashed/dotted strokes
+- **Sticky notes**: Free notes placed anywhere on the map, each with its colour, which grow with their text and are not part of the tree
 - **Themes**: Seven built-in themes — Classic, Prism, Robot, Sunrise, Ocean, Aurora and Retro — plus light and dark mode
 - **Canvas**: Configurable background colour and pattern (solid, grid, dots) with adjustable grid size and colour; pan, zoom, zoom-to-fit, two-finger/trackpad zoom, and remembered scroll and zoom position
 - **Undo/redo**: Command-based undo history covering every editing action
