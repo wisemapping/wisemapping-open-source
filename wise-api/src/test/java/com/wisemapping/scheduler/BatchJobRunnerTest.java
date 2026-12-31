@@ -69,6 +69,8 @@ class BatchJobRunnerTest {
     private final MockEnvironment environment = new MockEnvironment();
     /** What was left to the background, run by hand. */
     private final List<Runnable> background = new ArrayList<>();
+    /** What was left to the thread of the sweep. */
+    private final List<Runnable> sweepBackground = new ArrayList<>();
     private final List<Status> recorded = new ArrayList<>();
     private BatchJobRun last;
     private BatchJobRunner runner;
@@ -80,7 +82,7 @@ class BatchJobRunnerTest {
             recorded.add(last.getStatus());
             return last;
         });
-        runner = new BatchJobRunner(runs, environment, background::add, spamDetection, spamUserSuspension,
+        runner = new BatchJobRunner(runs, environment, background::add, sweepBackground::add, spamDetection, spamUserSuspension,
                 inactiveUsers, inactiveMindmaps, historyPurge, mapContentCleanup,
                 mapContentMigration);
     }
@@ -159,6 +161,21 @@ class BatchJobRunnerTest {
         background.removeFirst().run();
         assertEquals(List.of(Status.QUEUED, Status.RUNNING, Status.SUCCEEDED), recorded);
         assertDoesNotThrow(() -> runner.start(BatchJob.SPAM_DETECTION));
+    }
+
+    @Test
+    void theSweepDoesNotWaitForAMoveThatLastsHours() throws Exception {
+        when(mapContentCleanup.sweep()).thenReturn(new JobResult(3, 3));
+
+        runner.start(BatchJob.MAP_CONTENT_MIGRATION);
+        runner.start(BatchJob.MAP_CONTENT_SWEEP);
+
+        assertEquals(1, background.size());
+        assertEquals(1, sweepBackground.size());
+        sweepBackground.removeFirst().run();
+        assertEquals(Status.SUCCEEDED, last.getStatus());
+        assertEquals("map-content-sweep", last.getJobId());
+        verifyNoInteractions(mapContentMigration);
     }
 
     @Test

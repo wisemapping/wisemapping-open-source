@@ -45,6 +45,8 @@ import org.springframework.transaction.support.TransactionTemplate;
 import java.time.Instant;
 import java.util.Calendar;
 import java.util.List;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * Copies to the bucket what a map still has only in the database: its content and each version of its history. The
@@ -59,7 +61,9 @@ import java.util.List;
  *
  * <p>The column keeps its bytes, so that the map still opens if the bucket is turned off, or the API goes back to a
  * version from before the bucket; {@code map-content-release-database} empties it later, once it has checked the
- * object. Moving a map twice is harmless: the second time it finds nothing in the column only.
+ * object. Moving a map twice is harmless: the second time it finds nothing in the column only. A map that is being
+ * moved (opened while the migration job reaches it) is skipped by the other mover, which would only upload the same
+ * contents again and discard them (single API instance).
  */
 @Component
 public class MapContentMigrator {
@@ -82,6 +86,9 @@ public class MapContentMigrator {
     private final MapContentGarbageManager garbage;
     private final RequestRateLimiter limiter;
     private final TransactionTemplate transaction;
+    /** The maps, and the archived maps, being moved now. */
+    private final Set<Integer> moving = ConcurrentHashMap.newKeySet();
+    private final Set<Integer> movingInactive = ConcurrentHashMap.newKeySet();
 
     public MapContentMigrator(@NotNull EntityManager entityManager, @NotNull MapContentStore store,
             @NotNull MapContentGarbageManager garbage, @NotNull RequestRateLimiter limiter,
@@ -100,9 +107,18 @@ public class MapContentMigrator {
      */
     @NotNull
     public Moved moveMap(int mindmapId, @NotNull String source) {
-        if (!store.writesToBucket()) {
+        if (!store.writesToBucket() || !moving.add(mindmapId)) {
             return new Moved(0, 0);
         }
+        try {
+            return moveMapNow(mindmapId, source);
+        } finally {
+            moving.remove(mindmapId);
+        }
+    }
+
+    @NotNull
+    private Moved moveMapNow(int mindmapId, @NotNull String source) {
         final MapOf map = transaction.execute(status -> find(mindmapId));
         if (map == null) {
             return new Moved(0, 0);
@@ -130,9 +146,18 @@ public class MapContentMigrator {
     /** Moves the content of an archived map, which has no history of its own. */
     @NotNull
     public Moved moveInactive(int inactiveId, @NotNull String source) {
-        if (!store.writesToBucket()) {
+        if (!store.writesToBucket() || !movingInactive.add(inactiveId)) {
             return new Moved(0, 0);
         }
+        try {
+            return moveInactiveNow(inactiveId, source);
+        } finally {
+            movingInactive.remove(inactiveId);
+        }
+    }
+
+    @NotNull
+    private Moved moveInactiveNow(int inactiveId, @NotNull String source) {
         final Object[] read = transaction.execute(status -> {
             final InactiveMindmap inactive = entityManager.find(InactiveMindmap.class, inactiveId);
             if (inactive == null || inactive.getStorageKey() != null || !MapHash.isValid(inactive.getHash())) {
