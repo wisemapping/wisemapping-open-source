@@ -99,6 +99,7 @@ import static org.mockito.Mockito.doThrow;
 
 /** The rooms as a browser sees them: STOMP over a real WebSocket, next to the REST API. */
 @SpringBootTest(classes = {AppConfig.class}, properties = {"app.collaboration.alone-seconds=1",
+        "app.collaboration.save-delay-seconds=1", "app.collaboration.max-save-delay-seconds=3",
         // Readers do not wait for writers, as in the databases of production.
         "spring.datasource.url=jdbc:hsqldb:mem:rooms-${random.uuid};sql.names=false;sql.regular_names=false;hsqldb.tx=mvcc"},
         webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)

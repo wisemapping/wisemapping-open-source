@@ -133,6 +133,13 @@ class LiveMaps {
     @Value("${app.collaboration.alone-seconds:15}")
     private int aloneSeconds;
 
+    /** See {@link LiveMap#SAVE_DELAY}. */
+    @Value("${app.collaboration.save-delay-seconds:5}")
+    private int saveDelaySeconds;
+
+    @Value("${app.collaboration.max-save-delay-seconds:30}")
+    private int maxSaveDelaySeconds;
+
     private final Clock clock = Clock.systemUTC();
     private final Map<Integer, Entry> entries = new ConcurrentHashMap<>();
     /** Those that can not be shared, as they can not be read here: until their content changes. */
@@ -209,7 +216,8 @@ class LiveMaps {
             if (stored.isEmpty()) {
                 return;
             }
-            final Entry entry = new Entry(new LiveMap(mapId, stored.get().xml(), stored.get().version(), clock));
+            final Entry entry = new Entry(new LiveMap(mapId, stored.get().xml(), stored.get().version(), clock,
+                    Duration.ofSeconds(saveDelaySeconds), Duration.ofSeconds(maxSaveDelaySeconds)));
             synchronized (entry.map) {
                 entries.put(mapId, entry);
                 room.setShared(mapId, true);

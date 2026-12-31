@@ -293,6 +293,10 @@ app:
     # rest view it. The maps are kept in the memory of the API while they are shared: use one instance only.
     several-editors: true
     alone-seconds: 15  # How long a map stays shared once a single tab is left: a reload does not end it
+    # A shared map is saved this long after its last change, and at the latest this long after the first one not saved.
+    # Each save writes the whole map; what a crash loses meanwhile, the browsers send again.
+    save-delay-seconds: 5
+    max-save-delay-seconds: 30
   # Batch task configuration
   batch:
     spam-user-suspension:
