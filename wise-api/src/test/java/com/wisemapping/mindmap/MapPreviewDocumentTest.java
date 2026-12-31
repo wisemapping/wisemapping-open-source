@@ -47,6 +47,12 @@ class MapPreviewDocumentTest {
     }
 
     @Test
+    void keepsTheBoundaries() {
+        final String topics = "<topic central=\"true\" id=\"1\"><topic boundary=\"dashed\" boundaryColor=\"#ff0000\" boundaryText=\"a\" id=\"2\"/></topic>";
+        assertEquals(map(topics), preview(topics));
+    }
+
+    @Test
     void leavesOutWhatIsNotDrawn() {
         assertEquals(map("<topic central=\"true\" id=\"1\" text=\"a\"><topic id=\"2\" text=\"b\"/></topic>"),
                 preview("""

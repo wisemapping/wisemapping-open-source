@@ -44,6 +44,10 @@
     <xs:attribute name="bgColor" type="wm:ColorType" use="optional"/>
     <xs:attribute name="brColor" type="wm:ColorType" use="optional"/>
     <xs:attribute name="connColor" type="wm:ColorType" use="optional"/>
+    <!-- The boundary around the topic and those under it. Without a color, that of the branch -->
+    <xs:attribute name="boundary" type="wm:BoundaryType" use="optional"/>
+    <xs:attribute name="boundaryColor" type="wm:ColorType" use="optional"/>
+    <xs:attribute name="boundaryText" type="xs:string" use="optional"/>
     <xs:attribute name="connStyle" type="xs:nonNegativeInteger" use="optional"/>
     <xs:attribute name="shrink" type="xs:boolean" use="optional"/>
     <xs:attribute name="image" type="xs:string" use="optional"/>
@@ -154,6 +158,14 @@
       <xs:enumeration value="star"/>
       <xs:enumeration value="diamond"/>
       <xs:enumeration value="none"/>
+    </xs:restriction>
+  </xs:simpleType>
+
+  <xs:simpleType name="BoundaryType">
+    <xs:restriction base="xs:string">
+      <xs:enumeration value="solid"/>
+      <xs:enumeration value="dashed"/>
+      <xs:enumeration value="dotted"/>
     </xs:restriction>
   </xs:simpleType>
 
