@@ -44,6 +44,7 @@
             <topic position="400,35" order="3" text="${messages.getMessage("TUTORIAL.LINK",$noArgs,$locale)}" id="17">
                 <link url="https://www.wisemapping.com" urlType="url"/>
             </topic>
+            <topic position="400,60" order="4" text="${messages.getMessage("TUTORIAL.IMAGE",$noArgs,$locale)}" imageEmoji="🌈" id="30"/>
         </topic>
         <topic position="-220,0" order="3" text="${messages.getMessage("TUTORIAL.SHARE",$noArgs,$locale)}" id="18">
             <eicon id="🤝"/>
@@ -55,7 +56,7 @@
             </topic>
             <topic position="-400,10" order="2" text="${messages.getMessage("TUTORIAL.EMBED",$noArgs,$locale)}" id="21"/>
         </topic>
-        <topic position="220,120" order="4" text="${messages.getMessage("TUTORIAL.PLAN",$noArgs,$locale)}" id="22">
+        <topic position="220,120" order="4" text="${messages.getMessage("TUTORIAL.PLAN",$noArgs,$locale)}" boundary="dashed" boundaryText="${messages.getMessage("TUTORIAL.BOUNDARY",$noArgs,$locale)}" id="22">
             <eicon id="📋"/>
             <topic position="400,80" order="0" text="${messages.getMessage("TUTORIAL.TASKS",$noArgs,$locale)}" id="23">
                 <task progress="100"/>
@@ -76,4 +77,5 @@
             </topic>
         </topic>
     </topic>
+    <sticky id="31" position="-270,-325" text="${messages.getMessage("TUTORIAL.STICKY",$noArgs,$locale)}&#10;${messages.getMessage("TUTORIAL.STICKY_TEXT",$noArgs,$locale)}"/>
 </map>

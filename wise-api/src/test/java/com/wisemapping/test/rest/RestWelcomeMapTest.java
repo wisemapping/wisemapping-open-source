@@ -63,6 +63,9 @@ public class RestWelcomeMapTest {
         final String xml = template.getForEntity(mapUrl + "/document/xml", String.class).getBody();
         assertTrue(xml.contains("<eicon id=\"👋\"/>"), xml);
         assertTrue(xml.contains("<task progress=\"50\" priority=\"1\"/>"), xml);
+        assertTrue(xml.contains("imageEmoji=\"🌈\""), xml);
+        assertTrue(xml.contains("boundary=\"dashed\""), xml);
+        assertTrue(xml.contains("<sticky "), xml);
 
         final String metadata = template.getForEntity(mapUrl + "/metadata", String.class).getBody();
         assertTrue(metadata.contains("\\\"zoom\\\":1.2"), metadata);
