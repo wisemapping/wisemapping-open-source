@@ -19,6 +19,7 @@
 package com.wisemapping.rest;
 
 import com.wisemapping.exceptions.WiseMappingException;
+import com.wisemapping.validator.MapInfoValidator;
 import com.wisemapping.exceptions.PasswordTooShortException;
 import com.wisemapping.exceptions.PasswordTooLongException;
 import com.wisemapping.exceptions.PasswordChangeNotAllowedException;
@@ -646,6 +647,12 @@ public class AdminController {
 
         // Update map fields
         final Mindmap delegated = mapUpdate.getDelegated();
+        // Must run before the map is modified. One that does not change is let through, however long it is.
+        final String description = delegated.getDescription();
+        if (description != null && !description.equals(existingMap.getDescription())) {
+            MapInfoValidator.checkDescription(description);
+        }
+        MapInfoValidator.checkTitle(delegated.getTitle());
         if (delegated.getTitle() != null) {
             existingMap.setTitle(delegated.getTitle());
         }
