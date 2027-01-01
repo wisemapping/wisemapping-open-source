@@ -37,6 +37,7 @@ import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.test.context.ActiveProfiles;
 
 import java.util.Calendar;
+import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -123,6 +124,28 @@ class AdminJobControllerTest {
         final BatchJobRun closed = runs.findLast("inactive-user-suspension").orElseThrow();
         assertEquals(id, closed.getId());
         assertEquals(Status.INTERRUPTED, closed.getStatus());
+    }
+
+    @Test
+    void closesTheLostRunsExceptThoseOfThisServer() {
+        final Integer own = runs.save(new BatchJobRun("spam-user-suspension", Trigger.MANUAL)).getId();
+        final BatchJobRun started = new BatchJobRun("inactive-mindmap-migration", Trigger.SCHEDULE);
+        started.start();
+        final Integer lost = runs.save(started).getId();
+        final Calendar later = Calendar.getInstance();
+        later.add(Calendar.MINUTE, 1);
+
+        assertTrue(runs.interruptUnfinished(later, Set.of(own)) >= 1);
+
+        final BatchJobRun kept = runs.findLast("spam-user-suspension").orElseThrow();
+        assertEquals(own, kept.getId());
+        assertEquals(Status.QUEUED, kept.getStatus());
+        final BatchJobRun closed = runs.findLast("inactive-mindmap-migration").orElseThrow();
+        assertEquals(lost, closed.getId());
+        assertEquals(Status.INTERRUPTED, closed.getStatus());
+
+        runs.interruptUnfinished(later, Set.of());
+        assertEquals(Status.INTERRUPTED, runs.findLast("spam-user-suspension").orElseThrow().getStatus());
     }
 
     private JsonNode waitUntilFinished() throws Exception {
