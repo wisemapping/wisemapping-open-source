@@ -33,17 +33,22 @@ import com.wisemapping.service.SpamUserSuspensionService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.mock.env.MockEnvironment;
+import org.springframework.test.util.ReflectionTestUtils;
 
 import java.time.Instant;
 import java.time.ZoneId;
 import java.util.ArrayList;
+import java.util.Calendar;
 import java.util.List;
+import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
@@ -185,6 +190,29 @@ class BatchJobRunnerTest {
         assertThrows(IllegalStateException.class, () -> runner.start(BatchJob.SPAM_DETECTION));
 
         assertDoesNotThrow(() -> runner.start(BatchJob.SPAM_DETECTION));
+    }
+
+    @Test
+    void closesTheLostRunsButNotThoseItHas() throws Exception {
+        doAnswer(call -> {
+            final BatchJobRun run = call.getArgument(0);
+            ReflectionTestUtils.setField(run, "id", 7);
+            return run;
+        }).when(runs).save(any());
+        when(spamDetection.processPublicMapsSpamDetection()).thenAnswer(call -> {
+            runner.closeLostRuns();
+            return new JobResult(1, 0);
+        });
+
+        runner.start(BatchJob.SPAM_DETECTION);
+        runner.closeLostRuns();
+        background.removeFirst().run();
+        verify(runs, times(2)).interruptUnfinished(any(), eq(Set.of(7)));
+
+        runner.closeLostRuns();
+        final ArgumentCaptor<Calendar> before = ArgumentCaptor.forClass(Calendar.class);
+        verify(runs).interruptUnfinished(before.capture(), eq(Set.of()));
+        assertTrue(before.getValue().toInstant().isBefore(Instant.now().minusSeconds(9 * 60)));
     }
 
     @Test

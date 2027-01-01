@@ -32,6 +32,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.util.Calendar;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 
 /** The runs of the scheduled jobs. Each write is its own transaction: what a job does never undoes its record. */
 @Repository
@@ -84,6 +85,21 @@ public class BatchJobRunManager {
                 .setParameter("interrupted", Status.INTERRUPTED)
                 .setParameter("unfinished", UNFINISHED)
                 .setParameter("before", requestedBefore)
+                .executeUpdate();
+    }
+
+    /** The same, except the given runs: those this server has. */
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    public int interruptUnfinished(@NotNull Calendar requestedBefore, @NotNull Set<Integer> except) {
+        if (except.isEmpty()) {
+            return interruptUnfinished(requestedBefore);
+        }
+        return entityManager.createQuery("UPDATE com.wisemapping.model.BatchJobRun r SET r.status = :interrupted "
+                        + "WHERE r.status IN :unfinished AND r.requestedAt < :before AND r.id NOT IN :except")
+                .setParameter("interrupted", Status.INTERRUPTED)
+                .setParameter("unfinished", UNFINISHED)
+                .setParameter("before", requestedBefore)
+                .setParameter("except", except)
                 .executeUpdate();
     }
 

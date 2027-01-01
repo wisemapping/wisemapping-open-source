@@ -39,6 +39,7 @@ import org.springframework.core.Ordered;
 import org.springframework.core.annotation.Order;
 import org.springframework.core.env.Environment;
 import org.springframework.core.task.TaskExecutor;
+import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.scheduling.support.CronExpression;
 import org.springframework.stereotype.Service;
 
@@ -50,6 +51,8 @@ import java.util.Collections;
 import java.util.EnumSet;
 import java.util.Optional;
 import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.TimeUnit;
 
 /**
  * Runs the scheduled jobs and keeps a record of each run, whoever starts it: the schedule, the start of the server
@@ -63,6 +66,8 @@ import java.util.Set;
 public class BatchJobRunner {
     private static final Logger logger = LoggerFactory.getLogger(BatchJobRunner.class);
     private static final int MONTHS_KEPT = 6;
+    /** Longer than two servers are up together in a deploy: none closes what the other has just started. */
+    private static final int LOST_AFTER_MINUTES = 10;
     /** The thread of the sweep of the bucket, apart from that of the other jobs. */
     public static final String SWEEP_EXECUTOR = "mapContentSweepExecutor";
 
@@ -80,6 +85,8 @@ public class BatchJobRunner {
 
     private final Calendar createdAt = Calendar.getInstance();
     private final Set<BatchJob> active = Collections.synchronizedSet(EnumSet.noneOf(BatchJob.class));
+    /** The ids of the runs this server has, waiting or running. */
+    private final Set<Integer> ownRuns = ConcurrentHashMap.newKeySet();
 
     public BatchJobRunner(@NotNull BatchJobRunManager runs, @NotNull Environment environment,
             @NotNull @Qualifier("taskExecutor") TaskExecutor taskExecutor,
@@ -129,7 +136,7 @@ public class BatchJobRunner {
         }
         boolean submitted = false;
         try {
-            final BatchJobRun run = runs.save(new BatchJobRun(job.getId(), Trigger.MANUAL));
+            final BatchJobRun run = own(runs.save(new BatchJobRun(job.getId(), Trigger.MANUAL)));
             executorOf(job).execute(() -> {
                 try {
                     execute(job, run);
@@ -180,9 +187,41 @@ public class BatchJobRunner {
         }
     }
 
+    /**
+     * Closes the runs that no server has any more. The start of the server is not enough: in a deploy the previous one
+     * is still up then, and can start a job, or record the progress of one that was closed, before it is stopped.
+     */
+    @Scheduled(initialDelay = 1, fixedDelay = 1, timeUnit = TimeUnit.MINUTES)
+    public void closeLostRuns() {
+        final Calendar limit = Calendar.getInstance();
+        limit.add(Calendar.MINUTE, -LOST_AFTER_MINUTES);
+        try {
+            final int closed = runs.interruptUnfinished(limit, Set.copyOf(ownRuns));
+            if (closed > 0) {
+                logger.warn("{} job runs were cut by the stop of another server", closed);
+            }
+        } catch (RuntimeException e) {
+            logger.error("The job runs cut by the stop of another server could not be closed", e);
+        }
+    }
+
+    @NotNull
+    private BatchJobRun own(@NotNull BatchJobRun run) {
+        if (run.getId() != null) {
+            ownRuns.add(run.getId());
+        }
+        return run;
+    }
+
+    private void disown(@NotNull BatchJobRun run) {
+        if (run.getId() != null) {
+            ownRuns.remove(run.getId());
+        }
+    }
+
     private void execute(@NotNull BatchJob job, @NotNull BatchJobRun requested) {
         requested.start();
-        final BatchJobRun run = record(requested);
+        final BatchJobRun run = own(record(requested));
         logger.info("Job {} started by {}", job.getId(), run.getTrigger());
 
         final long start = System.nanoTime();
@@ -202,6 +241,7 @@ public class BatchJobRunner {
             throw e;
         } finally {
             record(run);
+            disown(run);
             deleteOldRuns();
         }
     }
