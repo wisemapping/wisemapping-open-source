@@ -23,6 +23,7 @@ import com.wisemapping.exceptions.PasswordTooShortException;
 import com.wisemapping.exceptions.PasswordTooLongException;
 import com.wisemapping.exceptions.PasswordChangeNotAllowedException;
 import com.wisemapping.model.AuthenticationType;
+import com.wisemapping.model.ContentLocation;
 import com.wisemapping.model.Mindmap;
 import com.wisemapping.model.Account;
 import com.wisemapping.model.SuspensionReason;
@@ -73,6 +74,10 @@ public class AdminController {
     private static final int DEFAULT_PAGE_SIZE = 10;
     private static final int MAX_PAGE_SIZE = 200;
     private static final int MAX_PAGE_INDEX = 10_000;
+    private static final long REMOVED_COUNT_TTL_NANOS = java.time.Duration.ofMinutes(10).toNanos();
+
+    private Long removedFromDatabase;
+    private long removedFromDatabaseAt;
 
     @Qualifier("userService")
     @Autowired
@@ -715,6 +720,16 @@ public class AdminController {
         }
     }
 
+    /** Counted at most every 10 minutes: the query reads the content of the maps, and the page refreshes by itself. */
+    private synchronized long mindmapsRemovedFromDatabase() {
+        final long now = System.nanoTime();
+        if (removedFromDatabase == null || now - removedFromDatabaseAt > REMOVED_COUNT_TTL_NANOS) {
+            removedFromDatabase = mindmapService.countMindmapsRemovedFromDatabase();
+            removedFromDatabaseAt = now;
+        }
+        return removedFromDatabase;
+    }
+
     @RequestMapping(method = RequestMethod.GET, value = "/system/info", produces = {"application/json"})
     @ResponseBody
     public Map<String, Object> getSystemInfo() {
@@ -782,6 +797,12 @@ public class AdminController {
             
             long totalMindmaps = mindmapService.countAllMindmaps(false); // false = include non-spam
             stats.put("totalMindmaps", totalMindmaps);
+
+            final Map<ContentLocation, Long> byLocation = mindmapService.countMindmapsByContentLocation();
+            stats.put("mindmapsInDatabase", byLocation.get(ContentLocation.DATABASE));
+            stats.put("mindmapsInS3", byLocation.get(ContentLocation.S3));
+            stats.put("mindmapsInBoth", byLocation.get(ContentLocation.MIXED));
+            stats.put("mindmapsRemovedFromDatabase", mindmapsRemovedFromDatabase());
         } catch (Exception e) {
             stats.put("error", "Failed to retrieve stats: " + e.getMessage());
         }

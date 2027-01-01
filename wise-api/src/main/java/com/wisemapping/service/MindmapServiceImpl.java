@@ -38,6 +38,7 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
 import java.io.UnsupportedEncodingException;
 import java.util.Calendar;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 @Service("mindmapService")
@@ -457,6 +458,16 @@ public class MindmapServiceImpl
     @Override
     public long countAllMindmaps(Boolean filterPublic, Boolean filterSpam, String dateFilter) {
         return mindmapManager.countAllMindmaps(filterPublic, filterSpam, dateFilter);
+    }
+
+    @Override
+    public Map<ContentLocation, Long> countMindmapsByContentLocation() {
+        return mindmapManager.countMindmapsByContentLocation();
+    }
+
+    @Override
+    public long countMindmapsRemovedFromDatabase() {
+        return mindmapManager.countMindmapsRemovedFromDatabase();
     }
 
     @Override

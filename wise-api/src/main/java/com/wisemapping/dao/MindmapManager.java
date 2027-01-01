@@ -18,6 +18,7 @@
 
 package com.wisemapping.dao;
 
+import java.util.Map;
 import java.util.Optional;
 import com.wisemapping.service.SavedVersion;
 import com.wisemapping.model.*;
@@ -389,6 +390,19 @@ public interface MindmapManager {
      * @return total count of mindmaps
      */
     long countAllMindmaps(Boolean filterPublic, Boolean filterSpam, String dateFilter);
+
+    /**
+     * Count the mindmaps by where their content is (admin only), without the spam ones, as countAllMindmaps(false)
+     * @return the count of each location, zero included
+     */
+    Map<ContentLocation, Long> countMindmapsByContentLocation();
+
+    /**
+     * Count the mindmaps in the bucket whose current content has no copy left in the database (admin only), without
+     * the spam ones: part of the S3 count of countMindmapsByContentLocation. It reads the content column of each map
+     * in the bucket, so it is slow with many maps.
+     */
+    long countMindmapsRemovedFromDatabase();
 
     /**
      * Search mindmaps with filtering and pagination including spam filter (admin only)
