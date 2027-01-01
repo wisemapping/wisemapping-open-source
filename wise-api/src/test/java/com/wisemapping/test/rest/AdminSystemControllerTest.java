@@ -152,6 +152,10 @@ public class AdminSystemControllerTest {
         
         // Validate statistics section
         assertTrue(responseBody.contains("\"statistics\""), "Should contain statistics section");
+        assertTrue(responseBody.contains("\"mindmapsInDatabase\""), "Should contain the maps in the database");
+        assertTrue(responseBody.contains("\"mindmapsInS3\""), "Should contain the maps in the bucket");
+        assertTrue(responseBody.contains("\"mindmapsInBoth\""), "Should contain the maps with some in each");
+        assertTrue(responseBody.contains("\"mindmapsRemovedFromDatabase\""), "Should contain the maps removed from the database");
     }
 
     @Test

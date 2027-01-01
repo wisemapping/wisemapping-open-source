@@ -25,6 +25,7 @@ import com.wisemapping.model.Account;
 import com.wisemapping.model.Collaboration;
 import com.wisemapping.model.CollaborationRole;
 import com.wisemapping.model.Collaborator;
+import com.wisemapping.model.ContentLocation;
 import com.wisemapping.model.MindMapHistory;
 import com.wisemapping.model.Mindmap;
 import com.wisemapping.model.SpamStrategyType;
@@ -40,6 +41,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.util.Calendar;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
 
@@ -120,6 +122,54 @@ class MindmapManagerAdminQueryIntegrationTest {
 
         assertEquals(baseline + 1, mindmapManager.countAllMindmaps());
         assertEquals(mindmapManager.getAllMindmaps().size(), mindmapManager.countAllMindmaps());
+    }
+
+    @Test
+    @DisplayName("countMindmapsByContentLocation() counts each location, without spam, and adds up to the total")
+    void countMindmapsByContentLocationAddsUpToTheTotal() {
+        final Map<ContentLocation, Long> baseline = mindmapManager.countMindmapsByContentLocation();
+
+        final Account creator = persistAccount(entityManager, "located-maps");
+        persistMindmap(entityManager, creator, "located-maps-unset", false);
+        persistMindmap(entityManager, creator, "located-maps-db", false).setContentLocation(ContentLocation.DATABASE);
+        persistMindmap(entityManager, creator, "located-maps-s3", false).setContentLocation(ContentLocation.S3);
+        persistMindmap(entityManager, creator, "located-maps-mixed", false).setContentLocation(ContentLocation.MIXED);
+        final Mindmap spam = persistMindmap(entityManager, creator, "located-maps-spam", false);
+        spam.setContentLocation(ContentLocation.S3);
+        markAsSpam(entityManager, spam, SpamStrategyType.KEYWORD_PATTERN, 1);
+        entityManager.flush();
+
+        final Map<ContentLocation, Long> counts = mindmapManager.countMindmapsByContentLocation();
+        assertEquals(baseline.get(ContentLocation.DATABASE) + 2, counts.get(ContentLocation.DATABASE));
+        assertEquals(baseline.get(ContentLocation.S3) + 1, counts.get(ContentLocation.S3));
+        assertEquals(baseline.get(ContentLocation.MIXED) + 1, counts.get(ContentLocation.MIXED));
+        assertEquals(mindmapManager.countAllMindmaps(false),
+                counts.values().stream().mapToLong(Long::longValue).sum());
+    }
+
+    @Test
+    @DisplayName("countMindmapsRemovedFromDatabase() counts only the maps in the bucket with an empty column")
+    void countMindmapsRemovedFromDatabaseSkipsTheCopiesKept() {
+        final long baseline = mindmapManager.countMindmapsRemovedFromDatabase();
+
+        final Account creator = persistAccount(entityManager, "removed-maps");
+        final Mindmap removed = persistMindmap(entityManager, creator, "removed-maps-removed", false);
+        final Mindmap kept = persistMindmap(entityManager, creator, "removed-maps-kept", false);
+        persistMindmap(entityManager, creator, "removed-maps-db", false);
+        removed.setContentLocation(ContentLocation.S3);
+        kept.setContentLocation(ContentLocation.S3);
+        entityManager.flush();
+        for (Mindmap map : List.of(removed, kept)) {
+            final int rows = entityManager.createQuery("UPDATE com.wisemapping.model.MindmapXml x "
+                            + "SET x.storageKey = :key, x.zippedXml = :column WHERE x.mindmapId = :id")
+                    .setParameter("key", "removed-maps/" + map.getId())
+                    .setParameter("column", map == removed ? new byte[]{} : new byte[]{1})
+                    .setParameter("id", map.getId())
+                    .executeUpdate();
+            assertEquals(1, rows);
+        }
+
+        assertEquals(baseline + 1, mindmapManager.countMindmapsRemovedFromDatabase());
     }
 
     // ----------------------------------------------------------------- paging

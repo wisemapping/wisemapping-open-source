@@ -42,7 +42,9 @@ import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 import java.util.ArrayList;
 import java.util.Calendar;
+import java.util.EnumMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 @Repository("mindmapManager")
@@ -1433,6 +1435,37 @@ public class MindmapManagerImpl
         }
         cq.select(cb.countDistinct(root.get("id")));
         return entityManager.createQuery(cq).getSingleResult();
+    }
+
+    @Override
+    public Map<ContentLocation, Long> countMindmapsByContentLocation() {
+        final Map<ContentLocation, Long> result = new EnumMap<>(ContentLocation.class);
+        for (ContentLocation location : ContentLocation.values()) {
+            result.put(location, 0L);
+        }
+        final List<Object[]> rows = entityManager.createQuery("SELECT m.contentLocation, COUNT(m.id) FROM "
+                        + "com.wisemapping.model.Mindmap m LEFT JOIN m.spamInfo s "
+                        + "WHERE s IS NULL OR s.spamDetected = false GROUP BY m.contentLocation", Object[].class)
+                .getResultList();
+        for (Object[] row : rows) {
+            // A null, written by a version before the bucket, is the database too.
+            final ContentLocation location = row[0] == null ? ContentLocation.DATABASE : (ContentLocation) row[0];
+            result.merge(location, (Long) row[1], Long::sum);
+        }
+        return result;
+    }
+
+    @Override
+    public long countMindmapsRemovedFromDatabase() {
+        // In SQL: Hibernate's octet_length takes only text, and the four databases take bytes too.
+        final Object count = entityManager.createNativeQuery("SELECT COUNT(*) FROM mindmap m "
+                        + "INNER JOIN mindmap_xml x ON x.mindmap_id = m.id "
+                        + "LEFT JOIN mindmap_spam_info s ON s.mindmap_id = m.id "
+                        + "WHERE m.content_store = ?1 AND x.storage_key IS NOT NULL AND OCTET_LENGTH(x.xml) = 0 "
+                        + "AND (s.mindmap_id IS NULL OR s.spam_detected = FALSE)")
+                .setParameter(1, ContentLocation.S3.code())
+                .getSingleResult();
+        return ((Number) count).longValue();
     }
 
     @Override
