@@ -652,6 +652,7 @@ public class AdminController {
         if (description != null && !description.equals(existingMap.getDescription())) {
             MapInfoValidator.checkDescription(description);
         }
+        MapInfoValidator.checkTitle(delegated.getTitle());
         if (delegated.getTitle() != null) {
             existingMap.setTitle(delegated.getTitle());
         }

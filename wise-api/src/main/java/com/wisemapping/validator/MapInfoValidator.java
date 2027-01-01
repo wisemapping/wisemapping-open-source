@@ -68,11 +68,8 @@ public class MapInfoValidator implements Validator {
 
 
         if (title != null && title.length() > 0) {
-            if (title.length() > Constants.MAX_MAP_NAME_LENGTH) {
-                errors.rejectValue("title", "field.max.length",
-                        new Object[]{Constants.MAX_MAP_NAME_LENGTH},
-                        "The title must have less than " + Constants.MAX_MAP_NAME_LENGTH + " characters.");
-            } else {
+            rejectLongTitle(errors, title);
+            if (!errors.hasFieldErrors("title")) {
                 // Map already exists ?
                 final MindmapService service = this.getMindmapService();
                 final Account user = com.wisemapping.security.Utils.getUser();
@@ -85,6 +82,15 @@ public class MapInfoValidator implements Validator {
         rejectLongDescription(errors, desc);
     }
 
+    /** For the changes of the title alone, to call before the map is modified. */
+    public static void checkTitle(@Nullable String title) throws ValidationException {
+        final Errors errors = new BeanPropertyBindingResult(new Mindmap(), "");
+        rejectLongTitle(errors, title);
+        if (errors.hasErrors()) {
+            throw new ValidationException(errors);
+        }
+    }
+
     /** For the changes of the description alone, to call before the map is modified. */
     public static void checkDescription(@Nullable String description) throws ValidationException {
         final Errors errors = new BeanPropertyBindingResult(new Mindmap(), "");
@@ -92,6 +98,14 @@ public class MapInfoValidator implements Validator {
         if (errors.hasErrors()) {
             throw new ValidationException(errors);
         }
+    }
+
+    private static void rejectLongTitle(@NotNull Errors errors, @Nullable String title) {
+        ValidatorUtils.rejectIfExceeded(errors,
+                "title",
+                "The title must have less than " + Constants.MAX_MAP_NAME_LENGTH + " characters.",
+                title,
+                Constants.MAX_MAP_NAME_LENGTH);
     }
 
     private static void rejectLongDescription(@NotNull Errors errors, @Nullable String desc) {

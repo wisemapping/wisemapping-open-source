@@ -509,6 +509,7 @@ public class MindmapController {
                 throw buildValidationException("Renaming is not allowed in showcase mode");
             }
 
+            MapInfoValidator.checkTitle(title);
             if (mindmapService.getMindmapByTitle(title, user) != null) {
                 throw buildValidationException("You already have a map with this title");
             }
@@ -560,6 +561,8 @@ public class MindmapController {
         if (isShowcaseModeEnabled(mindMap, user)) {
             throw buildValidationException("Renaming is not allowed in showcase mode");
         }
+
+        MapInfoValidator.checkTitle(title);
 
         // Is there a map with the same name ?
         if (mindmapService.getMindmapByTitle(title, user) != null) {
