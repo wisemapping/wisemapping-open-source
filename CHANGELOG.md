@@ -63,6 +63,7 @@ All notable changes to the Wisemapping Frontend project are documented in this f
 - **Compressed Map Downloads**: Map XML is sent compressed, about six times smaller on a large map
 
 #### Bug Fixes
+- **Map Descriptions Over 255 Characters Failed**: On a database created before May 2026, saving a description of 256 to 512 characters failed with a database error, as its column was still `VARCHAR(255)`. The API widens it when it starts (migration `V6`); on MySQL and MariaDB that blocks the writes to the maps while the table is copied. The endpoints that change a description now also refuse one over 512 characters, as creating a map did
 - **Inactive Maps Skipped by the Migration**: The weekly job that moves the maps of users suspended for inactivity left some behind for users with more maps than `app.batch.inactive-mindmap-migration.mindmap-batch-size` (10 by default), and they waited for the next run. Each run now moves them all
 - **Broken Links in Emails**: The link of the email that welcomes a new account led nowhere in every language but French, and the one to reset the password in Spanish. Some messages in English and French showed `{0}` instead of the name or the address
 - **Themes and Backgrounds Missing From the Schema of the Maps**: `mindmap.xsd` did not list the `aurora` and `retro` themes, which the editor offers, nor the attributes of the background of a map

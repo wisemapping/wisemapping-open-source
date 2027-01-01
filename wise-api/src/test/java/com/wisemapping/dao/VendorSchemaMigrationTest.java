@@ -82,7 +82,7 @@ class VendorSchemaMigrationTest {
     void aNewDatabaseGetsEveryScriptAndWhereTheContentIs(@NotNull Vendor vendor) throws SQLException {
         final DataSource database = newDatabase(vendor);
 
-        assertEquals(5, flyway(vendor, database).load().migrate().migrationsExecuted);
+        assertEquals(6, flyway(vendor, database).load().migrate().migrationsExecuted);
 
         assertColumns(database, "mindmap", "content_store", "content_store_changed_at");
         assertColumns(database, "mindmap_xml", "storage_key", "content_version");
@@ -104,7 +104,7 @@ class VendorSchemaMigrationTest {
         final JdbcTemplate jdbc = new JdbcTemplate(database);
         final int map = addMapAsTheLastRelease(jdbc, "before");
 
-        assertEquals(1, flyway(vendor, database).load().migrate().migrationsExecuted);
+        assertEquals(2, flyway(vendor, database).load().migrate().migrationsExecuted);
 
         assertArrayEquals(content("before"), jdbc.queryForObject("SELECT xml FROM mindmap_xml WHERE mindmap_id = ?",
                 byte[].class, map));

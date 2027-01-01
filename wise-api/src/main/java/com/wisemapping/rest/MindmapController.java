@@ -495,6 +495,12 @@ public class MindmapController {
 
     private void updateProperties(@NotNull RestMindmap restMindmap, @NotNull Mindmap mindmap, @NotNull Account user)
             throws WiseMappingException, IOException {
+        // Must run before the map is modified. One that does not change is let through, however long it is.
+        final String description = restMindmap.getDescription();
+        if (description != null && !description.equals(mindmap.getDescription())) {
+            MapInfoValidator.checkDescription(description);
+        }
+
         // Update title ...
         final String title = restMindmap.getTitle();
         if (title != null && !title.equals(mindmap.getTitle())) {
@@ -510,7 +516,6 @@ public class MindmapController {
         }
 
         // Update description ...
-        final String description = restMindmap.getDescription();
         if (description != null) {
             mindmap.setDescription(description);
         }
@@ -744,6 +749,7 @@ public class MindmapController {
     public void updateDescription(@RequestBody String description, @PathVariable String id) throws WiseMappingException {
         final Mindmap mindmap = findMindmapById(id);
         checkCanEdit(mindmap, Utils.getUser(true));
+        MapInfoValidator.checkDescription(description);
         mindmap.setDescription(description);
         mindmapService.updateMindmap(mindmap, false);
     }
