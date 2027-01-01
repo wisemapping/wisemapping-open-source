@@ -25,6 +25,7 @@ import org.jetbrains.annotations.Nullable;
 import jakarta.validation.constraints.NotNull;
 import java.io.IOException;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 public interface MindmapService {
@@ -162,6 +163,19 @@ public interface MindmapService {
      * @return total count of mindmaps
      */
     long countAllMindmaps(Boolean filterPublic, Boolean filterSpam, String dateFilter);
+
+    /**
+     * Count the mindmaps by where their content is (admin only), without the spam ones, as countAllMindmaps(false)
+     * @return the count of each location, zero included
+     */
+    Map<ContentLocation, Long> countMindmapsByContentLocation();
+
+    /**
+     * Count the mindmaps in the bucket whose current content has no copy left in the database (admin only), without
+     * the spam ones: part of the S3 count of countMindmapsByContentLocation. It reads the content column of each map
+     * in the bucket, so it is slow with many maps.
+     */
+    long countMindmapsRemovedFromDatabase();
 
     /**
      * Search mindmaps with filtering and pagination (admin only)
