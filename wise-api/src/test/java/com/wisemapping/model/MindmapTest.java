@@ -48,7 +48,7 @@ class MindmapTest {
     }
 
     @ParameterizedTest
-    @CsvSource({"MINDMAP, mindmap", "TREE, tree", "LIST, list"})
+    @CsvSource({"MINDMAP, mindmap", "TREE, tree", "LIST, list", "TIMELINE, timeline", "FISHBONE, fishbone"})
     void defaultMindmapXmlHasTheLayout(MapLayout layout, String expected) {
         final String xml = Mindmap.getDefaultMindmapXml("Washington", layout);
 

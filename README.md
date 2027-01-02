@@ -42,7 +42,7 @@ WiseMapping provides a comprehensive set of features for creating, managing and 
 
 ### 📊 Import & export
 
-- **Import**: WiseMapping XML (`.wxml`), Freemind (`.mm`), Freeplane (`.mmx`), XMind (`.xmind`), MindManager (`.mmap`) and OPML
+- **Import**: WiseMapping XML (`.wxml`), Freemind (`.mm`), Freeplane (`.mmx`), XMind (`.xmind`), MindManager (`.mmap`), OPML and Markdown (`.md`)
 - **Export as image**: SVG, PNG, JPG and PDF
 - **Export as document**: Plain text and Markdown, with tasks as a checklist
 - **Export to other tools**: WiseMapping XML, Freemind and Freeplane

@@ -232,6 +232,8 @@
       <xs:enumeration value="mindmap"/>
       <xs:enumeration value="tree"/>
       <xs:enumeration value="list"/>
+      <xs:enumeration value="timeline"/>
+      <xs:enumeration value="fishbone"/>
     </xs:restriction>
   </xs:simpleType>
 
