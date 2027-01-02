@@ -58,7 +58,8 @@ final class MindmapReader {
     private static final String PREVIOUS_VERSION = "pela";
     private static final Set<String> THEMES = Set.of("classic", "prism", "robot", "sunrise", "ocean", "aurora",
             "retro");
-    private static final Set<String> LAYOUTS = Set.of(LiveMindmap.MINDMAP_LAYOUT, "tree", "list");
+    private static final Set<String> LAYOUTS =
+            Set.of(LiveMindmap.MINDMAP_LAYOUT, "tree", "list", "timeline", "fishbone");
     private static final Set<String> PATTERNS = Set.of("solid", "grid", "dots");
     private static final Set<String> SHAPES = Set.of("rectangle", "rounded rectangle", "elipse", "line", "none",
             IMAGE_SHAPE);

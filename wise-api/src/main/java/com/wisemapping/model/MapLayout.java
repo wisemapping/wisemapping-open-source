@@ -30,7 +30,9 @@ public enum MapLayout {
 
     MINDMAP("mindmap"),
     TREE("tree"),
-    LIST("list");
+    LIST("list"),
+    TIMELINE("timeline"),
+    FISHBONE("fishbone");
 
     private final String xmlValue;
 
