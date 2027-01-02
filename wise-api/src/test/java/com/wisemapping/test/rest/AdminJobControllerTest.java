@@ -89,7 +89,8 @@ class AdminJobControllerTest {
     void startsAJobAndRecordsIt() throws Exception {
         final JsonNode started = json(admin.postForEntity(JOBS + "/spam-detection/runs", null, String.class),
                 HttpStatus.ACCEPTED);
-        assertEquals("QUEUED", started.get("status").asText());
+        // It can have started, or even finished, by the time it is answered.
+        assertNotEquals("FAILED", started.get("status").asText(), started::toString);
 
         final JsonNode run = waitUntilFinished();
 
